@@ -32,7 +32,7 @@ Production: https://nustorbit.vercel.app (private; registration is disabled)
 | First account | Not created yet. Run `npm run admin:invite -- --email you@example.com` and open the printed link (single use, 24 h) |
 | Tests | 83 unit + integration, 13 Playwright E2E; all passing locally and in GitHub CI |
 | NUST LMS | Verified Moodle with web services enabled. Live sync needs `LMS_LEGACY_TLS=1` (the server's TLS is outdated) or `.ics` upload. Not yet tested with real student data |
-| Qalam | CSV import (marks, attendance, timetable, results, deadlines). No API; automated access blocked |
+| Qalam | Account sync (sign in with your Qalam login, stored encrypted): courses, attendance, marks + class averages, timetable, results. Daily + Sync now. Tested on synthetic pages; not yet verified with a real account. CSV import as fallback |
 | Google Calendar / Gmail | Implemented; needs `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` |
 | Reminders | Dispatch every 10 min via GitHub Actions (verified run) + daily Vercel Cron. Push needs per-device opt-in; email not configured |
 

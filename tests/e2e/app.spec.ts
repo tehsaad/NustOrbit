@@ -165,6 +165,21 @@ test("grade scale turns letters into SGPA/CGPA and powers the planner", async ({
   await expect(main.getByText("3.50").first()).toBeVisible();
 });
 
+test("Qalam card offers account sign-in with an explicit storage consent", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/integrations");
+  await page.getByRole("button", { name: "Connect Qalam account" }).click();
+  const d = page.getByRole("dialog");
+  await expect(d.getByLabel("Qalam username")).toBeVisible();
+  await expect(d.getByLabel("Qalam password")).toBeVisible();
+  const consent = d.getByRole("checkbox");
+  await expect(consent).toHaveAttribute("required", "");
+  await expect(d.getByText(/Store my Qalam login encrypted/)).toBeVisible();
+  // Nothing is submitted here: the E2E server must never contact the real Qalam.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Import CSV" })).toBeVisible();
+});
+
 test("timetable, assignments, tasks and notes", async ({ page }) => {
   await signIn(page);
   await page.goto("/timetable");

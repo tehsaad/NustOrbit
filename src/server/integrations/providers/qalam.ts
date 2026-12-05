@@ -5,11 +5,9 @@ import { csvRecords } from "@/domain/csv";
 import { parseHm, zonedWallTime } from "@/domain/time";
 
 /**
- * Qalam adapter. Qalam (Odoo-based ERP) exposes no documented student API and
- * sits behind a bot challenge, so Orbit does not scrape it or accept Qalam
- * passwords. The supported path is importing CSV files the student prepares
- * from their own Qalam pages. Imported rows are labelled IMPORT, keep a stable
- * externalId (hash of their natural key) and re-imports update instead of duplicating.
+ * Qalam CSV import (the fallback path; account sync lives in qalam-sync.ts).
+ * Imported rows are labelled IMPORT, keep a stable externalId (hash of their
+ * natural key) and re-imports update instead of duplicating.
  */
 export type QalamImportKind = "marks" | "attendance" | "timetable" | "results" | "deadlines";
 

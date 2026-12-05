@@ -6,7 +6,7 @@ Stated plainly so nothing is mistaken for a working live integration.
 
 - **NUST LMS — platform verified, data not.** NUST LMS is Moodle with web services enabled, verified from public endpoints. Its TLS setup is refused by Node.js unless `LMS_LEGACY_TLS=1` is set (host-scoped opt-in, off by default). Live sync has not been tested against real data because that needs your calendar link or token. `.ics` upload works without the flag.
 - **LMS calendar feed** has no submission status, grades, feedback, materials or announcements. Those need the web-service token path, if NUST permits it.
-- **Qalam**: no API, and automated access is blocked by a Cloudflare challenge. Import is via CSV you prepare yourself.
+- **Qalam — implemented, not yet verified live.** Qalam has no API, so Orbit signs in through the student portal and reads its HTML pages. The parsers are tested only against synthetic pages modelled on the portal; the first real sync may need adjustments. A Qalam redesign pauses sync with a clear error until the parsers are updated. Your Qalam login is stored encrypted, which is a real risk if the server is compromised (see the consent text). Attendance needs Qalam's per-class list; when a course shows only totals, Orbit warns instead of inventing dates.
 - **Google Calendar / Gmail — not connected.** No OAuth client exists yet (`GOOGLE_CLIENT_ID/SECRET` unset). The code is covered by tests with mocked Google responses only. In *Testing* mode, refresh tokens expire every 7 days.
 - **Gmail** is read-only by design: no drafting or sending. Detection is keyword-based (no AI model), so expect misses and false positives. Everything stays a suggestion.
 - **Google Tasks** adapter not built. **Google Keep** is not available for personal accounts.
