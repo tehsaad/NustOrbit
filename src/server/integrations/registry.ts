@@ -22,7 +22,7 @@ export type Capability =
   | "notifications"
   | "alarms";
 
-export type ConnectMethod = "oauth" | "secret-url" | "api-token" | "file-import" | "built-in" | "unavailable";
+export type ConnectMethod = "oauth" | "secret-url" | "api-token" | "password" | "file-import" | "built-in" | "unavailable";
 
 export type ProviderId = "lms" | "qalam" | "google-calendar" | "gmail" | "google-tasks" | "google-keep" | "web-push" | "email" | "android-companion";
 
@@ -60,11 +60,11 @@ export const PROVIDERS: ProviderDefinition[] = [
     name: "Qalam",
     category: "university",
     description: "Marks, attendance, timetable and results from qalam.nust.edu.pk.",
-    methods: ["file-import"],
-    capabilities: ["grades", "attendance", "timetable", "results"],
-    availability: "import-only",
+    methods: ["password", "file-import"],
+    capabilities: ["courses", "grades", "attendance", "timetable", "results"],
+    availability: "available",
     note:
-      "Qalam has no public student API and blocks automated access. Orbit never asks for your Qalam password. Import CSV files you prepare from your own Qalam pages, or enter data manually.",
+      "Sign in with your NUST username and password. Qalam has no public API or tokens, so Orbit signs in like a browser and reads your student pages (courses, attendance, marks with class averages, timetable, results). Your login is stored encrypted so Orbit can sign in again when Qalam's session expires; disconnect to delete it. CSV import remains available.",
   },
   {
     id: "google-calendar",

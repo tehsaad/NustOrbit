@@ -5,7 +5,7 @@ import { CheckCircle2, CircleDashed, Download, KeyRound, Link2, LogIn, RefreshCw
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { FormDialog, SelectField, SubmitButton, TextField, useFormAction } from "@/components/forms";
-import { connectLmsFeed, connectLmsLogin, connectLmsToken, disconnectIntegration, importLmsIcsFile, importQalam, startGoogleConnect, syncNow } from "@/server/actions/integrations";
+import { connectLmsFeed, connectLmsLogin, connectLmsToken, connectQalamLogin, disconnectIntegration, importLmsIcsFile, importQalam, startGoogleConnect, syncNow } from "@/server/actions/integrations";
 import type { ProviderDefinition } from "@/server/integrations/registry";
 import { freshness } from "@/domain/freshness";
 import { cn } from "@/lib/utils";
@@ -228,7 +228,33 @@ export function IntegrationCard({
             <>
               <FormDialog
                 trigger={
-                  <Button size="sm">
+                  <Button size="sm" variant={connected ? "outline" : "default"}>
+                    <LogIn /> {connected ? "Reconnect account" : "Connect Qalam account"}
+                  </Button>
+                }
+                title="Sign in to Qalam"
+                description="Enter the username and password you use on qalam.nust.edu.pk. Orbit signs in like your browser does and reads your courses, attendance, marks (with class averages), timetable and results."
+                action={connectQalamLogin}
+                submitLabel="Connect & sync"
+              >
+                {(s) => (
+                  <>
+                    <TextField label="Qalam username" name="username" required autoComplete="off" autoCapitalize="none" state={s} />
+                    <TextField label="Qalam password" name="password" type="password" required autoComplete="off" state={s} />
+                    <label className="flex items-start gap-2 text-xs">
+                      <input type="checkbox" name="consent" required className="mt-0.5 size-4" />
+                      <span>
+                        Store my Qalam login encrypted so Orbit can sign in again when Qalam&apos;s session expires. Qalam has no tokens, so this is needed for automatic sync. If this server were ever compromised, the login could be exposed; your NUST
+                        password may also unlock the LMS and email. Disconnect any time to delete it.
+                      </span>
+                    </label>
+                  </>
+                )}
+              </FormDialog>
+              {connected ? <SyncButton provider="qalam" /> : null}
+              <FormDialog
+                trigger={
+                  <Button size="sm" variant="outline">
                     <Upload /> Import CSV
                   </Button>
                 }
@@ -266,7 +292,7 @@ export function IntegrationCard({
                   </>
                 )}
               </FormDialog>
-              {connection ? <DisconnectButton provider="qalam" purgeLabel="Also delete all rows imported from files" /> : null}
+              {connection ? <DisconnectButton provider="qalam" purgeLabel="Also delete everything imported from Qalam (synced and CSV)" /> : null}
             </>
           ) : def.category === "google" && def.methods.includes("oauth") && def.availability !== "planned" ? (
             env.google ? (

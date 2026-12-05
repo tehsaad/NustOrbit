@@ -23,14 +23,15 @@ What each external system actually allows, as investigated on 2026-10-29 (LMS re
 
 | Question | Finding |
 | --- | --- |
-| Platform | Reported to be Odoo-based (third-party sources). **Verified**: requests from this environment get an HTTP 403 Cloudflare bot challenge (`cf-mitigated: challenge`). |
-| Official/documented API | None found for students. |
-| Automated access | Actively blocked by the bot challenge. Orbit does not attempt to bypass it. |
-| Marks / averages / attendance / timetable / results / profile | Visible to students in the portal (reported), but not exposed through any authorized programmatic channel Orbit can use. |
+| Platform | **Verified** (2026-12-05): Odoo **17.0 Enterprise** (`/web/webclient/version_info`) with NUST's "OdooCMS" student portal (135 modules listed at `/website/info`). |
+| Reachability from Vercel | **Verified** from a Vercel Sandbox (iad1): served directly by nginx, no Cloudflare challenge. `/web/login` returns the normal login form; `/student/*` redirects to it when signed out. The 403 challenge recorded earlier came from a restricted development network, not from Vercel. |
+| Official/documented API | None for students. `/api*` returns 404; the database list is disabled (403), so Odoo JSON-RPC login (`/web/session/authenticate`, needs the DB name) isn't usable. Installed "API Authentication"/"Rttm API" modules are undocumented and are not probed. |
+| Access method | The student portal itself: `GET /web/login` (CSRF token) → `POST /web/login` (`login`, `password`, `csrf_token`) → `session_id` cookie → server-rendered pages. This is the method used by open-source student tools (qalam-mcp, nust-cli) and student apps. |
+| Pages read | `/student/dashboard` (courses + Qalam ids), `/student/course/attendance/<id>`, `/student/course/gradebook/<id>`, `/student/class/schedule`, `/student/results/`. `/student/qa/feedback` blocks every page while feedback is pending; Orbit asks the student to complete it and never opens it. |
 
-**Implemented**: `QalamProvider` as a **CSV import** for marks (with class averages only when shown), attendance, timetable and semester results. Rows are labelled `Imported`, carry a stable hash as `externalId`, and re-imports update instead of duplicating. Manual entry is available everywhere.
+**Implemented**: Qalam **account sync** (`qalam-client.ts`, `qalam-sync.ts`, parsers in `src/domain/qalam-parse.ts`). With the student's explicit consent the login is stored encrypted (vault, AES-256-GCM) because Qalam has no tokens; the session cookie is reused and Orbit signs in again only when it expires. Daily via cron and on demand. Bot challenges, if Qalam ever adds them, are reported and never bypassed. **CSV import** remains as a fallback.
 
-**Needed to go live**: an official student API or export from NUST. Until then, import and manual entry are the supported paths.
+**Verification status**: parsers and the full sync are tested against synthetic pages that imitate the portal's structure (no real student data). Live parsing has not been verified with a real account yet; send trimmed, anonymised saved pages to extend `tests/fixtures/qalam`.
 
 ## Attendance threshold
 

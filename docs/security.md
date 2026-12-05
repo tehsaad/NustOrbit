@@ -46,7 +46,8 @@
 - **Rotation**: set `ORBIT_VAULT_KEY_PREVIOUS` to the old key, `ORBIT_VAULT_KEY` to the new one, and bump `ORBIT_VAULT_KEY_VERSION`. Rows decrypt with either key and re-encrypt with the new key on the next write (token refresh, reconnect).
 - Stored kinds: Google refresh/access tokens, the LMS calendar URL (it contains an auth token), the LMS web-service token.
 - Never stored client-side and never logged. Disconnect deletes them; for Google, Orbit also calls Google's revoke endpoint.
-- University passwords are never requested or stored.
+- **LMS**: the password is used once to get a Moodle token and never stored.
+- **Qalam**: Qalam has no token flow, so the student's Qalam login is stored in the vault (`qalam_login`, AES-256-GCM, bound to the connection by AAD) only after they tick an explicit consent box that states the risk. The session cookie is stored the same way (`session_cookie`) so Orbit signs in only when Qalam's session expires. The password is sent only to `https://qalam.nust.edu.pk/web/login`, never through a redirect, never logged and never returned to the browser. Disconnect deletes both.
 
 ## Logging and audit
 

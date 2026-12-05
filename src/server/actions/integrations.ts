@@ -15,6 +15,7 @@ import { SYNC_HANDLERS } from "@/server/integrations/handlers";
 import { getProvider } from "@/server/integrations/registry";
 import { exchangeMoodleToken, importLmsData, lmsAllowedHosts, lmsBaseUrl, MoodleCalendarFeedProvider } from "@/server/integrations/providers/lms";
 import { importQalamCsv, type QalamImportKind } from "@/server/integrations/providers/qalam";
+import { QalamClient } from "@/server/integrations/providers/qalam-client";
 import { beginGoogleAuth, pushEventToGoogle, revokeGoogle } from "@/server/integrations/providers/google";
 import { describeError } from "@/server/integrations/errors";
 import { sendPush } from "@/server/notify/channels";
@@ -130,6 +131,47 @@ export async function importLmsIcsFile(_: ActionResult, fd: FormData): Promise<A
 
 // ── Qalam ────────────────────────────────────────────────
 
+/**
+ * Connects Qalam with the student's NUST username + password. Qalam has no token
+ * flow, so (with the student's explicit consent in the dialog) the login is kept
+ * encrypted in the credential vault and used to sign in again when the Qalam
+ * session expires. The password is verified once here, never logged or returned.
+ */
+export async function connectQalamLogin(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const parsed = z
+    .object({
+      username: z.string().trim().min(1, "Enter your Qalam username").max(150),
+      password: z.string().min(1, "Enter your Qalam password").max(256),
+      consent: z.literal("on", { message: "Confirm that Orbit may store your login" }),
+    })
+    .safeParse({ username: fd.get("username"), password: fd.get("password"), consent: fd.get("consent") });
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string[]> = {};
+    for (const i of parsed.error.issues) (fieldErrors[String(i.path[0])] ??= []).push(i.message);
+    return { ok: false, error: "Please fix the highlighted fields.", fieldErrors };
+  }
+  const client = new QalamClient();
+  try {
+    await client.login(parsed.data.username, parsed.data.password);
+  } catch (e) {
+    return { ok: false, error: describeError(e) };
+  }
+  const conn = await connectionFor(user.id, "qalam");
+  await putCredential(conn.id, "qalam_login", JSON.stringify({ username: parsed.data.username, password: parsed.data.password }));
+  await putCredential(conn.id, "session_cookie", client.cookieHeader());
+  const updated = await db.integrationConnection.update({
+    where: { id: conn.id },
+    data: { status: "CONNECTED", accountLabel: parsed.data.username, grantedScopes: ["student-portal"], lastError: null, config: { method: "password_login" } },
+  });
+  await recordAudit({ userId: user.id, action: "integration.connected", targetType: "integration", targetId: "qalam", metadata: { method: "password_login" } });
+  const r = await runSync(updated, "connect", SYNC_HANDLERS.qalam);
+  revalidatePath("/", "layout");
+  if (r.status === "FAILED") return { ok: false, error: `Signed in, but the first sync failed: ${r.error}` };
+  const partial = r.status === "PARTIAL" ? " Some pages couldn't be read; see sync history." : "";
+  return { ok: true, message: `Qalam connected as ${parsed.data.username}. ${"created" in r ? r.created : 0} items imported.${partial}` };
+}
+
 export async function importQalam(_: ActionResult, fd: FormData): Promise<ActionResult> {
   const user = await requireUser();
   const kind = z.enum(["marks", "attendance", "timetable", "results", "deadlines"]).safeParse(fd.get("kind"));
@@ -198,8 +240,9 @@ export async function disconnectIntegration(_: ActionResult, fd: FormData): Prom
   else await deleteCredentials(conn.id);
   await db.integrationConnection.update({ where: { id: conn.id }, data: { status: "DISCONNECTED", grantedScopes: [], lastError: null, syncLockedUntil: null } });
   if (purge) {
-    const source = provider === "lms" ? "LMS" : provider === "google-calendar" ? "GOOGLE_CALENDAR" : provider === "qalam" ? "IMPORT" : null;
-    if (source) {
+    const sources = (provider === "lms" ? ["LMS"] : provider === "google-calendar" ? ["GOOGLE_CALENDAR"] : provider === "qalam" ? ["QALAM", "IMPORT"] : []) as ("LMS" | "GOOGLE_CALENDAR" | "QALAM" | "IMPORT")[];
+    if (sources.length) {
+      const source = { in: sources };
       await db.$transaction([
         db.calendarEvent.deleteMany({ where: { userId: user.id, source } }),
         db.assignment.deleteMany({ where: { userId: user.id, source } }),
@@ -207,6 +250,7 @@ export async function disconnectIntegration(_: ActionResult, fd: FormData): Prom
         db.attendanceRecord.deleteMany({ where: { userId: user.id, source } }),
         db.timetableEntry.deleteMany({ where: { userId: user.id, source } }),
         db.grade.deleteMany({ where: { userId: user.id, source } }),
+        ...(provider === "qalam" ? [db.course.deleteMany({ where: { userId: user.id, source: "QALAM" } })] : []),
       ]);
     }
   }
