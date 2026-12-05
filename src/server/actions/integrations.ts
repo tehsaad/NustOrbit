@@ -105,7 +105,7 @@ export async function connectLmsLogin(_: ActionResult, fd: FormData): Promise<Ac
   const updated = await db.integrationConnection.update({
     where: { id: conn.id },
     // Store the username as a label only (useful for "signed in as"); never the password.
-    data: { status: "CONNECTED", accountLabel: parsed.data.username, grantedScopes: ["moodle_mobile_app"], lastError: null, config: { method: "password_login" } },
+    data: { status: "CONNECTED", accountLabel: parsed.data.username, grantedScopes: ["moodle_mobile_app"], lastError: null, lastSuccessAt: null, config: { method: "password_login" } },
   });
   await recordAudit({ userId: user.id, action: "integration.connected", targetType: "integration", targetId: "lms", metadata: { method: "password_login" } });
   const r = await runSync(updated, "connect", SYNC_HANDLERS.lms);
@@ -162,7 +162,7 @@ export async function connectQalamLogin(_: ActionResult, fd: FormData): Promise<
   await putCredential(conn.id, "session_cookie", client.cookieHeader());
   const updated = await db.integrationConnection.update({
     where: { id: conn.id },
-    data: { status: "CONNECTED", accountLabel: parsed.data.username, grantedScopes: ["student-portal"], lastError: null, config: { method: "password_login" } },
+    data: { status: "CONNECTED", accountLabel: parsed.data.username, grantedScopes: ["student-portal"], lastError: null, lastSuccessAt: null, config: { method: "password_login" } },
   });
   await recordAudit({ userId: user.id, action: "integration.connected", targetType: "integration", targetId: "qalam", metadata: { method: "password_login" } });
   const r = await runSync(updated, "connect", SYNC_HANDLERS.qalam);

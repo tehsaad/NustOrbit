@@ -49,6 +49,12 @@
 - **LMS**: the password is used once to get a Moodle token and never stored.
 - **Qalam**: Qalam has no token flow, so the student's Qalam login is stored in the vault (`qalam_login`, AES-256-GCM, bound to the connection by AAD) only after they tick an explicit consent box that states the risk. The session cookie is stored the same way (`session_cookie`) so Orbit signs in only when Qalam's session expires. The password is sent only to `https://qalam.nust.edu.pk/web/login`, never through a redirect, never logged and never returned to the browser. Disconnect deletes both.
 
+## Sign in with NUST
+
+- Enabled only for logins in `ORBIT_NUST_LOGINS`. Other logins are rejected **before** anything is sent to Qalam, so Orbit can't be used to test passwords for arbitrary NUST accounts.
+- The password is verified by Qalam's own login. On success Orbit stores an Argon2id hash as the account password (so sign-in still works while Qalam is down) and, with the consent checkbox, the encrypted login for background sync (see the vault section).
+- Failed attempts are audited (`auth.nust.failed`) and limited to `AUTH_SIGNIN_RATE_MAX` per IP per 15 minutes. TOTP 2FA still applies after NUST verification.
+
 ## Logging and audit
 
 - `src/server/log.ts` emits JSON and redacts keys matching token, secret, password, cookie, authorization… and token-shaped values (Google tokens, `Bearer`, `authtoken=`, `wstoken=`, `code=`).

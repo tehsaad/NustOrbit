@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { getCredential, putCredential } from "@/server/integrations/credentials";
@@ -7,53 +5,7 @@ import { runSync } from "@/server/integrations/sync";
 import { QalamClient } from "@/server/integrations/providers/qalam-client";
 import { itemWeights, perCreditPoints, syncQalam } from "@/server/integrations/providers/qalam-sync";
 import { makeUser } from "./helpers";
-
-const page = (name: string) => readFileSync(path.join(__dirname, "../fixtures/qalam", name), "utf8");
-
-type FakeOpts = { password?: string; feedback?: boolean; minSession?: () => number };
-
-/** A stand-in for qalam.nust.edu.pk built from the synthetic fixture pages. */
-function fakeQalam(opts: FakeOpts = {}) {
-  const log: { method: string; path: string; body?: string; cookie?: string }[] = [];
-  let logins = 0;
-  const fetcher = (async (input: URL | string, init: RequestInit = {}) => {
-    const url = new URL(String(input));
-    const method = init.method ?? "GET";
-    const headers = new Headers(init.headers);
-    const cookie = headers.get("cookie") ?? "";
-    log.push({ method, path: url.pathname, body: init.body ? String(init.body) : undefined, cookie });
-    if (url.origin !== "https://qalam.nust.edu.pk") throw new Error("unexpected host " + url.origin);
-    const html = (body: string, status = 200, extra: Record<string, string> = {}) => new Response(body, { status, headers: { "content-type": "text/html", ...extra } });
-    const redirect = (to: string, setCookie?: string) => {
-      const h = new Headers({ location: to });
-      if (setCookie) h.append("set-cookie", setCookie);
-      return new Response(null, { status: 303, headers: h });
-    };
-    if (url.pathname === "/web/login" && method === "GET") return html(page("login.html"), 200, { "set-cookie": "session_id=anon; Path=/; HttpOnly" });
-    if (url.pathname === "/web/login" && method === "POST") {
-      const f = new URLSearchParams(String(init.body));
-      if (f.get("csrf_token") !== "testcsrf123" || f.get("password") !== (opts.password ?? "right")) return html(page("login_error.html"));
-      logins++;
-      return redirect(opts.feedback ? "/student/qa/feedback" : "/student/dashboard", `session_id=auth${logins}; Path=/; HttpOnly`);
-    }
-    const sid = /session_id=auth(\d+)/.exec(cookie);
-    const authed = !!sid && Number(sid[1]) >= (opts.minSession?.() ?? 1);
-    if (!authed) return redirect(`/web/login?redirect=${encodeURIComponent(url.pathname)}`);
-    if (opts.feedback) return redirect("/student/qa/feedback");
-    const pages: Record<string, string> = {
-      "/student/dashboard": "dashboard.html",
-      "/student/class/schedule": "schedule.html",
-      "/student/results/": "results.html",
-      "/student/course/attendance/9101": "attendance.html",
-      "/student/course/gradebook/9101": "gradebook.html",
-      "/student/course/attendance/9102": "attendance.html",
-      "/student/course/gradebook/9102": "gradebook.html",
-    };
-    const file = pages[url.pathname];
-    return file ? html(page(file)) : html("<html><body>Not found</body></html>", 404);
-  }) as unknown as typeof fetch;
-  return { fetcher, log, logins: () => logins };
-}
+import { fakeQalam } from "./fake-qalam";
 
 async function connect(label: string, password = "right") {
   const userId = await makeUser(label);

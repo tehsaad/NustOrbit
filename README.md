@@ -37,6 +37,12 @@ Production: https://nustorbit.vercel.app (private; registration is disabled)
 | Google Calendar / Gmail | Implemented; needs `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` |
 | Reminders | Dispatch every 10 min via GitHub Actions (verified run) + daily Vercel Cron. Push needs per-device opt-in; email not configured |
 
+## Sign in with NUST & What's new
+
+- **Sign in with your NUST email and password.** Orbit checks them with Qalam, creates your account the first time, keeps the login encrypted for background sync, and tries the same login on the LMS. Only logins listed in `ORBIT_NUST_LOGINS` can sign in.
+- **What's new** (top of Overview, push and phone notifications): new marks with their weightage and class average, changed marks, submission status changes (e.g. Submitted → Graded), new assignments and official grades. Your first sync is the baseline, so existing marks count as old; they're on the Marks page.
+- **Background sync**: Qalam and LMS are checked whenever you open Orbit (if >15 min since the last check), every 6 h by GitHub Actions and daily by Vercel Cron.
+
 ## Stack
 
 Next.js 16 (App Router) · TypeScript strict · Tailwind CSS 4 · shadcn/ui · Lucide · Recharts · PostgreSQL (Neon) · Prisma 7 · Zod · Better Auth · Vitest · Playwright · Vercel.

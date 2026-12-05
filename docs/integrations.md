@@ -28,6 +28,14 @@ Allowed hosts are set by `LMS_ALLOWED_HOSTS` (default `lms.nust.edu.pk`). Sync r
 
 Mapping: course short names (`CATEGORIES`) become courses; "… is due" events become assignments with university status **Unknown** (a calendar can't prove submission); quizzes, exams and other events become read-only calendar events.
 
+## Sign in with NUST
+
+Set `ORBIT_NUST_LOGINS` (your NUST email) in Vercel. The sign-in page then asks for your NUST email and password, verifies them with Qalam, connects Qalam with the same login, and tries the LMS too (full email, then the part before `@`; the LMS also needs `LMS_LEGACY_TLS=1`). No separate Orbit password or setup link is needed.
+
+## What's new
+
+Every Qalam and LMS sync is compared with the previous one. Changes become events on the Overview, a push notification (browsers with notifications enabled) and an immediate phone notification in the Android app: new or changed marks (with obtained/max, %, weightage, course points earned and class average), submission status changes, new assignments and official grades. The first sync after connecting only sets the baseline.
+
 ## Qalam
 
 **Recommended: sign in with your Qalam account.** Integrations → Qalam → **Connect Qalam account**. Enter your Qalam username and password and tick the consent box. Orbit signs in through Qalam's normal login page, like your browser, and reads your student pages:

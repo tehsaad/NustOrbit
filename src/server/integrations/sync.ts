@@ -3,6 +3,7 @@ import { db } from "@/server/db";
 import { log } from "@/server/log";
 import { recordAudit } from "@/server/audit";
 import { ProviderAuthError, ProviderConfigError, describeError } from "./errors";
+import { ACTIVITY_PROVIDERS, recordActivity, takeSnapshot } from "@/server/activity";
 import type { IntegrationConnection } from "@/generated/prisma/client";
 
 export type SyncCounts = { created: number; updated: number; warnings?: string[] };
@@ -29,11 +30,23 @@ export async function runSync(connection: IntegrationConnection, trigger: "manua
   }
 
   const run = await db.syncRun.create({ data: { userId: connection.userId, connectionId: connection.id, provider: connection.provider, trigger } });
+  // "What's new": diff university data around the sync. The first successful
+  // sync only sets the baseline, so existing marks count as old, not new.
+  const activitySource = ACTIVITY_PROVIDERS[connection.provider];
+  const hadBaseline = Boolean(connection.lastSuccessAt);
+  const before = activitySource && hadBaseline ? await takeSnapshot(connection.userId, activitySource) : null;
   try {
     const counts = await Promise.race([
       handler(connection),
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Sync timed out")), RUN_TIMEOUT_MS)),
     ]);
+    if (before && activitySource) {
+      try {
+        await recordActivity(connection.userId, before, await takeSnapshot(connection.userId, activitySource));
+      } catch (error) {
+        log.warn("activity.record_failed", { provider: connection.provider, error });
+      }
+    }
     const status = counts.warnings?.length ? ("PARTIAL" as const) : ("SUCCESS" as const);
     await db.$transaction([
       db.syncRun.update({ where: { id: run.id }, data: { status, created: counts.created, updated: counts.updated, error: counts.warnings?.join("\n").slice(0, 2000) ?? null, finishedAt: new Date() } }),

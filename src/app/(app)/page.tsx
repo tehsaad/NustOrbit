@@ -17,8 +17,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { courseLabel, fmtDate, fmtDateTime, fmtTime } from "@/lib/format";
 import { getProvider } from "@/server/integrations/registry";
 import { cn } from "@/lib/utils";
+import { WhatsNew } from "@/components/whats-new/whats-new";
+import { AutoSync } from "@/components/whats-new/auto-sync";
 
 export const metadata: Metadata = { title: "Overview" };
+// Opening the app may re-sync Qalam and the LMS (server action on this page).
+export const maxDuration = 120;
 
 const KIND_STYLE: Record<string, string> = {
   class: "bg-primary",
@@ -43,6 +47,10 @@ export default async function OverviewPage() {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: o.tz, hour: "2-digit", hour12: false }).format(now));
   const gmail = o.connections.find((c) => c.provider === "gmail");
   const hasAcademicData = o.courseCount > 0 || o.classesToday.length > 0 || o.assignments.length > 0;
+  const [activity, uniConnections] = await Promise.all([
+    db.activityEvent.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 12 }),
+    db.integrationConnection.count({ where: { userId: user.id, provider: { in: ["qalam", "lms"] }, status: { in: ["CONNECTED", "ERROR"] } } }),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -55,6 +63,8 @@ export default async function OverviewPage() {
         </div>
         <LiveClock tz={o.tz} />
       </div>
+
+      <WhatsNew events={activity} tz={o.tz} connected={uniConnections > 0} autoSync={<AutoSync enabled={uniConnections > 0} />} />
 
       {/* Status strip */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
