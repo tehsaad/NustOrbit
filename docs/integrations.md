@@ -78,7 +78,7 @@ Behaviour:
 
 ## Samsung / Android
 
-Orbit cannot create Samsung Clock alarms. Use push reminders, or download `.ics` (Integrations → Samsung / Android alarms, or per event in Calendar) and import it into Samsung Calendar, whose alerts fire on the phone. A companion Android app using `AlarmClock.ACTION_SET_ALARM` is the path to real alarms (not built).
+Orbit cannot create Samsung Clock alarms. Use push reminders, or download `.ics` (Integrations → Samsung / Android alarms, or per event in Calendar) and import it into Samsung Calendar, whose alerts fire on the phone. The Orbit Android app (`mobile/`, see android.md) sets real Clock alarms for classes with `AlarmClock.ACTION_SET_ALARM` and shows reminders, deadlines and exams as phone notifications.
 
 ## Adding a provider
 

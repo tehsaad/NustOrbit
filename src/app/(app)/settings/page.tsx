@@ -7,6 +7,8 @@ import { PageHeader } from "@/components/page-header";
 import { SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
 import { PreferencesForm } from "./preferences-form";
+import { NativeSettings } from "@/components/native/native-settings";
+import { NativeOnly } from "@/components/native/native-only";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -44,6 +46,11 @@ export default async function SettingsPage() {
           }}
         />
       </SectionCard>
+      <NativeOnly>
+        <SectionCard title="Phone notifications">
+          <NativeSettings />
+        </SectionCard>
+      </NativeOnly>
       <SectionCard title="Your data">
         <p className="mb-3 text-sm text-muted-foreground">Download everything Orbit stores for you. Integration credentials are never included.</p>
         <div className="flex flex-wrap gap-2">

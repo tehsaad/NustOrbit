@@ -10,7 +10,7 @@ Stated plainly so nothing is mistaken for a working live integration.
 - **Google Calendar / Gmail — not connected.** No OAuth client exists yet (`GOOGLE_CLIENT_ID/SECRET` unset). The code is covered by tests with mocked Google responses only. In *Testing* mode, refresh tokens expire every 7 days.
 - **Gmail** is read-only by design: no drafting or sending. Detection is keyword-based (no AI model), so expect misses and false positives. Everything stays a suggestion.
 - **Google Tasks** adapter not built. **Google Keep** is not available for personal accounts.
-- **Samsung Clock alarms** can't be created from the web. A companion Android app is needed (not built).
+- **Samsung Clock alarms** can't be created from the web; the Android app adds class alarms through the standard Clock intent. Exam and deadline alarms aren't offered yet (they arrive as notifications). The app needs a reopen to pick up schedule changes; there is no background refresh.
 
 ## Notifications
 

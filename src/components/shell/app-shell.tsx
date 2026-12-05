@@ -11,6 +11,7 @@ import { NAV, isActive } from "./nav";
 import { OrbitMark } from "./orbit-mark";
 import { CommandPalette, openCommandPalette } from "./command-palette";
 import { UserMenu } from "./user-menu";
+import { NativeBridge } from "@/components/native/native-bridge";
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -45,6 +46,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
 
   return (
     <div className="flex min-h-dvh">
+      <NativeBridge />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground">
         Skip to content
       </a>

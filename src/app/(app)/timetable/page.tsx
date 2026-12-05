@@ -15,6 +15,7 @@ import { ConfirmAction, InlineAction } from "@/components/forms";
 import { Button } from "@/components/ui/button";
 import { Countdown } from "@/components/live-clock";
 import { SlotFormDialog } from "@/components/modules/timetable-form";
+import { SetAlarmButton } from "@/components/native/set-alarm-button";
 import { deleteClassOverride, deleteTimetableEntry, saveClassOverride } from "@/server/actions/schedule";
 import { fmtDate, fmtDateTime, fmtTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -125,6 +126,7 @@ export default async function TimetablePage() {
                   </span>
                   {conflictIds.has(s.id) ? <AlertTriangle className="size-3.5 text-warning" aria-label="Conflict" /> : null}
                   <SourceBadge source={s.source} />
+                  <SetAlarmButton title={s.title} dayOfWeek={s.dayOfWeek} startTime={s.startTime} />
                   <SlotFormDialog courses={options} slot={s} />
                   <ConfirmAction
                     action={deleteTimetableEntry}
