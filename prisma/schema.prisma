@@ -43,6 +43,7 @@ model User {
   reminders     Reminder[]
   deliveries    NotificationDelivery[]
   pushSubs      PushSubscription[]
+  deviceTokens  DeviceToken[]
   connections   IntegrationConnection[]
   oauthStates   OAuthState[]
   syncRuns      SyncRun[]
@@ -593,6 +594,19 @@ model NotificationDelivery {
   /// Idempotency: one delivery per reminder occurrence per channel.
   @@unique([reminderId, scheduledFor, channel])
   @@index([userId, createdAt])
+}
+
+/// Firebase Cloud Messaging token of an Orbit Android app install (background notifications).
+model DeviceToken {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token      String   @unique
+  platform   String   @default("android")
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 model PushSubscription {

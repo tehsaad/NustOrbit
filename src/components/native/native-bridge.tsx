@@ -8,6 +8,8 @@ type Item = { key: string; kind: string; title: string; body: string; at: string
 
 const STORE = "orbit.native.scheduled";
 const SHOWN_UPDATES = "orbit.native.shownUpdates";
+/** "on" once this phone is registered for Firebase push: updates then arrive in the background. */
+const FCM_KEY = "orbit.native.fcm";
 export const CLASS_ALERTS_KEY = "orbit.native.classAlerts";
 
 /**
@@ -40,7 +42,9 @@ export function NativeBridge() {
         const { items } = (await res.json()) as { items: Item[] };
         const classes = localStorage.getItem(CLASS_ALERTS_KEY) !== "off";
         const shown: string[] = JSON.parse(localStorage.getItem(SHOWN_UPDATES) ?? "[]");
-        const wanted = items.filter((i) => (classes || i.kind !== "class") && !(i.kind === "update" && shown.includes(i.key)));
+        const fcm = localStorage.getItem(FCM_KEY) === "on";
+        // With Firebase, updates are pushed by the server even while the app is closed, so don't repeat them locally.
+        const wanted = items.filter((i) => (classes || i.kind !== "class") && !(i.kind === "update" && (fcm || shown.includes(i.key))));
         const newUpdates = wanted.filter((i) => i.kind === "update").map((i) => i.key);
         const previous: number[] = JSON.parse(localStorage.getItem(STORE) ?? "[]");
         if (previous.length) await LN.cancel({ notifications: previous.map((id) => ({ id })) });
@@ -63,6 +67,46 @@ export function NativeBridge() {
       }
     }
 
+    /** Background notifications via Firebase, when the APK was built with a google-services.json. */
+    async function registerFirebasePush() {
+      const PN = nativePlugin("PushNotifications");
+      const Device = nativePlugin("OrbitDevice");
+      if (!PN || !Device) return;
+      try {
+        const { configured } = (await Device.firebaseConfigured()) as { configured?: boolean };
+        if (!configured) {
+          localStorage.removeItem(FCM_KEY);
+          return;
+        }
+        let perm = (await PN.checkPermissions()) as { receive?: string };
+        if (perm.receive !== "granted") perm = (await PN.requestPermissions()) as { receive?: string };
+        if (perm.receive !== "granted") return;
+        const reg = await PN.addListener?.("registration", async (data) => {
+          const token = (data as { value?: string }).value;
+          if (!token) return;
+          const r = await fetch("/api/push/fcm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) }).catch(() => null);
+          const body = r?.ok ? ((await r.json().catch(() => ({}))) as { delivering?: boolean }) : null;
+          if (body?.delivering) localStorage.setItem(FCM_KEY, "on");
+          else localStorage.removeItem(FCM_KEY);
+        });
+        if (reg) listeners.push(reg);
+        // Arrives while Orbit is open: Android doesn't display it, so show it ourselves.
+        const received = await PN.addListener?.("pushNotificationReceived", (data) => {
+          const n = data as { id?: string; title?: string; body?: string; data?: { url?: string } };
+          void LN?.schedule({ notifications: [{ id: notificationId(`push:${n.id ?? n.title ?? ""}:${Date.now()}`), title: n.title ?? "Orbit", body: n.body ?? "", channelId: "orbit-updates", extra: { url: n.data?.url ?? "/" } }] });
+        });
+        if (received) listeners.push(received);
+        const tapped = await PN.addListener?.("pushNotificationActionPerformed", (data) => {
+          const url = (data as { notification?: { data?: { url?: string } } }).notification?.data?.url;
+          if (url && url.startsWith("/")) router.push(url);
+        });
+        if (tapped) listeners.push(tapped);
+        await PN.register();
+      } catch {
+        // Firebase unavailable on this phone (e.g. no Google Play services): on-open notifications still work.
+      }
+    }
+
     (async () => {
       if (LN) {
         await LN.createChannel?.({ id: "orbit-reminders", name: "Reminders & deadlines", importance: 5, visibility: 1 }).catch(() => {});
@@ -74,6 +118,7 @@ export function NativeBridge() {
         });
         if (l) listeners.push(l);
       }
+      await registerFirebasePush();
       if (App) {
         const back = await App.addListener?.("backButton", (data) => {
           if ((data as { canGoBack?: boolean }).canGoBack) window.history.back();

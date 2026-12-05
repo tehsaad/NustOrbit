@@ -5,7 +5,9 @@
   "server": {
     "url": "https://nustorbit.vercel.app",
     "androidScheme": "https",
-    "allowNavigation": ["nustorbit.vercel.app"],
+    "allowNavigation": [
+      "nustorbit.vercel.app"
+    ],
     "errorPath": "offline.html"
   },
   "android": {
@@ -17,6 +19,13 @@
     "LocalNotifications": {
       "smallIcon": "ic_stat_orbit",
       "iconColor": "#4F46E5"
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
     }
   }
 }

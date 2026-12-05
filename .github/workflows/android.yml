@@ -8,6 +8,8 @@ name: Android app
 # ORBIT_KEYSTORE_PASSWORD, ORBIT_KEY_ALIAS, ORBIT_KEY_PASSWORD. Without them a
 # debug-signed APK is built instead (installable, but each build has a different
 # signature, so updating requires uninstalling first).
+# Background notifications need Firebase: commit mobile/android/app/google-services.json
+# or store its contents in the GOOGLE_SERVICES_JSON secret.
 
 on:
   push:
@@ -53,6 +55,19 @@ jobs:
 
       - name: Sync Capacitor
         run: npx cap sync android
+
+      - name: Firebase config (background notifications)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -f android/app/google-services.json ]; then
+            echo "Using committed google-services.json"
+          elif [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            echo "Wrote google-services.json from secret"
+          else
+            echo "No google-services.json: building without Firebase (notifications work only while the app is opened)"
+          fi
 
       - name: Restore signing key
         id: keystore

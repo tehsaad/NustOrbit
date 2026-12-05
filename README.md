@@ -21,7 +21,7 @@ Production: https://nustorbit.vercel.app (private; registration is disabled)
 | Calendar | Day / week / month; classes, deadlines, exams, Google events, tasks, reminders; conflict highlighting; drag-to-reschedule for Orbit-owned events; confirmed push to Google with If-Match protection |
 | Tasks, Notes | Prioritised tasks linked to courses/assignments; Markdown notes with autosave, tags, folders, pins, search, export |
 | Reminders | One-time / recurring; push, email, in-app; idempotent delivery history with retries; `.ics` export with alerts for phone calendars |
-| Android app | `mobile/` (Capacitor). Phone notifications for reminders, deadlines, exams and classes; class alarms in the Clock app. APK built by GitHub Actions ([install](docs/android.md)). iOS: Add to Home Screen |
+| Android app | `mobile/` (Capacitor). Phone notifications for reminders, deadlines, exams and classes; new marks/submission updates pushed in the background via Firebase once configured ([setup](docs/android.md#background-notifications-firebase)); class alarms in the Clock app. APK built by GitHub Actions ([install](docs/android.md)). iOS: Add to Home Screen |
 | Integrations | Registry with capabilities, permissions, freshness, sync history, connect/disconnect, encrypted credentials |
 | Security | Argon2id, DB sessions with idle + absolute expiry, revocation UI, TOTP 2FA, rate limiting, audit log |
 

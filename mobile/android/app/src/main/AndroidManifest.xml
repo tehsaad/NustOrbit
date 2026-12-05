@@ -24,6 +24,11 @@
 
         </activity>
 
+        <!-- Background notifications from Firebase (shown by the system when the app is closed) -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_orbit" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/orbit_accent" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="orbit-updates" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
