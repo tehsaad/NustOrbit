@@ -30,7 +30,19 @@ Mapping: course short names (`CATEGORIES`) become courses; "… is due" events b
 
 ## Qalam
 
-Use **Integrations → Qalam → Import CSV**. The column templates are shown in the dialog:
+**Recommended: sign in with your Qalam account.** Integrations → Qalam → **Connect Qalam account**. Enter your Qalam username and password and tick the consent box. Orbit signs in through Qalam's normal login page, like your browser, and reads your student pages:
+
+| From | Becomes |
+| --- | --- |
+| Dashboard | Courses (code, credit hours, instructor). Merged with courses you already have by code or name. |
+| Course attendance | One attendance record per class (Lecture and Lab kept apart), status Present/Absent/Leave/Late. |
+| Course gradebook | Assessments with obtained/max marks and class averages. Qalam's "0 with class average 0" placeholders stay ungraded. Per-item weights are set only when splitting the category weight equally reproduces the category total Qalam shows; otherwise they stay blank for you to fill. |
+| Timetable | Weekly classes with room and instructor (labs marked LAB). |
+| Results | Official grades per term. Courses from earlier terms are created archived. Grade points are read per credit, checked against Qalam's SGPA. |
+
+Because Qalam has no tokens, your login is stored encrypted (AES-256-GCM vault) and used to sign in again when Qalam's session expires; the session cookie is reused in between. Sync runs daily and on **Sync now**. Rows Qalam no longer shows are removed on the next sync. If Qalam is waiting for course feedback, sync pauses and asks you to complete it on Qalam. A changed password moves the connection to **Needs reconnecting**. **Disconnect** deletes the stored login and cookie (optionally all Qalam data too).
+
+**Fallback: CSV import.** Use **Integrations → Qalam → Import CSV**. The column templates are shown in the dialog:
 
 | Kind | Columns |
 | --- | --- |
