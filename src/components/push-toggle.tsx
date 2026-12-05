@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useFormAction } from "@/components/forms";
 import { sendTestPush } from "@/server/actions/integrations";
+import { isNativeApp } from "@/lib/native";
 
 function urlBase64ToUint8Array(base64: string) {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
@@ -21,6 +22,7 @@ export function PushToggle({ configured, publicKey }: { configured: boolean; pub
     () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window,
     () => null,
   );
+  const native = useSyncExternalStore(noopSubscribe, isNativeApp, () => false);
   const [subscribed, setSubscribed] = useState(false);
   const [busy, setBusy] = useState(false);
   const test = useFormAction(sendTestPush);
@@ -30,6 +32,7 @@ export function PushToggle({ configured, publicKey }: { configured: boolean; pub
     navigator.serviceWorker.getRegistration("/").then((reg) => reg?.pushManager.getSubscription().then((s) => setSubscribed(Boolean(s))));
   }, [supported]);
 
+  if (native) return <p className="text-xs text-muted-foreground">You&apos;re in the Orbit app: reminders, deadlines, exams and class alerts arrive as phone notifications automatically.</p>;
   if (!configured) return <p className="text-xs text-muted-foreground">Web push keys (VAPID) are not configured on this deployment.</p>;
   if (supported === false) return <p className="text-xs text-muted-foreground">This browser doesn&apos;t support push notifications. On iPhone, add Orbit to the Home Screen first.</p>;
 

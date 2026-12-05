@@ -1,0 +1,22 @@
+{
+  "appId": "io.github.tehsaad.orbit",
+  "appName": "Orbit",
+  "webDir": "www",
+  "server": {
+    "url": "https://nustorbit.vercel.app",
+    "androidScheme": "https",
+    "allowNavigation": ["nustorbit.vercel.app"],
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_orbit",
+      "iconColor": "#4F46E5"
+    }
+  }
+}

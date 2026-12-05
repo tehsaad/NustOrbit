@@ -1,0 +1,20 @@
+{
+  "name": "orbit-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android app shell for Orbit (Capacitor). Loads the Orbit site and adds phone notifications and alarms.",
+  "scripts": {
+    "sync": "cap sync android",
+    "build:debug": "cap sync android && cd android && ./gradlew assembleDebug",
+    "build:release": "cap sync android && cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.1.0",
+    "@capacitor/local-notifications": "9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.0"
+  }
+}
