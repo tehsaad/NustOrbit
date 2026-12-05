@@ -7,7 +7,7 @@ import { classOccurrences } from "./schedule";
 export type NativeNotification = {
   /** Stable key so the app can replace instead of duplicating. */
   key: string;
-  kind: "reminder" | "deadline" | "exam" | "class";
+  kind: "reminder" | "deadline" | "exam" | "class" | "update";
   title: string;
   body: string;
   /** When the phone should show the notification (ISO, UTC). */
@@ -62,5 +62,9 @@ export async function nativeSchedule(userId: string, now = new Date(), days = 14
     const name = c.course?.code ?? c.course?.name ?? c.title;
     push({ key: `class:${c.slotId}:${c.startsAt.toISOString()}`, kind: "class", title: `${name} at ${hm(c.startsAt)}`, body: [c.room, c.title !== name ? c.title : null].filter(Boolean).join(" · ") || "Class", at: new Date(c.startsAt.getTime() - CLASS_LEAD_MIN * 60_000).toISOString(), url: "/timetable" });
   }
-  return out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 200);
+  // New marks / submission updates the student hasn't seen: shown once, right away (the app remembers which it showed).
+  const updates = await db.activityEvent.findMany({ where: { userId, seenAt: null, createdAt: { gte: new Date(now.getTime() - 3 * 86400_000) } }, orderBy: { createdAt: "asc" }, take: 20 });
+  const soon = new Date(now.getTime() + 5_000).toISOString();
+  const list = out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 180);
+  return [...updates.map((u) => ({ key: `update:${u.id}`, kind: "update" as const, title: u.title, body: u.detail ?? "Open Orbit for details", at: soon, url: u.url ?? "/" })), ...list];
 }

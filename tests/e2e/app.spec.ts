@@ -87,6 +87,7 @@ test("overview shows onboarding, never sample data", async ({ page }) => {
   await expect(page.getByText("Start by adding your semester")).toBeVisible();
   await expect(page.getByText("Gmail not available yet")).toBeVisible();
   await expect(page.getByText("No graded assessments yet.")).toBeVisible();
+  await expect(page.getByText(/Sign in with NUST or connect Qalam\/LMS/)).toBeVisible();
 });
 
 test("courses, marks and validation errors", async ({ page }) => {

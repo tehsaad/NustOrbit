@@ -46,6 +46,7 @@ model User {
   connections   IntegrationConnection[]
   oauthStates   OAuthState[]
   syncRuns      SyncRun[]
+  activity      ActivityEvent[]
   auditEvents   AuditEvent[]
 
   @@map("user")
@@ -710,4 +711,37 @@ model AuditEvent {
   createdAt  DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+
+// ───────────────────────── What's new ─────────────────────────
+
+enum ActivityKind {
+  NEW_MARK
+  MARK_CHANGED
+  NEW_ASSIGNMENT
+  SUBMISSION_CHANGED
+  GRADE_POSTED
+}
+
+/// A change a university sync found (new mark, submission update, new assignment, official grade).
+/// Created only after a connection's first successful sync, so existing data counts as "old".
+model ActivityEvent {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       ActivityKind
+  source     DataSource
+  /// Plain id (no FK): the event stays readable if the course is later removed.
+  courseId   String?
+  /// "<source>:<externalId>" of the changed row, for de-duplication.
+  entityKey  String
+  title      String
+  detail     String?
+  url        String?
+  createdAt  DateTime     @default(now())
+  seenAt     DateTime?
+  notifiedAt DateTime?
+
+  @@index([userId, createdAt])
+  @@index([userId, seenAt])
 }
