@@ -1,7 +1,10 @@
 "use client";
 
-import { SelectField, SubmitButton, TextField, useFormAction } from "@/components/forms";
+import { useRef } from "react";
+import { SelectField, SubmitButton, TextAreaField, TextField, useFormAction } from "@/components/forms";
+import { Button } from "@/components/ui/button";
 import { savePreferences } from "@/server/actions/schedule";
+import { NUST_UG_PRESET } from "@/domain/gpa";
 
 type Prefs = {
   timezone: string;
@@ -14,12 +17,16 @@ type Prefs = {
   defaultReminderMinutes: number;
   notifyPush: boolean;
   notifyEmail: boolean;
+  gradeScale: string | null;
+  gradeScaleNote: string | null;
+  gradeRepeatPolicy: string;
 };
 
 const ZONES = ["Asia/Karachi", "UTC", "Asia/Dubai", "Asia/Riyadh", "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles", "Asia/Kolkata", "Asia/Shanghai", "Australia/Sydney"];
 
 export function PreferencesForm({ prefs }: { prefs: Prefs }) {
   const { state, onSubmit, pending } = useFormAction(savePreferences);
+  const scaleRef = useRef<HTMLTextAreaElement>(null);
   const zones = ZONES.includes(prefs.timezone) ? ZONES : [prefs.timezone, ...ZONES];
   return (
     <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2">
@@ -63,6 +70,47 @@ export function PreferencesForm({ prefs }: { prefs: Prefs }) {
           { value: "absent", label: "Absent" },
           { value: "present", label: "Present" },
           { value: "excluded", label: "Excluded from total" },
+        ]}
+      />
+      <div className="sm:col-span-2">
+        <h3 className="text-sm font-semibold">Grade scale (for GPA)</h3>
+        <p className="text-xs text-muted-foreground">
+          Used only to turn a recorded letter grade into grade points; points you copy from a transcript always win, and percentages are never turned into
+          letters. Check the preset against your own regulations or transcript before saving. Use <code>-</code> for grades with no points (W, I). Leave
+          blank to turn this off.
+        </p>
+      </div>
+      <div className="space-y-2 sm:col-span-2">
+        <TextAreaField
+          ref={scaleRef}
+          label="Letter = grade points"
+          name="gradeScale"
+          rows={2}
+          defaultValue={prefs.gradeScale ?? ""}
+          placeholder={NUST_UG_PRESET}
+          state={state}
+        />
+        <Button
+          type="button"
+          size="xs"
+          variant="outline"
+          onClick={() => {
+            if (scaleRef.current) scaleRef.current.value = NUST_UG_PRESET;
+          }}
+        >
+          Fill in the NUST undergraduate preset
+        </Button>
+      </div>
+      <TextField label="Scale source (for your reference)" name="gradeScaleNote" defaultValue={prefs.gradeScaleNote ?? ""} placeholder="e.g. UG regulations, checked against my transcript" state={state} />
+      <SelectField
+        label="Repeated courses in CGPA"
+        name="gradeRepeatPolicy"
+        state={state}
+        defaultValue={prefs.gradeRepeatPolicy}
+        options={[
+          { value: "latest", label: "Count the latest attempt" },
+          { value: "best", label: "Count the best attempt" },
+          { value: "all", label: "Count every attempt" },
         ]}
       />
       <div className="sm:col-span-2">

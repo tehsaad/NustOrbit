@@ -38,6 +38,9 @@ export default async function SettingsPage() {
             defaultReminderMinutes: prefs.defaultReminderMinutes,
             notifyPush: prefs.notifyPush,
             notifyEmail: prefs.notifyEmail,
+            gradeScale: prefs.gradeScale,
+            gradeScaleNote: prefs.gradeScaleNote,
+            gradeRepeatPolicy: prefs.gradeRepeatPolicy,
           }}
         />
       </SectionCard>

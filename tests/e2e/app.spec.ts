@@ -127,6 +127,42 @@ test("courses, marks and validation errors", async ({ page }) => {
   await expect(page.getByText(/Average 96% across the remaining 50%/)).toBeVisible();
 });
 
+test("grade scale turns letters into SGPA/CGPA and powers the planner", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/marks");
+  await expect(page.getByText("Confirm a grade scale in Settings to project SGPA")).toBeVisible();
+
+  await page.goto("/settings");
+  await page.getByLabel("Letter = grade points").fill("A=4, B=3, nonsense");
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText(/should look like A=4.0/)).toBeVisible();
+  await page.getByRole("button", { name: "Fill in the NUST undergraduate preset" }).click();
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Preferences saved")).toBeVisible();
+
+  await page.goto("/marks");
+  await page.getByRole("button", { name: "Record official grade" }).click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Course", { exact: true }).selectOption({ label: "CS-212 · Data Structures" });
+  await d.getByLabel("Term").fill("Fall 2026");
+  await d.getByLabel("Letter grade").fill("B+");
+  await d.getByRole("button", { name: "Save" }).click();
+  await expect(d).toBeHidden();
+
+  // 4 cr × 3.5 from the confirmed scale
+  await expect(page.getByText(/SGPA 3\.50/)).toBeVisible();
+  await expect(page.getByText(/came from your confirmed scale/)).toBeVisible();
+  await page.getByLabel("Target CGPA").fill("3.7");
+  await page.getByLabel("Next credit hours").fill("18");
+  // (3.7 × 22 − 14) / 18 = 3.744
+  await expect(page.getByText(/An SGPA of 3\.74 over 18 credit hours/)).toBeVisible();
+  await page.getByLabel("Target CGPA").fill("3.95");
+  await expect(page.getByText(/above the maximum 4\.00/)).toBeVisible();
+
+  await page.goto("/academics");
+  await expect(page.getByText("3.50").first()).toBeVisible();
+});
+
 test("timetable, assignments, tasks and notes", async ({ page }) => {
   await signIn(page);
   await page.goto("/timetable");

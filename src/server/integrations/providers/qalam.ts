@@ -37,7 +37,7 @@ export const QALAM_TEMPLATES: Record<QalamImportKind, { columns: string[]; examp
   results: {
     columns: ["term", "course", "credit_hours", "grade", "grade_points"],
     example: "Fall 2026,CS-212 Data Structures,4,A,4.0",
-    help: "Copy official results exactly. Orbit never converts percentages to grades.",
+    help: "Copy official results exactly. Leave grade_points blank to use the grade scale you confirmed in Settings. Orbit never converts percentages to grades.",
   },
 };
 

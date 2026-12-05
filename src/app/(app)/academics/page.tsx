@@ -5,7 +5,7 @@ import { requireUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { coursesWithStats } from "@/server/queries/courses";
 import { getTimezone } from "@/server/prefs";
-import { creditWeightedGpa } from "@/domain/grades";
+import { loadGpa } from "@/server/queries/gpa";
 import { attendanceOutlook } from "@/domain/attendance";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
@@ -18,13 +18,13 @@ export const metadata: Metadata = { title: "Academics" };
 
 export default async function AcademicsPage() {
   const user = await requireUser();
-  const [courses, tz, grades, exams] = await Promise.all([
+  const [courses, tz, gpa, exams] = await Promise.all([
     coursesWithStats(user.id),
     getTimezone(user.id),
-    db.grade.findMany({ where: { userId: user.id }, include: { course: { select: { creditHours: true } } } }),
+    loadGpa(user.id),
     db.calendarEvent.findMany({ where: { userId: user.id, kind: { in: ["EXAM", "QUIZ"] }, startsAt: { gte: new Date() } }, orderBy: { startsAt: "asc" }, take: 8, include: { course: true } }),
   ]);
-  const cgpa = creditWeightedGpa(grades.map((g) => ({ gradePoints: g.gradePoints, creditHours: g.course.creditHours })));
+  const cgpa = gpa.summary.cgpa;
   const credits = courses.reduce((s, c) => s + (c.creditHours ?? 0), 0);
 
   return (

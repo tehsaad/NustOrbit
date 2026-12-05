@@ -14,7 +14,7 @@ Production: https://nustorbit.vercel.app (private; registration is disabled)
 | --- | --- |
 | Overview | Live clock, next class countdown, today's agenda across sources, deadlines, exams, recent marks, attendance, tasks, Gmail summary, reminders, source freshness |
 | Academics / Courses | Per-course standing, attendance risk, official grades, credit hours |
-| Marks | Raw % vs weighted contribution vs official grade kept separate; target planner ("need X% on remaining Y%"); class-average comparison only when provided (manual input labelled); semester GPA / CGPA only from grade points you record |
+| Marks | Raw % vs weighted contribution vs official grade kept separate; target planner ("need X% on remaining Y%"); class-average comparison only when provided (manual input labelled); semester GPA / CGPA from recorded grade points, or from letters via a grade scale you confirm (NUST undergraduate preset included); repeated-course policy; target-CGPA and what-if SGPA planner |
 | Assignments | Filters (pending, today, week, overdue, submitted, graded); university status separate from your own progress; checklists, notes, original links; email-derived items stay "Suggested" until confirmed |
 | Timetable | Weekly recurrence in a configurable timezone, cancellations / make-up sessions, conflict detection, next-class countdown |
 | Attendance | User-configured threshold (never assumed), late/leave policy, allowable absences / recovery sessions, history with source labels |

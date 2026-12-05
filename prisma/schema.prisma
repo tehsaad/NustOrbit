@@ -151,6 +151,11 @@ model UserPreference {
   attendanceLeaveAs      String   @default("absent")
   /// Optional target course percentage used by the marks planner.
   defaultTargetPct       Float?
+  /// Confirmed letter → grade-point scale, e.g. "A=4, B+=3.5, W=-". Null = letters are never converted.
+  gradeScale             String?
+  gradeScaleNote         String?
+  /// Which attempt of a repeated course counts in CGPA: "latest" | "best" | "all".
+  gradeRepeatPolicy      String   @default("latest")
   weekStartsOn           Int      @default(1)
   notifyPush             Boolean  @default(true)
   notifyEmail            Boolean  @default(false)

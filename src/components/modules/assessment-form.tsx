@@ -55,7 +55,8 @@ export function AssessmentFormDialog({ courses, a, courseId }: { courses: { valu
   );
 }
 
-export function GradeFormDialog({ courses }: { courses: { value: string; label: string }[] }) {
+export function GradeFormDialog({ courses, letters = [] }: { courses: { value: string; label: string }[]; letters?: { letter: string; points: number | null }[] }) {
+  const hasScale = letters.length > 0;
   return (
     <FormDialog
       trigger={
@@ -64,15 +65,37 @@ export function GradeFormDialog({ courses }: { courses: { value: string; label: 
         </Button>
       }
       title="Record an official course grade"
-      description="Copy exactly from your result card or transcript. Orbit never converts percentages into grades."
+      description={
+        hasScale
+          ? "Copy the letter from your result card. Leave grade points blank to use your confirmed scale. Orbit never converts percentages into grades."
+          : "Copy exactly from your result card or transcript. Orbit never converts percentages into grades."
+      }
       action={saveGrade}
     >
       {(s) => (
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField label="Course" name="courseId" state={s} options={courses} required className="sm:col-span-2" />
           <TextField label="Term" name="term" placeholder="Fall 2026" state={s} />
-          <TextField label="Letter grade" name="letter" placeholder="A" state={s} />
-          <TextField label="Grade points" name="gradePoints" type="number" step="0.01" min={0} max={10} state={s} />
+          <TextField label="Letter grade" name="letter" placeholder="A" list={hasScale ? "grade-letters" : undefined} autoComplete="off" state={s} />
+          {hasScale ? (
+            <datalist id="grade-letters">
+              {letters.map((l) => (
+                <option key={l.letter} value={l.letter}>
+                  {l.points == null ? "no grade points" : `${l.points} points`}
+                </option>
+              ))}
+            </datalist>
+          ) : null}
+          <TextField
+            label="Grade points"
+            name="gradePoints"
+            type="number"
+            step="0.01"
+            min={0}
+            max={10}
+            hint={hasScale ? "Optional: only if your transcript shows a different value." : undefined}
+            state={s}
+          />
           <TextField label="Course percentage (if shown)" name="percentage" type="number" step="0.01" min={0} max={100} state={s} />
         </div>
       )}

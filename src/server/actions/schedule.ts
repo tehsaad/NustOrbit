@@ -8,6 +8,7 @@ import { getTimezone } from "@/server/prefs";
 import type { ActionResult } from "@/lib/action-result";
 import { validateSlot } from "@/domain/timetable";
 import { isValidTimeZone } from "@/domain/time";
+import { parseGradeScale } from "@/domain/gpa";
 import { checkbox, localToUtc, notFound, optId, optNum, optStr, ownedCourseId, parseForm, reqStr } from "./util";
 
 const done = (message: string): ActionResult => {
@@ -238,13 +239,29 @@ const prefSchema = z.object({
   defaultReminderMinutes: z.coerce.number().int().min(0).max(10080),
   notifyPush: checkbox,
   notifyEmail: checkbox,
+  gradeScale: optStr(1000),
+  gradeScaleNote: optStr(500),
+  gradeRepeatPolicy: z.enum(["latest", "best", "all"]).default("latest"),
 });
 
 export async function savePreferences(_: ActionResult, fd: FormData): Promise<ActionResult> {
   const user = await requireUser();
   const p = parseForm(prefSchema, fd);
   if (!p.ok) return p.result;
-  const data = { ...p.data, attendanceThresholdPct: p.data.attendanceThresholdPct ?? null, attendancePolicyNote: p.data.attendancePolicyNote ?? null, defaultTargetPct: p.data.defaultTargetPct ?? null };
+  let gradeScale: string | null = null;
+  if (p.data.gradeScale) {
+    const scale = parseGradeScale(p.data.gradeScale);
+    if (!scale.ok) return { ok: false, error: "Please fix the highlighted fields.", fieldErrors: { gradeScale: scale.errors } };
+    gradeScale = scale.normalized;
+  }
+  const data = {
+    ...p.data,
+    attendanceThresholdPct: p.data.attendanceThresholdPct ?? null,
+    attendancePolicyNote: p.data.attendancePolicyNote ?? null,
+    defaultTargetPct: p.data.defaultTargetPct ?? null,
+    gradeScale,
+    gradeScaleNote: p.data.gradeScaleNote ?? null,
+  };
   await db.userPreference.upsert({ where: { userId: user.id }, create: { userId: user.id, ...data }, update: data });
   return done("Preferences saved");
 }
