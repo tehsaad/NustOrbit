@@ -27,7 +27,9 @@ Stated plainly so nothing is mistaken for a working live integration.
 
 ## Product
 
-- Letter grades are never predicted, and GPA comes only from grade points you record. Orbit doesn't know NUST's grading scale.
+- Letter grades are never predicted from percentages (NUST grading is often relative). Letters become grade points only through the scale you confirm in Settings. The bundled NUST undergraduate preset (A 4.0, B+ 3.5, B 3.0, C+ 2.5, C 2.0, D+ 1.5, D 1.0, F 0; I/W/X carry no points) is the commonly published scale. Check it against your own regulations or transcript before saving. Points you record always override the scale.
+- Repeated courses are matched by course code (or the same course record). CGPA counts the latest attempt by default; "best" and "count every attempt" are available in Settings. Confirm which rule applies to you.
+- The CGPA planner assumes the new credit hours don't replace an earlier repeated grade. The what-if projection is never saved.
 - The target planner assumes the listed weights total 100% and remaining work is scored evenly.
 - Calendar drag-and-drop moves Orbit events between days, keeping the time of day. Time-of-day changes go through Edit.
 - Calendar push to Google is one-way per event. Deleting in Orbit doesn't delete the Google copy.

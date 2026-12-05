@@ -3,8 +3,9 @@
  * - raw percentage: Σ obtained / Σ max across graded items, ignoring weights.
  * - weighted contribution: obtained/max × weight, in percentage points of the course.
  * - weighted course percentage so far: contribution / graded weight × 100.
- * Course letter grades, semester GPA and CGPA are NOT derived here: Orbit only
- * shows them when an authoritative source provides them (no invented scale).
+ * Course letter grades are never derived from percentages. Semester GPA and
+ * CGPA live in ./gpa.ts, which uses only recorded points or a scale the
+ * student confirmed.
  */
 export type MarkItem = {
   id?: string;
