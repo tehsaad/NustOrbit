@@ -6,7 +6,8 @@ import { log } from "@/server/log";
 import type { Reminder } from "@/generated/prisma/client";
 
 async function deliver(channel: string, userId: string, payload: Payload): Promise<{ delivered: number; error?: string }> {
-  if (channel === "PUSH") return sendPush(userId, payload);
+  // Phones already hold reminders as exact local notifications (Android app), so only browsers get them here.
+  if (channel === "PUSH") return sendPush(userId, payload, { phones: false });
   if (channel === "EMAIL") return sendReminderEmail(userId, payload);
   // IN_APP deliveries are shown in Orbit's notification list; recording them is the delivery.
   return { delivered: 1 };
