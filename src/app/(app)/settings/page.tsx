@@ -11,12 +11,16 @@ import { NativeSettings } from "@/components/native/native-settings";
 import { NativeOnly } from "@/components/native/native-only";
 import { AppearancePicker } from "@/components/theme/appearance-picker";
 import { DataConsentButton } from "@/components/privacy/data-consent";
+import { ConfirmAction } from "@/components/forms";
+import { listConnectedApps } from "@/server/oauth/core";
+import { disconnectConnectedApp } from "@/server/actions/connected-apps";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const user = await requireUser();
-  const prefs = await getPrefs(user.id);
+  const [prefs, apps] = await Promise.all([getPrefs(user.id), listConnectedApps(user.id)]);
+  const day = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: prefs.timezone });
   return (
     <div className="space-y-6">
       <PageHeader
@@ -56,6 +60,39 @@ export default async function SettingsPage() {
           <NativeSettings />
         </SectionCard>
       </NativeOnly>
+      <SectionCard title="Connected apps">
+        {apps.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No apps can read your Orbit data. To use Orbit from Claude, add a custom connector with the address <code className="text-xs">{"https://nustorbit.vercel.app/api/mcp"}</code>.
+          </p>
+        ) : (
+          <ul className="divide-y text-sm">
+            {apps.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center gap-3 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium">{a.name}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Can read your Orbit data, allowed {day(a.createdAt)}
+                    {a.lastUsedAt ? `, last used ${day(a.lastUsedAt)}` : ""}
+                  </span>
+                </span>
+                <ConfirmAction
+                  action={disconnectConnectedApp}
+                  hidden={{ id: a.id }}
+                  title={`Disconnect ${a.name}?`}
+                  description="It stops being able to read your Orbit data right away. You can connect it again later."
+                  confirmLabel="Disconnect"
+                  trigger={
+                    <Button size="sm" variant="outline">
+                      Disconnect
+                    </Button>
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
       <SectionCard title="Your data">
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border p-3">
           <p className="min-w-0 flex-1 text-sm">

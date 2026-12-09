@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { afterSignInPath } from "@/lib/next-path";
 
 export function SignInForm() {
   const router = useRouter();
@@ -31,7 +32,7 @@ export function SignInForm() {
       return;
     }
     if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) return; // handled by the client plugin
-    router.replace("/");
+    router.replace(afterSignInPath());
     router.refresh();
   }
 

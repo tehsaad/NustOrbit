@@ -46,6 +46,7 @@ Production: https://nustorbit.vercel.app (private; registration is disabled)
 - **Read-only university data**: courses, timetable, attendance, marks, grades and assignments appear exactly as teachers publish them on Qalam and the LMS. Nothing can be added, edited or deleted in Orbit, and there are no CSV or calendar-file imports. Your own notes, tasks, reminders and personal calendar events stay editable.
 - **Class averages**: courses, Academics and Overview show the class average next to your own marks (from the averages Qalam publishes per assessment).
 - **Notifications** are limited to: new or changed marks and official grades, new assignments, an alert **2 days before** an unsubmitted assignment is due, and reminders you set yourself. No class or exam alerts. The 2-day alert reaches phones as a scheduled local notification and browsers through the reminders cron.
+- **Use Orbit from Claude**: add a custom connector with `https://nustorbit.vercel.app/api/mcp` and ask about your deadlines, marks versus the class average, attendance, timetable and GPA. Read-only, OAuth 2.1, revocable in Settings → Connected apps. See [docs/mcp.md](docs/mcp.md).
 - **Your name** comes from the LMS profile, or Qalam's account info, on the next sync (e.g. "Saad Rizwan" rather than one built from the email).
 
 ## Stack

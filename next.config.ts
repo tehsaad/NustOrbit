@@ -30,6 +30,15 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async rewrites() {
+    // OAuth discovery for the MCP connector (RFC 9728 / RFC 8414) lives under /.well-known.
+    return [
+      { source: "/.well-known/oauth-protected-resource", destination: "/api/oauth/discovery/protected-resource" },
+      { source: "/.well-known/oauth-protected-resource/:path*", destination: "/api/oauth/discovery/protected-resource" },
+      { source: "/.well-known/oauth-authorization-server", destination: "/api/oauth/discovery/authorization-server" },
+      { source: "/.well-known/oauth-authorization-server/:path*", destination: "/api/oauth/discovery/authorization-server" },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
