@@ -19,6 +19,7 @@ import { getProvider } from "@/server/integrations/registry";
 import { cn } from "@/lib/utils";
 import { WhatsNew } from "@/components/whats-new/whats-new";
 import { AutoSync } from "@/components/whats-new/auto-sync";
+import { LmsStatusBanner } from "@/components/lms-status";
 import { TodaySky, type SkyItem } from "@/components/overview/today-sky";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -69,6 +70,8 @@ export default async function OverviewPage() {
       <p className="-mt-3 px-2 text-[11px] text-muted-foreground">Class times come from your timetable, not confirmed attendance.</p>
 
       <WhatsNew events={activity} tz={o.tz} connected={uniConnections > 0} autoSync={<AutoSync enabled={uniConnections > 0} />} />
+
+      {uniConnections > 0 ? <LmsStatusBanner userId={user.id} /> : null}
 
       {!hasAcademicData ? (
         <div className="rounded-2xl border border-dashed border-primary/40 p-4 text-sm">

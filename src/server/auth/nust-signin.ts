@@ -181,6 +181,7 @@ export async function connectLmsWithNust(userId: string, login: string, password
   const conn = await db.integrationConnection.findUnique({ where: { userId_provider: { userId, provider: "lms" } } });
   if (conn && conn.status === "CONNECTED") return true;
   const candidates = [...new Set([login, login.split("@")[0]])];
+  let lastError: string | null = null;
   for (const username of candidates) {
     try {
       const token = await exchangeMoodleToken(lmsBaseUrl(), username, password);
@@ -194,8 +195,19 @@ export async function connectLmsWithNust(userId: string, login: string, password
       await runSync(updated, "connect", SYNC_HANDLERS.lms);
       return true;
     } catch (e) {
-      if (!(e instanceof ProviderAuthError) && !(e instanceof Error && /invalid login|invalidlogin|credentials/i.test(e.message))) throw e;
+      if (e instanceof ProviderAuthError || (e instanceof Error && /invalid login|invalidlogin|credentials/i.test(e.message))) continue;
+      lastError = `The LMS couldn't be connected automatically: ${e instanceof Error ? e.message : "unknown error"}`;
+      break;
     }
   }
+  // Leave a visible reason on the LMS card instead of failing silently.
+  await db.integrationConnection.upsert({
+    where: { userId_provider: { userId, provider: "lms" } },
+    create: { userId, provider: "lms", status: "DISCONNECTED", lastError: lastError ?? LMS_LOGIN_MISMATCH },
+    update: { lastError: lastError ?? LMS_LOGIN_MISMATCH },
+  });
   return false;
 }
+
+export const LMS_LOGIN_MISMATCH =
+  "Your NUST email and password didn't work on the LMS, so assignments and submissions aren't syncing. Use Connect NUST account here with the username you type on lms.nust.edu.pk (it may differ from your email).";
