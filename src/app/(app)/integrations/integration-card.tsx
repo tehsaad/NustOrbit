@@ -105,7 +105,7 @@ export function IntegrationCard({
   const connected = connection && connection.status !== "DISCONNECTED";
 
   return (
-    <article className="flex flex-col rounded-xl border bg-card p-4 shadow-xs">
+    <article id={def.id} className="flex scroll-mt-20 flex-col rounded-xl border bg-card p-4 shadow-xs target:ring-2 target:ring-primary">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">

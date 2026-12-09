@@ -48,7 +48,21 @@ the server) and removes tokens Firebase reports as unregistered.
 Builds are attached to the release on every push to `main` that touches
 `mobile/`. Every workflow run also keeps the APK as an artifact.
 
+## Updates
+
+- **Most updates need nothing.** The app loads the Orbit website, so new features and fixes appear the next time you open it.
+- **New app builds** (native changes) are announced inside the app: an *Update available* banner appears; tap **Update**, open the download and choose **Update**. Android installs it over the old app and keeps your sign-in, because every build is signed with the same key.
+- The banner reads `version.json`, which CI publishes next to `Orbit.apk` in the android-latest release, via `/api/app/latest`. It only ever offers APKs from this repository's release.
+
 ## Signing (do this once for painless updates)
+
+Add two repository secrets (Settings → Secrets and variables → Actions → New repository secret):
+`ORBIT_KEYSTORE_BASE64` (the keystore file, base64) and `ORBIT_KEYSTORE_PASSWORD`. Optional: `ORBIT_KEY_ALIAS` (default `orbit`) and
+`ORBIT_KEY_PASSWORD` (default: the keystore password). Every build is then release-signed with the same key. The first signed build
+needs one uninstall of the old debug build; after that, updates install in place. Keep a private backup of the keystore: losing it
+means one more reinstall. The keystore never goes into the repository.
+
+### Older instructions (own keystore)
 
 Without signing secrets CI builds a **debug-signed** APK. It installs fine, but
 each build has a different signature, so installing a newer build requires

@@ -12,6 +12,7 @@ import { OrbitMark } from "./orbit-mark";
 import { CommandPalette, openCommandPalette } from "./command-palette";
 import { UserMenu } from "./user-menu";
 import { NativeBridge } from "@/components/native/native-bridge";
+import { AppUpdateBanner } from "@/components/native/app-update-banner";
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -104,6 +105,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
         </header>
 
         <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">
+          <AppUpdateBanner />
           {children}
         </main>
 

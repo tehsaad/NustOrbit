@@ -206,12 +206,13 @@ export class MoodleWebServiceProvider implements LmsProvider {
 
   async listDeadlines(): Promise<LmsDeadline[]> {
     const now = Math.floor(Date.now() / 1000);
-    const r = await this.call<{ events: { id: number; name: string; timestart: number; timeduration: number; course?: { id: number }; url?: string; modulename?: string }[] }>(
+    const r = await this.call<{ events: { id: number; name: string; timestart: number; timeduration: number; course?: { id: number }; url?: string; modulename?: string; instance?: number }[] }>(
       "core_calendar_get_action_events_by_timesort",
       { timesortfrom: now - 7 * 86400, limitnum: 50 },
     );
     return r.events.map((e) => ({
-      externalId: `ws-event-${e.id}`,
+      // An assignment's due event is the same item mod_assign_get_assignments returns: share its id.
+      externalId: e.modulename === "assign" && e.instance ? `ws-assign-${e.instance}` : `ws-event-${e.id}`,
       title: decodeEntities(e.name),
       courseExternalId: e.course ? String(e.course.id) : undefined,
       startsAt: new Date(e.timestart * 1000),

@@ -4,10 +4,10 @@ name: Android app
 # - Every run uploads the APK as a workflow artifact.
 # - Pushes to main also publish it to the "android-latest" GitHub release, a
 #   stable download link for installing on a phone.
-# Release signing uses repository secrets ORBIT_KEYSTORE_BASE64,
-# ORBIT_KEYSTORE_PASSWORD, ORBIT_KEY_ALIAS, ORBIT_KEY_PASSWORD. Without them a
-# debug-signed APK is built instead (installable, but each build has a different
-# signature, so updating requires uninstalling first).
+# Release signing: the keystore and its password live in the repository secrets
+# ORBIT_KEYSTORE_BASE64 and ORBIT_KEYSTORE_PASSWORD, so every build has the same
+# signature and installs over the previous one. Without them a debug-signed APK
+# is built (each build differs, so updating needs an uninstall).
 # Background notifications need Firebase: commit mobile/android/app/google-services.json
 # or store its contents in the GOOGLE_SERVICES_JSON secret.
 
@@ -69,14 +69,18 @@ jobs:
             echo "No google-services.json: building without Firebase (notifications work only while the app is opened)"
           fi
 
-      - name: Restore signing key
+      - name: Signing key
         id: keystore
         env:
           KEYSTORE_B64: ${{ secrets.ORBIT_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ORBIT_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
+          # The keystore lives only in repository secrets, never in the repo.
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/orbit.jks"
             echo "path=$RUNNER_TEMP/orbit.jks" >> "$GITHUB_OUTPUT"
+          else
+            echo "No signing password secret: building a debug-signed APK (updates need an uninstall)."
           fi
 
       - name: Build signed release APK
@@ -85,12 +89,13 @@ jobs:
         env:
           ORBIT_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
           ORBIT_KEYSTORE_PASSWORD: ${{ secrets.ORBIT_KEYSTORE_PASSWORD }}
-          ORBIT_KEY_ALIAS: ${{ secrets.ORBIT_KEY_ALIAS }}
-          ORBIT_KEY_PASSWORD: ${{ secrets.ORBIT_KEY_PASSWORD }}
+          ORBIT_KEY_ALIAS: ${{ secrets.ORBIT_KEY_ALIAS || 'orbit' }}
+          ORBIT_KEY_PASSWORD: ${{ secrets.ORBIT_KEY_PASSWORD || secrets.ORBIT_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Orbit.apk"
+          echo "SIGNED=release" >> "$GITHUB_ENV"
 
       - name: Build debug APK
         if: steps.keystore.outputs.path == ''
@@ -99,11 +104,24 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/Orbit.apk"
+          echo "SIGNED=debug" >> "$GITHUB_ENV"
+
+      - name: Describe the build (version.json for the in-app update prompt)
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          SIGNER=$("$APKSIGNER" verify --print-certs "$RUNNER_TEMP/Orbit.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          SHA=$(sha256sum "$RUNNER_TEMP/Orbit.apk" | cut -d' ' -f1)
+          cat > "$RUNNER_TEMP/version.json" <<JSON
+          {"versionCode": ${{ github.run_number }}, "versionName": "1.0.${{ github.run_number }}", "apk": "https://github.com/${{ github.repository }}/releases/download/android-latest/Orbit.apk", "sha256": "$SHA", "signer": "$SIGNER", "signing": "$SIGNED", "commit": "${GITHUB_SHA::7}", "builtAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+          JSON
+          cat "$RUNNER_TEMP/version.json"
 
       - uses: actions/upload-artifact@v4
         with:
           name: Orbit-android-${{ github.run_number }}
-          path: ${{ runner.temp }}/Orbit.apk
+          path: |
+            ${{ runner.temp }}/Orbit.apk
+            ${{ runner.temp }}/version.json
           if-no-files-found: error
 
       - name: Publish to the android-latest release
@@ -115,5 +133,5 @@ jobs:
             gh release create android-latest --title "Orbit for Android (latest)" --prerelease \
               --notes "Latest Android build of Orbit. Download Orbit.apk on your phone and open it to install (allow installing from your browser when asked)."
           fi
-          gh release upload android-latest "$RUNNER_TEMP/Orbit.apk" --clobber
+          gh release upload android-latest "$RUNNER_TEMP/Orbit.apk" "$RUNNER_TEMP/version.json" --clobber
           gh release edit android-latest --notes "Latest Android build of Orbit (build ${{ github.run_number }}, commit ${GITHUB_SHA::7}). Download Orbit.apk on your phone and open it to install (allow installing from your browser when asked)."

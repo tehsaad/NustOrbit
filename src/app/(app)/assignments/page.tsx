@@ -17,6 +17,7 @@ import { Checklist } from "@/components/modules/checklist";
 import { confirmSuggestedAssignment, deleteAssignment, setAssignmentPersonalStatus } from "@/server/actions/academics";
 import { courseLabel, fmtDateTime, toLocalInput } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { LmsStatusBanner } from "@/components/lms-status";
 
 export const metadata: Metadata = { title: "Assignments" };
 
@@ -55,6 +56,7 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
   return (
     <div>
       <PageHeader title="Assignments" description="Deadlines from every source. University status and your own progress are tracked separately." actions={<AssignmentFormDialog courses={options} defaultOpen={sp.new === "1"} />} />
+      <LmsStatusBanner userId={user.id} />
       <nav aria-label="Filters" className="mb-4 flex gap-1 overflow-x-auto pb-1">
         {FILTERS.map((f) => (
           <Link

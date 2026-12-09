@@ -19,6 +19,7 @@ import { getProvider } from "@/server/integrations/registry";
 import { cn } from "@/lib/utils";
 import { WhatsNew } from "@/components/whats-new/whats-new";
 import { AutoSync } from "@/components/whats-new/auto-sync";
+import { LmsStatusBanner } from "@/components/lms-status";
 
 export const metadata: Metadata = { title: "Overview" };
 // Opening the app may re-sync Qalam and the LMS (server action on this page).
@@ -65,6 +66,8 @@ export default async function OverviewPage() {
       </div>
 
       <WhatsNew events={activity} tz={o.tz} connected={uniConnections > 0} autoSync={<AutoSync enabled={uniConnections > 0} />} />
+
+      {uniConnections > 0 ? <LmsStatusBanner userId={user.id} /> : null}
 
       {/* Status strip */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
