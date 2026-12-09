@@ -77,7 +77,28 @@ Then add four repository secrets (GitHub → Settings → Secrets and variables 
 `ORBIT_KEY_ALIAS` (`orbit`) and `ORBIT_KEY_PASSWORD`. Keep `orbit.jks` and its
 password somewhere safe: losing them means users must reinstall.
 
-## Building locally
+## Play Protect and Android's developer verification
+
+What the app already does so Android doesn't treat it as suspicious:
+
+- **One permanent release key.** Every build from `main` is release-signed with the same key (APK signature schemes v2/v3), not a debug key. `version.json` shows `"signing": "release"` and the certificate's SHA-256 (`signer`).
+- **Release build:** not debuggable, code shrunk with R8, web debugging off, HTTPS only (`usesCleartextTraffic="false"`).
+- **Targets the latest Android** (`targetSdkVersion` 37), so there's no "built for an older version of Android" warning.
+- **Only ordinary permissions:** internet, notifications, restart (to re-schedule reminders), and adding an alarm to the Clock app when you tap the alarm button. Nothing sensitive: no SMS, contacts, location, accessibility, package installs, or exact alarms (`SCHEDULE_EXACT_ALARM` is removed from the final manifest; notifications are scheduled inexactly).
+- **No hidden code:** the app shows the Orbit website and never downloads or installs anything itself. Updates are an ordinary APK download you open yourself.
+
+What code can't control:
+
+- **Installing from outside Google Play:** Android asks you to allow your browser to install apps, and Play Protect may offer to scan an app it hasn't seen before. Let it scan; a clean app installs normally.
+- **If Play Protect ever flags Orbit as harmful,** the developer can appeal at <https://support.google.com/googleplay/android-developer/contact/protectappeals>. The form asks for the APK's SHA-256, which is `sha256` in `version.json`. Google may route this through a Play Console account.
+- **Android developer verification:**
+  - Since 30 September 2026, certified phones in Brazil, Indonesia, Singapore and Thailand install apps only from registered developers.
+  - Google plans to extend this worldwide in 2027. Pakistan isn't enforced yet.
+  - Unregistered apps then need Android's "advanced flow" (developer mode, a one-day wait) or ADB.
+  - To be ready, register in the Android Developer Console. A **limited distribution** account is free, needs no government ID, and covers up to 50 devices. A full account ($25) has no device limit. Register the package `io.github.tehsaad.orbit` with the release certificate's SHA-256.
+  - Publishing on Google Play is the surest way to get no warnings at all.
+
+
 
 Needs Node 24, JDK 21 and the Android SDK.
 

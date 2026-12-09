@@ -51,6 +51,8 @@ export function NativeBridge() {
           title: i.title,
           body: i.body,
           schedule: { at: new Date(i.at), allowWhileIdle: true },
+          // Inexact is fine for these, and asking for exact alarms opens Android's "Alarms & reminders" settings.
+          isExactNotification: false,
           channelId: i.kind === "update" ? "orbit-updates" : "orbit-reminders",
           extra: { url: i.url },
         }));
@@ -91,7 +93,7 @@ export function NativeBridge() {
         // Arrives while Orbit is open: Android doesn't display it, so show it ourselves.
         const received = await PN.addListener?.("pushNotificationReceived", (data) => {
           const n = data as { id?: string; title?: string; body?: string; data?: { url?: string } };
-          void LN?.schedule({ notifications: [{ id: notificationId(`push:${n.id ?? n.title ?? ""}:${Date.now()}`), title: n.title ?? "Orbit", body: n.body ?? "", channelId: "orbit-updates", extra: { url: n.data?.url ?? "/" } }] });
+          void LN?.schedule({ notifications: [{ id: notificationId(`push:${n.id ?? n.title ?? ""}:${Date.now()}`), title: n.title ?? "Orbit", body: n.body ?? "", channelId: "orbit-updates", isExactNotification: false, extra: { url: n.data?.url ?? "/" } }] });
         });
         if (received) listeners.push(received);
         const tapped = await PN.addListener?.("pushNotificationActionPerformed", (data) => {
