@@ -168,7 +168,7 @@ export function IntegrationCard({
                   </Button>
                 }
                 title="Sign in to NUST LMS"
-                description="Enter your NUST LMS username and password (the same ones you use on the LMS website). Orbit exchanges them once with the LMS for an access token using Moodle's official mobile login, then discards your password — only the token is kept, encrypted. This brings in your courses, assignments, grades, submission status and deadlines."
+                description="Only works if the LMS allows Moodle app sign-in. NUST currently doesn't (the LMS signs in through ams.nust.edu.pk with a human check), so use the calendar link instead. When it is allowed, Orbit exchanges your username and password once for an access token and keeps only the token, encrypted."
                 action={connectLmsLogin}
                 submitLabel="Connect & sync"
               >

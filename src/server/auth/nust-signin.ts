@@ -9,7 +9,7 @@ import { log } from "@/server/log";
 import { putCredential } from "@/server/integrations/credentials";
 import { ProviderAuthError } from "@/server/integrations/errors";
 import { QalamClient, QalamFeedbackRequired } from "@/server/integrations/providers/qalam-client";
-import { exchangeMoodleToken, lmsBaseUrl } from "@/server/integrations/providers/lms";
+import { exchangeMoodleToken, LMS_APP_LOGIN_OFF, lmsBaseUrl } from "@/server/integrations/providers/lms";
 import { runSync } from "@/server/integrations/sync";
 import { SYNC_HANDLERS } from "@/server/integrations/handlers";
 import { cleanPersonName, nameFromLogin } from "@/domain/names";
@@ -201,7 +201,7 @@ export async function connectLmsWithNust(userId: string, login: string, password
       return true;
     } catch (e) {
       if (e instanceof ProviderAuthError || (e instanceof Error && /invalid login|invalidlogin|credentials/i.test(e.message))) continue;
-      lastError = `The LMS couldn't be connected automatically: ${e instanceof Error ? e.message : "unknown error"}`;
+      lastError = e instanceof Error && e.message === LMS_APP_LOGIN_OFF ? LMS_APP_LOGIN_OFF : `The LMS couldn't be connected automatically: ${e instanceof Error ? e.message : "unknown error"}`;
       break;
     }
   }

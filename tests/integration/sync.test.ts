@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { db } from "@/server/db";
-import { exchangeMoodleToken, importLmsData, MoodleCalendarFeedProvider, MoodleWebServiceProvider, syncLms, type LmsProvider } from "@/server/integrations/providers/lms";
+import { exchangeMoodleToken, importLmsData, LMS_APP_LOGIN_OFF, MoodleCalendarFeedProvider, MoodleWebServiceProvider, syncLms, type LmsProvider } from "@/server/integrations/providers/lms";
 import { importQalamCsv } from "@/server/integrations/providers/qalam";
 import { runSync } from "@/server/integrations/sync";
 import { ProviderAuthError, ProviderUnavailableError } from "@/server/integrations/errors";
@@ -152,6 +152,19 @@ describe("Moodle password login (official token exchange)", () => {
   it("reports a disabled mobile service as a config error", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "Web service is not available", errorcode: "enablewsdescription" }), { status: 200 })));
     await expect(exchangeMoodleToken("https://lms.example.edu", "u", "p")).rejects.toMatchObject({ kind: "config" });
+  });
+});
+
+describe("LMS with app sign-in switched off (NUST signs in through AMS)", () => {
+  it("never sends the password and explains what to do instead", async () => {
+    const calls: { url: string; body: string }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (u: URL | string, init: RequestInit) => {
+      calls.push({ url: String(u), body: String(init.body) });
+      return new Response(JSON.stringify([{ error: false, data: { enablewebservices: 1, enablemobilewebservice: 0, typeoflogin: 1 } }]), { status: 200 });
+    }));
+    await expect(exchangeMoodleToken("https://lms.example.edu", "srizwan.bscs26seecs", "s3cret-pass")).rejects.toMatchObject({ kind: "config", message: LMS_APP_LOGIN_OFF });
+    expect(calls.map((c) => new URL(c.url).pathname)).toEqual(["/lib/ajax/service-nologin.php"]);
+    expect(calls.some((c) => c.body.includes("s3cret-pass"))).toBe(false);
   });
 });
 
