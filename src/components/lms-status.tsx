@@ -22,7 +22,7 @@ export async function LmsStatusBanner({ userId, compact = false }: { userId: str
         <p className="font-medium">Assignments and submissions come from the LMS</p>
         {compact ? null : <p className="text-muted-foreground">{reason}</p>}
         <Link href="/integrations#lms" className="mt-1 inline-block text-primary hover:underline">
-          {lms?.status === "NEEDS_REAUTH" ? "Reconnect the LMS" : "Connect the LMS"} →
+          {lms?.status === "NEEDS_REAUTH" ? "Reconnect the LMS" : "Connect the LMS"}
         </Link>
       </div>
     </div>

@@ -65,7 +65,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
           </nav>
           {folders.length ? (
             <div>
-              <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Folders</p>
+              <p className="mb-1 text-xs font-semibold text-muted-foreground">Folders</p>
               {folders.map((f) => (
                 <Link key={f} href={`/notes?folder=${encodeURIComponent(f)}`} className={cn("block truncate rounded-md px-2 py-1 hover:bg-muted", sp.folder === f && "bg-muted font-medium")}>
                   {f}
@@ -75,7 +75,7 @@ export default async function NotesPage({ searchParams }: { searchParams: Promis
           ) : null}
           {tags.length ? (
             <div>
-              <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Tags</p>
+              <p className="mb-1 text-xs font-semibold text-muted-foreground">Tags</p>
               <div className="flex flex-wrap gap-1">
                 {tags.map((t) => (
                   <Link key={t} href={`/notes?tag=${encodeURIComponent(t)}`} className={cn("rounded-full border px-2 py-0.5 text-xs hover:bg-muted", sp.tag === t && "border-primary text-primary")}>

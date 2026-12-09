@@ -14,7 +14,7 @@ const LABELS: Record<string, { label: string; className: string; title: string }
 export function SourceBadge({ source, className }: { source: string; className?: string }) {
   const s = LABELS[source] ?? { label: source, className: "bg-muted text-muted-foreground", title: source };
   return (
-    <span title={s.title} className={cn("inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide", s.className, className)}>
+    <span title={s.title} className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium", s.className, className)}>
       {s.label}
     </span>
   );
@@ -22,7 +22,7 @@ export function SourceBadge({ source, className }: { source: string; className?:
 
 export function SuggestedBadge() {
   return (
-    <span title="Detected automatically; confirm before relying on it" className="inline-flex items-center rounded-md border border-dashed border-amber-500/60 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-700 dark:text-amber-300">
+    <span title="Detected automatically; confirm before relying on it" className="inline-flex items-center rounded-full border border-dashed border-amber-500/60 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
       Suggested
     </span>
   );

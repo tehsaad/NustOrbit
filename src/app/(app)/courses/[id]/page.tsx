@@ -44,7 +44,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
           <Link href="/courses" className="text-xs text-muted-foreground hover:underline">
             ← Courses
           </Link>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{courseLabel(course)}</h1>
+          <h1 className="font-display-tight mt-1 text-3xl font-bold sm:text-4xl">{courseLabel(course)}</h1>
           <p className="text-sm text-muted-foreground">{[course.instructor, course.creditHours != null ? `${course.creditHours} credit hours` : null, course.term].filter(Boolean).join(" · ")}</p>
         </div>
         <SourceBadge source={course.source} />
