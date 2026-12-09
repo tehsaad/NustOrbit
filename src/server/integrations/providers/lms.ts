@@ -79,11 +79,37 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
 /**
  * Exchanges a Moodle username + password for a web-service token via the
  * official `login/token.php` endpoint (the same mechanism the Moodle mobile
- * app uses; `enablemobilewebservice` is on for NUST LMS). The password is used
+ * app uses). Since December 2026 NUST has `enablemobilewebservice` off and signs
+ * in through ams.nust.edu.pk instead, so this is checked first. The password is used
  * for this single request and is never stored or logged — only the returned
  * token is persisted (encrypted) by the caller.
  */
+export const LMS_APP_LOGIN_OFF =
+  "NUST has switched off app sign-in for the LMS: it now signs in only through ams.nust.edu.pk, which asks you to prove you're human, so Orbit can't sign in for you. Connect the LMS with your calendar link instead (on the LMS: Calendar → Export calendar → Get calendar URL).";
+
+/**
+ * Whether the LMS accepts Moodle mobile-app logins (login/token.php), read from its
+ * public site settings, the same check the Moodle app makes. Null if the LMS couldn't be asked.
+ */
+export async function lmsAppLoginEnabled(baseUrl: string): Promise<boolean | null> {
+  const endpoint = new URL(`${baseUrl}/lib/ajax/service-nologin.php?info=tool_mobile_get_public_config`);
+  const body = JSON.stringify([{ index: 0, methodname: "tool_mobile_get_public_config", args: {} }]);
+  const headers = { "Content-Type": "application/json" };
+  try {
+    const text = legacyTlsAllowed()
+      ? (await legacyTlsRequest(endpoint, { method: "POST", body, headers })).text
+      : await (await fetch(endpoint, { method: "POST", body, headers, redirect: "manual", signal: AbortSignal.timeout(15_000) })).text();
+    const data = (JSON.parse(text) as { data?: { enablewebservices?: number; enablemobilewebservice?: number } }[])[0]?.data;
+    if (!data) return null;
+    return data.enablewebservices === 1 && data.enablemobilewebservice === 1;
+  } catch {
+    return null;
+  }
+}
+
 export async function exchangeMoodleToken(baseUrl: string, username: string, password: string): Promise<string> {
+  // Don't send the password anywhere if the LMS has app sign-in switched off.
+  if ((await lmsAppLoginEnabled(baseUrl)) === false) throw new ProviderConfigError(LMS_APP_LOGIN_OFF);
   const endpoint = new URL(`${baseUrl}/login/token.php`);
   const body = new URLSearchParams({ username, password, service: "moodle_mobile_app" }).toString();
   const headers = { "Content-Type": "application/x-www-form-urlencoded" };
