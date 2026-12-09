@@ -5,10 +5,8 @@ import { ExternalLink } from "lucide-react";
 import { requireUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { getAttendancePolicy, getPrefs } from "@/server/prefs";
-import { courseOptions } from "@/server/queries/courses";
 import { summarizeAttendance, attendanceOutlook } from "@/domain/attendance";
 import { CourseMarks } from "@/components/modules/course-marks";
-import { CourseFormDialog } from "@/components/modules/course-form";
 import { SectionCard } from "@/components/section-card";
 import { SourceBadge } from "@/components/source-badge";
 import { Button } from "@/components/ui/button";
@@ -31,7 +29,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
     },
   });
   if (!course) notFound();
-  const [prefs, options, policy] = await Promise.all([getPrefs(user.id), courseOptions(user.id), getAttendancePolicy(user.id)]);
+  const [prefs, policy] = await Promise.all([getPrefs(user.id), getAttendancePolicy(user.id)]);
   const tz = prefs.timezone;
   const att = summarizeAttendance(course.attendance, policy);
   const threshold = course.attendanceThresholdPct ?? policy.thresholdPct;
@@ -55,10 +53,9 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
             </a>
           </Button>
         ) : null}
-        <CourseFormDialog variant="edit" course={course} />
       </div>
 
-      <CourseMarks course={course} assessments={course.assessments} courseOptions={options} tz={tz} defaultTarget={prefs.defaultTargetPct} />
+      <CourseMarks course={course} assessments={course.assessments} defaultTarget={prefs.defaultTargetPct} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <SectionCard title="Assignments" href="/assignments">

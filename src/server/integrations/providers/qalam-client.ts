@@ -1,5 +1,5 @@
 import "server-only";
-import { csrfToken, loginError, pageState } from "@/domain/qalam-parse";
+import { accountNameFromPage, csrfToken, loginError, pageState } from "@/domain/qalam-parse";
 import { ProviderAuthError, ProviderConfigError, ProviderUnavailableError } from "../errors";
 
 /**
@@ -16,7 +16,8 @@ import { ProviderAuthError, ProviderConfigError, ProviderUnavailableError } from
  */
 export const QALAM_ORIGIN = "https://qalam.nust.edu.pk";
 export const FEEDBACK_PATH = "/student/qa/feedback";
-const ALLOWED_PATH = /^\/(?:web\/login|student(?:\/[A-Za-z0-9_/-]*)?)\/?$/;
+const ALLOWED_PATH = /^\/(?:web\/login|web\/session\/get_session_info|student(?:\/[A-Za-z0-9_/-]*)?)\/?$/;
+const SESSION_INFO = "/web/session/get_session_info";
 const MAX_BYTES = 4 * 1024 * 1024;
 const UA = "Mozilla/5.0 (compatible; Orbit/1.0; +https://nustorbit.vercel.app) personal academic dashboard";
 
@@ -118,6 +119,33 @@ export class QalamClient {
     if (status === 429) throw new ProviderUnavailableError("Qalam is rate-limiting requests. It will be retried later.");
     if (status >= 500) throw new ProviderUnavailableError(`Qalam returned HTTP ${status}.`);
     if (status >= 400) throw new ProviderUnavailableError(`Qalam refused the request (HTTP ${status}).`);
+  }
+
+  /**
+   * The signed-in student's name. Odoo answers /web/session/get_session_info
+   * for any logged-in session with the user's own name; if that isn't
+   * available, the dashboard's account menu is read instead. Null if neither works.
+   */
+  async accountName(dashboardHtml?: string): Promise<string | null> {
+    try {
+      const url = new URL(SESSION_INFO, QALAM_ORIGIN);
+      const res = await this.fetcher(url, {
+        method: "POST",
+        redirect: "manual",
+        signal: AbortSignal.timeout(15_000),
+        headers: { "User-Agent": UA, Accept: "application/json", "Content-Type": "application/json", Origin: QALAM_ORIGIN, ...(this.cookies.size ? { Cookie: this.cookieHeader() } : {}) },
+        body: JSON.stringify({ jsonrpc: "2.0", method: "call", params: {} }),
+      });
+      this.absorb(res);
+      if (res.ok && (res.headers.get("content-type") ?? "").includes("json")) {
+        const json = (await res.json()) as { result?: { name?: unknown; partner_display_name?: unknown } };
+        const name = json.result?.name ?? json.result?.partner_display_name;
+        if (typeof name === "string" && name.trim()) return name.trim();
+      }
+    } catch {
+      // Fall through to the dashboard.
+    }
+    return dashboardHtml ? accountNameFromPage(dashboardHtml) : null;
   }
 
   /** Signs in with the Odoo login form. Wrong credentials → ProviderAuthError. */

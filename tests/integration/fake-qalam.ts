@@ -33,6 +33,9 @@ export function fakeQalam(opts: FakeOpts = {}) {
     const authed = !!sid && Number(sid[1]) >= (opts.minSession?.() ?? 1);
     if (!authed) return redirect(`/web/login?redirect=${encodeURIComponent(url.pathname)}`);
     if (opts.feedback) return redirect("/student/qa/feedback");
+    if (url.pathname === "/web/session/get_session_info" && method === "POST") {
+      return new Response(JSON.stringify({ jsonrpc: "2.0", id: null, result: { uid: 7, name: "TEST STUDENT", username: "test.student" } }), { headers: { "content-type": "application/json" } });
+    }
     const pages: Record<string, string> = {
       "/student/dashboard": "dashboard.html",
       "/student/class/schedule": "schedule.html",

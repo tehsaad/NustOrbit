@@ -18,7 +18,7 @@ Vercel Cron (daily) / GitHub Actions (10 min) ──► /api/cron/{sync,reminder
 | Domain (pure) | `src/domain` | Grades, attendance, timetable recurrence/conflicts, deadlines, reminders recurrence, timezone math, ICS, CSV, email signals, freshness. No I/O; fully unit tested. |
 | Application services | `src/server/actions`, `src/server/queries`, `src/server/prefs.ts` | Every function calls `requireUser()` and scopes every query by `userId`. Writes use `updateMany/deleteMany({ where: { id, userId } })` so foreign ids can't be touched. |
 | AuthN / AuthZ | `src/server/auth` | Better Auth (DB sessions, Argon2id hasher, rate limits in DB, TOTP), token-gated setup, absolute session cap. |
-| Integration adapters | `src/server/integrations` | Registry, encrypted credential store, SSRF-safe fetch, `runSync` engine, providers: `lms` (Moodle calendar feed / web-service), `qalam` (CSV import), `google` (OAuth+PKCE, Calendar, Gmail). |
+| Integration adapters | `src/server/integrations` | Registry, encrypted credential store, SSRF-safe fetch, `runSync` engine, providers: `lms` (Moodle calendar feed / web-service), `qalam` (account sync), `google` (OAuth+PKCE, Calendar, Gmail). |
 | Sync & scheduling | `src/server/integrations/sync.ts`, `src/app/api/cron/*` | Lease lock per connection, timeout, SyncRun records, auth failures pause sync (NEEDS_REAUTH). |
 | Persistence | `prisma/schema.prisma`, `src/server/db.ts` | Prisma 7 + `@prisma/adapter-pg`. Migrations in `prisma/migrations`, applied on production builds only. |
 | Notifications | `src/server/notify` | Web Push (VAPID), Resend email, in-app; idempotent `NotificationDelivery` rows with bounded retries. |

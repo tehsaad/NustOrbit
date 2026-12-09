@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/server/db";
 import { requireUser } from "@/server/auth/session";
-import { getTimezone } from "@/server/prefs";
 import { recordAudit } from "@/server/audit";
 import { googleConfigured } from "@/server/env";
 import type { ActionResult } from "@/lib/action-result";
@@ -13,21 +12,12 @@ import { putCredential, deleteCredentials } from "@/server/integrations/credenti
 import { runSync } from "@/server/integrations/sync";
 import { SYNC_HANDLERS } from "@/server/integrations/handlers";
 import { getProvider } from "@/server/integrations/registry";
-import { exchangeMoodleToken, importLmsData, lmsAllowedHosts, lmsBaseUrl, MoodleCalendarFeedProvider } from "@/server/integrations/providers/lms";
-import { importQalamCsv, type QalamImportKind } from "@/server/integrations/providers/qalam";
+import { exchangeMoodleToken, lmsAllowedHosts, lmsBaseUrl } from "@/server/integrations/providers/lms";
 import { QalamClient } from "@/server/integrations/providers/qalam-client";
 import { beginGoogleAuth, pushEventToGoogle, revokeGoogle } from "@/server/integrations/providers/google";
 import { describeError } from "@/server/integrations/errors";
 import { sendPush } from "@/server/notify/channels";
-
-const MAX_UPLOAD = 2 * 1024 * 1024;
-
-async function readUpload(fd: FormData, name = "file"): Promise<string | ActionResult> {
-  const file = fd.get(name);
-  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Choose a file to import." };
-  if (file.size > MAX_UPLOAD) return { ok: false, error: "File is larger than 2 MB." };
-  return file.text();
-}
+import { setDataConsent } from "@/server/consent";
 
 function finish(message: string): ActionResult {
   revalidatePath("/", "layout");
@@ -114,23 +104,6 @@ export async function connectLmsLogin(_: ActionResult, fd: FormData): Promise<Ac
   return { ok: true, message: `LMS connected as ${parsed.data.username}. ${"created" in r ? r.created : 0} items imported.` };
 }
 
-export async function importLmsIcsFile(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  const user = await requireUser();
-  const text = await readUpload(fd);
-  if (typeof text !== "string") return text;
-  try {
-    const counts = await importLmsData(user.id, new MoodleCalendarFeedProvider(async () => text));
-    const conn = await connectionFor(user.id, "lms");
-    await db.integrationConnection.update({ where: { id: conn.id }, data: { config: { ...((conn.config as object) ?? {}), lastFileImportAt: new Date().toISOString() } } });
-    await recordAudit({ userId: user.id, action: "integration.file_import", targetType: "integration", targetId: "lms", metadata: counts });
-    return finish(`Imported ${counts.created} new and ${counts.updated} updated LMS items.`);
-  } catch (e) {
-    return { ok: false, error: describeError(e) };
-  }
-}
-
-// ── Qalam ────────────────────────────────────────────────
-
 /**
  * Connects Qalam with the student's NUST username + password. Qalam has no token
  * flow, so (with the student's explicit consent in the dialog) the login is kept
@@ -165,32 +138,14 @@ export async function connectQalamLogin(_: ActionResult, fd: FormData): Promise<
     data: { status: "CONNECTED", accountLabel: parsed.data.username, grantedScopes: ["student-portal"], lastError: null, lastSuccessAt: null, config: { method: "password_login" } },
   });
   await recordAudit({ userId: user.id, action: "integration.connected", targetType: "integration", targetId: "qalam", metadata: { method: "password_login" } });
+  // Ticking the box in this dialog is the student's permission to keep their records.
+  await setDataConsent(user.id, true);
   const r = await runSync(updated, "connect", SYNC_HANDLERS.qalam);
   revalidatePath("/", "layout");
   if (r.status === "FAILED") return { ok: false, error: `Signed in, but the first sync failed: ${r.error}` };
   const partial = r.status === "PARTIAL" ? " Some pages couldn't be read; see sync history." : "";
   return { ok: true, message: `Qalam connected as ${parsed.data.username}. ${"created" in r ? r.created : 0} items imported.${partial}` };
 }
-
-export async function importQalam(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  const user = await requireUser();
-  const kind = z.enum(["marks", "attendance", "timetable", "results", "deadlines"]).safeParse(fd.get("kind"));
-  if (!kind.success) return { ok: false, error: "Choose what you are importing." };
-  const text = await readUpload(fd);
-  if (typeof text !== "string") return text;
-  const report = await importQalamCsv(user.id, kind.data as QalamImportKind, text, await getTimezone(user.id));
-  const conn = await connectionFor(user.id, "qalam");
-  await db.integrationConnection.update({
-    where: { id: conn.id },
-    data: { accountLabel: "CSV import", lastSuccessAt: new Date(), lastSyncAt: new Date(), config: { lastImport: { kind: kind.data, at: new Date().toISOString(), ...report, skipped: report.skipped.slice(0, 20) } } },
-  });
-  await recordAudit({ userId: user.id, action: "integration.file_import", targetType: "integration", targetId: "qalam", metadata: { kind: kind.data, imported: report.imported, skipped: report.skipped.length } });
-  revalidatePath("/", "layout");
-  if (report.imported === 0) return { ok: false, error: `Nothing imported. ${report.skipped[0] ? `Row ${report.skipped[0].row}: ${report.skipped[0].reason}` : "The file had no data rows."}` };
-  return { ok: true, message: `Imported ${report.imported} rows${report.skipped.length ? `, skipped ${report.skipped.length}` : ""}.` };
-}
-
-// ── Google ───────────────────────────────────────────────
 
 export async function startGoogleConnect(fd: FormData): Promise<void> {
   const user = await requireUser();
@@ -265,30 +220,3 @@ export async function sendTestPush(_: ActionResult): Promise<ActionResult> {
   return { ok: true, message: `Sent to ${r.delivered} device${r.delivered === 1 ? "" : "s"}` };
 }
 
-/** Turns an email the student picked into a *suggested* assignment (must be confirmed later). */
-export async function createSuggestionFromEmail(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  const user = await requireUser();
-  const p = z
-    .object({ messageId: z.string().regex(/^[A-Za-z0-9_-]{6,64}$/), title: z.string().trim().min(1).max(200), dueAt: z.string().max(30).optional(), kind: z.enum(["assignment", "exam"]) })
-    .safeParse(Object.fromEntries(fd));
-  if (!p.success) return { ok: false, error: "Check the title and date." };
-  const tz = await getTimezone(user.id);
-  const { localToUtc } = await import("./util");
-  const due = localToUtc(p.data.dueAt || undefined, tz);
-  const url = `https://mail.google.com/mail/u/0/#all/${p.data.messageId}`;
-  if (p.data.kind === "exam") {
-    if (!due) return { ok: false, error: "An exam suggestion needs a date." };
-    await db.calendarEvent.upsert({
-      where: { userId_source_externalId: { userId: user.id, source: "GMAIL", externalId: p.data.messageId } },
-      create: { userId: user.id, source: "GMAIL", externalId: p.data.messageId, title: p.data.title, kind: "EXAM", startsAt: due, endsAt: new Date(due.getTime() + 2 * 3600_000), suggested: true, readOnly: false, url },
-      update: { title: p.data.title, startsAt: due, endsAt: new Date(due.getTime() + 2 * 3600_000) },
-    });
-  } else {
-    await db.assignment.upsert({
-      where: { userId_source_externalId: { userId: user.id, source: "GMAIL", externalId: p.data.messageId } },
-      create: { userId: user.id, source: "GMAIL", externalId: p.data.messageId, title: p.data.title, dueAt: due ?? null, suggested: true, url },
-      update: { title: p.data.title, dueAt: due ?? null },
-    });
-  }
-  return finish("Added as a suggestion. Confirm it once you've checked the details.");
-}

@@ -12,6 +12,7 @@ import { QalamClient, QalamFeedbackRequired } from "@/server/integrations/provid
 import { exchangeMoodleToken, lmsBaseUrl } from "@/server/integrations/providers/lms";
 import { runSync } from "@/server/integrations/sync";
 import { SYNC_HANDLERS } from "@/server/integrations/handlers";
+import { cleanPersonName, nameFromLogin } from "@/domain/names";
 
 /**
  * "Sign in with NUST": the student's NUST email/username and password are
@@ -116,16 +117,20 @@ export async function signInWithNust(input: { login: string; password: string; r
   if (!verifiedByQalam && !existing) return { ok: false, error: "Qalam isn't responding right now, so your NUST login can't be checked. Try again in a few minutes." };
 
   let userId = existing?.id;
+  // The name Qalam shows for the student ("Saad Rizwan"), rather than one guessed from the login.
+  const qalamName = verifiedByQalam && !notice ? cleanPersonName(await qalam.accountName().catch(() => null)) : null;
   if (verifiedByQalam) {
     const passwordHash = await hashPassword(input.password);
     userId = await db.$transaction(async (tx) => {
       let id = existing?.id;
       if (!id) {
         id = randomUUID();
-        const name = login.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 80) || "Student";
+        const name = qalamName ?? nameFromLogin(login);
         await tx.user.create({ data: { id, name, email, emailVerified: true } });
         await tx.userPreference.create({ data: { userId: id, timezone: process.env.ORBIT_TIMEZONE ?? "Asia/Karachi" } });
         await tx.auditEvent.create({ data: { userId: id, action: "auth.nust.account_created", ip, userAgent } });
+      } else if (qalamName) {
+        await tx.user.updateMany({ where: { id, NOT: { name: qalamName } }, data: { name: qalamName } });
       }
       // Keep Orbit's own password in step with NUST's, so sign-in still works while Qalam is down.
       const cred = await tx.account.findFirst({ where: { userId: id, providerId: "credential" }, select: { id: true } });

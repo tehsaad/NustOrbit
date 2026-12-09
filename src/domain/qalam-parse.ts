@@ -11,6 +11,7 @@
  * tools (UIkit tabs `#tabs_anim1`, `table-parent-row`/`table-child-row` trees,
  * `cd-schedule` timetable).
  */
+import { cleanPersonName } from "./names";
 import { parse, type HTMLElement } from "node-html-parser";
 
 export class QalamPageError extends Error {
@@ -49,6 +50,17 @@ export function pageState(html: string): PageState {
 export function csrfToken(html: string): string | null {
   const v = doc(html).querySelector('input[name="csrf_token"]')?.getAttribute("value");
   return v ? v : null;
+}
+
+/** The student's name from a portal page's account menu (Odoo puts it in the top bar). */
+export function accountNameFromPage(html: string): string | null {
+  const d = doc(html);
+  for (const sel of [".oe_topbar_name", ".o_user_name", "[data-user-name]", ".user-name", ".profile-name", ".student-name", "#top_menu .o_no_autohide_item .dropdown-toggle span", "header .dropdown-toggle span"]) {
+    const el = d.querySelector(sel);
+    const name = cleanPersonName(el?.getAttribute("data-user-name") ?? txt(el));
+    if (name) return name;
+  }
+  return null;
 }
 
 /** Odoo shows a login error in an alert on the login page. */

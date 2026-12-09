@@ -158,6 +158,10 @@ model UserPreference {
   gradeScaleNote         String?
   /// Which attempt of a repeated course counts in CGPA: "latest" | "best" | "all".
   gradeRepeatPolicy      String   @default("latest")
+  /// When the student allowed Orbit to keep a copy of their university data (marks, attendance, timetable, assignments). Syncing waits for it.
+  dataConsentAt          DateTime?
+  /// When the student chose "Not now" on that prompt (asked again later).
+  dataConsentDeclinedAt  DateTime?
   weekStartsOn           Int      @default(1)
   notifyPush             Boolean  @default(true)
   notifyEmail            Boolean  @default(false)
@@ -299,6 +303,8 @@ model Assignment {
   source           DataSource       @default(MANUAL)
   externalId       String?
   syncedAt         DateTime?
+  /// When the "due in 2 days" alert was sent (or deliberately skipped) for this assignment.
+  dueAlertSentAt   DateTime?
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 

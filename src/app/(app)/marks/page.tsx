@@ -1,22 +1,16 @@
 import type { Metadata } from "next";
-import { BookOpen, Trash2 } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { requireUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { getPrefs } from "@/server/prefs";
-import { courseOptions } from "@/server/queries/courses";
 import { gpaCourseKey, loadGpa } from "@/server/queries/gpa";
-import { scaleOptions } from "@/domain/gpa";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { SectionCard } from "@/components/section-card";
 import { SourceBadge } from "@/components/source-badge";
-import { ConfirmAction } from "@/components/forms";
-import { Button } from "@/components/ui/button";
 import { CourseMarks } from "@/components/modules/course-marks";
-import { GradeFormDialog } from "@/components/modules/assessment-form";
 import { GpaPlanner } from "@/components/modules/gpa-planner";
 import { Badge } from "@/components/ui/badge";
-import { deleteGrade } from "@/server/actions/academics";
 import { courseLabel } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Marks" };
@@ -24,12 +18,11 @@ export const metadata: Metadata = { title: "Marks" };
 export default async function MarksPage() {
   const user = await requireUser();
   const prefs = await getPrefs(user.id);
-  const [courses, options, gpa] = await Promise.all([
+  const [courses, gpa] = await Promise.all([
     db.course.findMany({ where: { userId: user.id, archived: false }, include: { assessments: { orderBy: [{ heldAt: "asc" }, { createdAt: "asc" }] } }, orderBy: [{ code: "asc" }, { name: "asc" }] }),
-    courseOptions(user.id),
     loadGpa(user.id),
   ]);
-  const { grades, inputs: gpaInputs, scale, repeatPolicy, summary } = gpa;
+  const { grades, inputs: gpaInputs, repeatPolicy, summary } = gpa;
   const gradeById = new Map(grades.map((g) => [g.id, g]));
   const gradedCourseIds = new Set(grades.map((g) => g.courseId));
   const planned = courses
@@ -40,21 +33,17 @@ export default async function MarksPage() {
     <div className="space-y-6">
       <PageHeader
         title="Marks"
-        description="Raw percentage, weighted contribution, and official grades are shown separately. Letters become grade points only through the scale you confirm in Settings."
-        actions={<GradeFormDialog courses={options} letters={scale ? scaleOptions(scale) : []} />}
+        description="Marks and grades exactly as your teachers publish them on Qalam and the LMS. Orbit can't change them."
       />
       {courses.length === 0 ? (
-        <EmptyState icon={BookOpen} title="No courses yet" description="Add a course first, then record assessments as marks are released." />
+        <EmptyState icon={BookOpen} title="No marks yet" description="Marks appear here once your teachers publish them on Qalam or the LMS." />
       ) : (
-        courses.map((c) => <CourseMarks key={c.id} course={c} assessments={c.assessments} courseOptions={options} tz={prefs.timezone} defaultTarget={prefs.defaultTargetPct} />)
+        courses.map((c) => <CourseMarks key={c.id} course={c} assessments={c.assessments} defaultTarget={prefs.defaultTargetPct} />)
       )}
 
       <SectionCard title="Official grades, semester GPA & CGPA">
         {grades.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Record official grades from your result card (or import Qalam results) to see GPA.{" "}
-            {scale ? "Letters are converted with your confirmed scale." : "Confirm a grade scale in Settings to use letter grades without typing points."}
-          </p>
+          <p className="text-sm text-muted-foreground">Official grades and your GPA appear here once results are published on Qalam.</p>
         ) : (
           <div className="space-y-4">
             {summary.terms.map((t) => (
@@ -75,7 +64,7 @@ export default async function MarksPage() {
                           {courseLabel(g.course)}
                           {r.supersededBy ? (
                             <Badge variant="outline" className="ml-2 align-middle text-[10px]">
-                              repeated · not in CGPA
+                              repeated, not in CGPA
                             </Badge>
                           ) : null}
                         </span>
@@ -86,17 +75,6 @@ export default async function MarksPage() {
                           {r.origin === "scale" ? <sup className="text-muted-foreground">s</sup> : null}
                         </span>
                         <SourceBadge source={g.source} />
-                        <ConfirmAction
-                          action={deleteGrade}
-                          hidden={{ id: g.id }}
-                          title="Delete grade?"
-                          description="This official grade record will be removed from Orbit."
-                          trigger={
-                            <Button size="icon-xs" variant="ghost" aria-label="Delete grade">
-                              <Trash2 />
-                            </Button>
-                          }
-                        />
                       </li>
                     );
                   })}

@@ -3,7 +3,7 @@ import { db } from "@/server/db";
 import { log } from "@/server/log";
 import { getPrefs } from "@/server/prefs";
 import { sendPush } from "@/server/notify/channels";
-import { diffSnapshots, summarize, type Snapshot, type Source } from "@/domain/activity";
+import { diffSnapshots, NOTIFY_KINDS, summarize, type Snapshot, type Source } from "@/domain/activity";
 import { courseLabel } from "@/lib/format";
 
 /** Providers whose syncs feed "What's new". */
@@ -36,7 +36,7 @@ export async function recordActivity(userId: string, before: Snapshot, after: Sn
   if (s) {
     try {
       const r = await sendPush(userId, { title: s.title, body: s.body, url: "/" });
-      if (r.delivered > 0) await db.activityEvent.updateMany({ where: { userId, notifiedAt: null }, data: { notifiedAt: new Date() } });
+      if (r.delivered > 0) await db.activityEvent.updateMany({ where: { userId, notifiedAt: null, kind: { in: [...NOTIFY_KINDS] } }, data: { notifiedAt: new Date() } });
     } catch (error) {
       log.warn("activity.push_failed", { error });
     }

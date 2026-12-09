@@ -1,34 +1,33 @@
-import { Trash2 } from "lucide-react";
-import { computeStanding, gapToClassAverage } from "@/domain/grades";
+import { classComparison, computeStanding, gapToClassAverage } from "@/domain/grades";
 import { SourceBadge } from "@/components/source-badge";
-import { ConfirmAction } from "@/components/forms";
-import { Button } from "@/components/ui/button";
-import { deleteAssessment } from "@/server/actions/academics";
-import { AssessmentFormDialog } from "./assessment-form";
 import { MarksChart } from "./marks-chart";
 import { TargetPlanner } from "./target-planner";
-import { courseLabel, pct, toDateInput } from "@/lib/format";
+import { courseLabel, pct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Assessment, Course } from "@/generated/prisma/client";
 
-export function CourseMarks({ course, assessments, courseOptions, tz, defaultTarget }: { course: Course; assessments: Assessment[]; courseOptions: { value: string; label: string }[]; tz: string; defaultTarget: number | null }) {
+/** A course's marks as Qalam and the LMS publish them. Read-only: marks are set by the course's teachers. */
+export function CourseMarks({ course, assessments, defaultTarget }: { course: Course; assessments: Assessment[]; defaultTarget: number | null }) {
   const standing = computeStanding(assessments);
+  const vsClass = classComparison(assessments);
   const graded = assessments.filter((a) => a.obtainedMarks != null).sort((a, b) => (a.heldAt?.getTime() ?? a.createdAt.getTime()) - (b.heldAt?.getTime() ?? b.createdAt.getTime()));
   const chart = graded.map((a) => ({ label: a.title.slice(0, 14), you: (a.obtainedMarks! / a.maxMarks) * 100, avg: a.classAverage != null ? (a.classAverage / a.maxMarks) * 100 : null }));
 
   return (
-    <section className="rounded-xl border bg-card p-4 shadow-xs">
+    <section className="rounded-2xl border bg-card p-4">
       <header className="flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">{courseLabel(course)}</h2>
+        <h2 className="font-display text-base font-semibold">{courseLabel(course)}</h2>
         <SourceBadge source={course.source} />
-        <div className="ml-auto">
-          <AssessmentFormDialog courses={courseOptions} courseId={course.id} />
-        </div>
       </header>
 
-      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Metric label="Raw percentage" value={pct(standing.rawPct)} hint={`${standing.rawObtained}/${standing.rawMax} marks, unweighted`} />
         <Metric label="Weighted so far" value={pct(standing.weightedPctSoFar)} hint={`on ${standing.gradedWeight}% graded weight`} />
+        <Metric
+          label="Class average"
+          value={vsClass ? pct(vsClass.classPct) : "—"}
+          hint={vsClass ? `you ${pct(vsClass.youPct)} on the same ${vsClass.count === 1 ? "assessment" : `${vsClass.count} assessments`}` : "not published yet"}
+        />
         <Metric label="Earned contribution" value={`${standing.earnedPoints} pts`} hint="of the 100-point course total" />
         <Metric label="Remaining weight" value={`${standing.remainingWeight}%`} hint={standing.maxAttainablePct != null ? `max attainable ${standing.maxAttainablePct}%` : "add weights to plan"} />
       </dl>
@@ -57,14 +56,13 @@ export function CourseMarks({ course, assessments, courseOptions, tz, defaultTar
               <th className="py-2 font-normal">Contribution</th>
               <th className="py-2 font-normal">Class avg</th>
               <th className="py-2 font-normal">vs avg</th>
-              <th />
             </tr>
           </thead>
           <tbody>
             {assessments.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-4 text-center text-muted-foreground">
-                  No assessments yet.
+                <td colSpan={7} className="py-4 text-center text-muted-foreground">
+                  No marks published yet.
                 </td>
               </tr>
             ) : (
@@ -86,33 +84,9 @@ export function CourseMarks({ course, assessments, courseOptions, tz, defaultTar
                     <td className="py-2 tabular-nums">{a.weightPct != null ? `${a.weightPct}%` : "—"}</td>
                     <td className="py-2 tabular-nums">{contrib != null ? `${contrib.toFixed(2)} pts` : "—"}</td>
                     <td className="py-2 tabular-nums">
-                      {a.classAverage != null ? (
-                        <span title={a.classAverageSrc === "MANUAL" ? "Entered manually" : "From source"}>
-                          {a.classAverage}
-                          {a.classAverageSrc === "MANUAL" ? <span className="ml-1 text-[10px] text-muted-foreground">(manual)</span> : null}
-                        </span>
-                      ) : (
-                        "—"
-                      )}
+                      {a.classAverage != null ? a.classAverage : "—"}
                     </td>
                     <td className={cn("py-2 tabular-nums", gap != null && (gap >= 0 ? "text-success" : "text-destructive"))}>{gap != null ? `${gap > 0 ? "+" : ""}${gap} pp` : "—"}</td>
-                    <td className="py-2 text-right">
-                      <AssessmentFormDialog
-                        courses={courseOptions}
-                        a={{ id: a.id, courseId: a.courseId, title: a.title, category: a.category, obtainedMarks: a.obtainedMarks, maxMarks: a.maxMarks, weightPct: a.weightPct, classAverage: a.classAverage, heldAt: toDateInput(a.heldAt, tz) }}
-                      />
-                      <ConfirmAction
-                        action={deleteAssessment}
-                        hidden={{ id: a.id }}
-                        title="Delete assessment?"
-                        description={`“${a.title}” will be removed.${a.source !== "MANUAL" ? " It may be re-imported on the next sync." : ""}`}
-                        trigger={
-                          <Button size="icon-xs" variant="ghost" aria-label={`Delete ${a.title}`}>
-                            <Trash2 />
-                          </Button>
-                        }
-                      />
-                    </td>
                   </tr>
                 );
               })

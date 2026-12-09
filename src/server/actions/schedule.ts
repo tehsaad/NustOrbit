@@ -6,155 +6,16 @@ import { db } from "@/server/db";
 import { requireUser } from "@/server/auth/session";
 import { getTimezone } from "@/server/prefs";
 import type { ActionResult } from "@/lib/action-result";
-import { validateSlot } from "@/domain/timetable";
 import { isValidTimeZone } from "@/domain/time";
 import { parseGradeScale } from "@/domain/gpa";
-import { checkbox, localToUtc, notFound, optId, optNum, optStr, ownedCourseId, parseForm, reqStr } from "./util";
+import { checkbox, localToUtc, optId, optNum, optStr, ownedCourseId, parseForm, reqStr } from "./util";
 
 const done = (message: string): ActionResult => {
   revalidatePath("/", "layout");
   return { ok: true, message };
 };
 
-// ── Timetable ────────────────────────────────────────────
-
-const slotSchema = z.object({
-  id: optId,
-  courseId: optId,
-  title: optStr(160),
-  kind: z.enum(["LECTURE", "LAB", "TUTORIAL", "OTHER"]).default("LECTURE"),
-  dayOfWeek: z.coerce.number().int().min(0).max(6),
-  startTime: reqStr(5),
-  endTime: reqStr(5),
-  room: optStr(80),
-  campus: optStr(80),
-  instructor: optStr(120),
-  validFrom: optStr(30),
-  validUntil: optStr(30),
-});
-
-export async function saveTimetableEntry(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  const user = await requireUser();
-  const p = parseForm(slotSchema, fd);
-  if (!p.ok) return p.result;
-  const err = validateSlot(p.data);
-  if (err) return { ok: false, error: err, fieldErrors: { endTime: [err] } };
-  const tz = await getTimezone(user.id);
-  const courseId = await ownedCourseId(user.id, p.data.courseId);
-  const course = courseId ? await db.course.findUnique({ where: { id: courseId }, select: { name: true, code: true } }) : null;
-  const title = p.data.title ?? (course ? (course.code ? `${course.code} · ${course.name}` : course.name) : null);
-  if (!title) return { ok: false, error: "Choose a course or enter a title", fieldErrors: { title: ["Required without a course"] } };
-  const fields = {
-    courseId,
-    title,
-    kind: p.data.kind,
-    dayOfWeek: p.data.dayOfWeek,
-    startTime: p.data.startTime,
-    endTime: p.data.endTime,
-    timezone: tz,
-    room: p.data.room ?? null,
-    campus: p.data.campus ?? null,
-    instructor: p.data.instructor ?? null,
-    validFrom: localToUtc(p.data.validFrom, tz, "00:00") ?? null,
-    validUntil: localToUtc(p.data.validUntil, tz, "23:59") ?? null,
-  };
-  if (p.data.id) {
-    const r = await db.timetableEntry.updateMany({ where: { id: p.data.id, userId: user.id }, data: fields });
-    if (!r.count) return notFound;
-    return done("Class updated");
-  }
-  await db.timetableEntry.create({ data: { ...fields, userId: user.id, source: "MANUAL" } });
-  return done("Class added to timetable");
-}
-
-export async function deleteTimetableEntry(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  const user = await requireUser();
-  const r = await db.timetableEntry.deleteMany({ where: { id: String(fd.get("id") ?? ""), userId: user.id } });
-  if (!r.count) return notFound;
-  return done("Class removed");
-}
-
-/** Mark a single occurrence cancelled / holiday, or add a make-up session. */
-export async function saveClassOverride(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  const user = await requireUser();
-  const p = parseForm(
-    z.object({
-      timetableEntryId: optId,
-      status: z.enum(["CANCELLED", "HOLIDAY", "SCHEDULED"]),
-      startsAt: z.string().datetime(),
-      endsAt: z.string().datetime(),
-      note: optStr(300),
-    }),
-    fd,
-  );
-  if (!p.ok) return p.result;
-  let courseId: string | null = null;
-  if (p.data.timetableEntryId) {
-    const e = await db.timetableEntry.findFirst({ where: { id: p.data.timetableEntryId, userId: user.id } });
-    if (!e) return notFound;
-    courseId = e.courseId;
-  }
-  await db.classSession.create({
-    data: {
-      userId: user.id,
-      timetableEntryId: p.data.timetableEntryId ?? null,
-      courseId,
-      status: p.data.status,
-      startsAt: new Date(p.data.startsAt),
-      endsAt: new Date(p.data.endsAt),
-      note: p.data.note ?? null,
-      source: "MANUAL",
-    },
-  });
-  return done(p.data.status === "SCHEDULED" ? "Session added" : "Class marked " + p.data.status.toLowerCase());
-}
-
-export async function deleteClassOverride(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  const user = await requireUser();
-  const r = await db.classSession.deleteMany({ where: { id: String(fd.get("id") ?? ""), userId: user.id } });
-  if (!r.count) return notFound;
-  return done("Change undone");
-}
-
-// ── Attendance (user-maintained) ─────────────────────────
-
-const attendanceSchema = z.object({
-  id: optId,
-  courseId: reqStr(64),
-  date: reqStr(30),
-  status: z.enum(["PRESENT", "ABSENT", "LEAVE", "LATE"]),
-  sessions: z.coerce.number().int().min(1).max(6).default(1),
-  note: optStr(300),
-});
-
-export async function saveAttendance(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  const user = await requireUser();
-  const p = parseForm(attendanceSchema, fd);
-  if (!p.ok) return p.result;
-  const tz = await getTimezone(user.id);
-  const courseId = await ownedCourseId(user.id, p.data.courseId);
-  if (!courseId) return { ok: false, error: "Choose a course" };
-  const date = localToUtc(p.data.date, tz, "12:00");
-  if (!date) return { ok: false, error: "Invalid date", fieldErrors: { date: ["Invalid date"] } };
-  const fields = { courseId, date, status: p.data.status, sessions: p.data.sessions, note: p.data.note ?? null };
-  if (p.data.id) {
-    // Only manual records are editable; provider records are authoritative.
-    const r = await db.attendanceRecord.updateMany({ where: { id: p.data.id, userId: user.id, source: "MANUAL" }, data: fields });
-    if (!r.count) return notFound;
-    return done("Attendance updated");
-  }
-  await db.attendanceRecord.create({ data: { ...fields, userId: user.id, source: "MANUAL" } });
-  return done("Attendance recorded");
-}
-
-export async function deleteAttendance(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  const user = await requireUser();
-  const r = await db.attendanceRecord.deleteMany({ where: { id: String(fd.get("id") ?? ""), userId: user.id, source: "MANUAL" } });
-  if (!r.count) return notFound;
-  return done("Record deleted");
-}
-
-// ── Calendar events ──────────────────────────────────────
+// Timetable, class changes and attendance come only from Qalam: there are no actions to edit them.
 
 const eventSchema = z.object({
   id: optId,

@@ -10,11 +10,10 @@ const STORE = "orbit.native.scheduled";
 const SHOWN_UPDATES = "orbit.native.shownUpdates";
 /** "on" once this phone is registered for Firebase push: updates then arrive in the background. */
 const FCM_KEY = "orbit.native.fcm";
-export const CLASS_ALERTS_KEY = "orbit.native.classAlerts";
 
 /**
  * Inside the Android app: keeps the phone's local notifications in step with
- * Orbit (reminders, deadlines, exams, optionally classes), opens the right page
+ * Orbit (new marks and assignments, 2-day due alerts, the student's own reminders), opens the right page
  * when a notification is tapped, and makes the hardware back button navigate
  * back instead of closing the app.
  */
@@ -40,11 +39,10 @@ export function NativeBridge() {
         const res = await fetch("/api/native/schedule", { cache: "no-store" });
         if (!res.ok) return;
         const { items } = (await res.json()) as { items: Item[] };
-        const classes = localStorage.getItem(CLASS_ALERTS_KEY) !== "off";
         const shown: string[] = JSON.parse(localStorage.getItem(SHOWN_UPDATES) ?? "[]");
         const fcm = localStorage.getItem(FCM_KEY) === "on";
         // With Firebase, updates are pushed by the server even while the app is closed, so don't repeat them locally.
-        const wanted = items.filter((i) => (classes || i.kind !== "class") && !(i.kind === "update" && (fcm || shown.includes(i.key))));
+        const wanted = items.filter((i) => !(i.kind === "update" && (fcm || shown.includes(i.key))));
         const newUpdates = wanted.filter((i) => i.kind === "update").map((i) => i.key);
         const previous: number[] = JSON.parse(localStorage.getItem(STORE) ?? "[]");
         if (previous.length) await LN.cancel({ notifications: previous.map((id) => ({ id })) });
@@ -53,7 +51,7 @@ export function NativeBridge() {
           title: i.title,
           body: i.body,
           schedule: { at: new Date(i.at), allowWhileIdle: true },
-          channelId: i.kind === "class" ? "orbit-classes" : i.kind === "update" ? "orbit-updates" : "orbit-reminders",
+          channelId: i.kind === "update" ? "orbit-updates" : "orbit-reminders",
           extra: { url: i.url },
         }));
         if (notifications.length) await LN.schedule({ notifications });
@@ -109,9 +107,10 @@ export function NativeBridge() {
 
     (async () => {
       if (LN) {
-        await LN.createChannel?.({ id: "orbit-reminders", name: "Reminders & deadlines", importance: 5, visibility: 1 }).catch(() => {});
-        await LN.createChannel?.({ id: "orbit-classes", name: "Class alerts", importance: 4, visibility: 1 }).catch(() => {});
-        await LN.createChannel?.({ id: "orbit-updates", name: "New marks & submission updates", importance: 5, visibility: 1 }).catch(() => {});
+        await LN.createChannel?.({ id: "orbit-reminders", name: "Due in 2 days & your reminders", importance: 5, visibility: 1 }).catch(() => {});
+        await LN.createChannel?.({ id: "orbit-updates", name: "New marks & assignments", importance: 5, visibility: 1 }).catch(() => {});
+        // Orbit no longer sends class alerts; remove the old channel from phones that had it.
+        await LN.deleteChannel?.({ id: "orbit-classes" }).catch(() => {});
         const l = await LN.addListener?.("localNotificationActionPerformed", (data) => {
           const url = (data as { notification?: { extra?: { url?: string } } }).notification?.extra?.url;
           if (url && url.startsWith("/")) router.push(url);

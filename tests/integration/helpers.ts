@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { db } from "@/server/db";
 
-export async function makeUser(label = "u") {
+/** A user who has allowed Orbit to store their records (pass consent: false for one who hasn't). */
+export async function makeUser(label = "u", opts: { consent?: boolean } = {}) {
   const id = randomUUID();
   await db.user.create({ data: { id, name: `Test ${label}`, email: `${label}-${id.slice(0, 8)}@example.test`, emailVerified: true } });
+  await db.userPreference.create({ data: { userId: id, dataConsentAt: opts.consent === false ? null : new Date() } });
   return id;
 }
 

@@ -19,6 +19,18 @@ test("private routes redirect to sign-in and health exposes no private data", as
   expect((await request.get("/api/export/backup")).status()).toBe(401);
 });
 
+/** University records come only from Qalam and the LMS, so tests put them straight into the database. */
+async function seed(run: (q: (sql: string, params?: unknown[]) => Promise<pg.QueryResult>, userId: string) => Promise<void>) {
+  const client = new pg.Client({ connectionString: DB });
+  await client.connect();
+  try {
+    const { rows } = await client.query(`SELECT id FROM "user" WHERE email = $1`, [ADMIN.email]);
+    await run((sql, params) => client.query(sql, params), rows[0].id);
+  } finally {
+    await client.end();
+  }
+}
+
 function issueInvite(): string {
   const r = spawnSync("npx", ["tsx", "scripts/admin-invite.mts", "--email", ADMIN.email, "--base-url", "http://localhost:3100"], {
     env: { ...process.env, DATABASE_URL: DB, DATABASE_URL_UNPOOLED: DB },
@@ -59,6 +71,12 @@ test("first account is created only through a one-time claim link", async ({ pag
   await page.getByLabel("Confirm password").fill(ADMIN.password);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL("/");
+  // First visit: Orbit asks before keeping a copy of university records.
+  const consent = page.getByRole("dialog", { name: "Allow Orbit to store your academic records?" });
+  await expect(consent).toBeVisible();
+  await expect(consent.getByText("Your NUST login is encrypted and used only to fetch these records")).toBeVisible();
+  await consent.getByRole("button", { name: "Not now" }).click();
+  await expect(consent).toBeHidden();
   await expect(page.getByRole("heading", { name: /Test/ })).toBeVisible();
 
   // Replaying the link in another browser finds bootstrap closed.
@@ -81,51 +99,50 @@ test("sign-in rejects bad passwords with a generic message", async ({ page }) =>
   await expect(page.getByText("Incorrect email or password.")).toBeVisible();
 });
 
-test("overview shows onboarding, never sample data", async ({ page }) => {
+test("overview shows onboarding, never sample data, and asks before storing records", async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole("heading", { name: /Test/ })).toBeVisible();
-  await expect(page.getByText("Start by adding your semester")).toBeVisible();
+  // "Not now" snoozes the prompt; a banner offers to allow it instead.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Your semester isn't here yet")).toBeVisible();
   await expect(page.getByText("Gmail not available yet")).toBeVisible();
   await expect(page.getByText("No graded assessments yet.")).toBeVisible();
   await expect(page.getByText(/Sign in with NUST or connect Qalam\/LMS/)).toBeVisible();
+  await expect(page.getByText("Nothing due in the next 7 days.")).toBeVisible();
+  await expect(page.getByText("Orbit isn't fetching your records.")).toBeVisible();
+  await page.getByRole("button", { name: "Allow" }).click();
+  await expect(page.getByText("Orbit isn't fetching your records.")).toBeHidden();
+  await page.goto("/settings");
+  await expect(page.getByText("Orbit stores your academic records")).toBeVisible();
 });
 
-test("courses, marks and validation errors", async ({ page }) => {
+test("marks are read-only and show the class average", async ({ page }) => {
+  await seed(async (q, userId) => {
+    await q(`INSERT INTO "Course" (id, "userId", name, code, "creditHours", source, "updatedAt") VALUES ('e2e-dsa', $1, 'Data Structures', 'CS-212', 4, 'QALAM', now())`, [userId]);
+    for (const [id, title, obtained, max, weight, avg] of [
+      ["e2e-q1", "Quiz 1", 8, 10, 10, 6],
+      ["e2e-mid", "Midterm", 30, 50, 40, 35],
+      ["e2e-final", "Final", null, 100, 50, null],
+    ]) {
+      await q(`INSERT INTO "Assessment" (id, "userId", "courseId", title, "obtainedMarks", "maxMarks", "weightPct", "classAverage", source, "updatedAt") VALUES ($1, $2, 'e2e-dsa', $3, $4, $5, $6, $7, 'QALAM', now())`, [id, userId, title, obtained, max, weight, avg]);
+    }
+  });
   await signIn(page);
-  await page.goto("/courses");
-  await page.getByRole("button", { name: "Add course" }).first().click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  // HTML5 required blocks submit; fill a whitespace-only name to hit server validation.
-  await dialog.getByLabel("Course name").fill("   ");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByText("Required").first()).toBeVisible();
-  await dialog.getByLabel("Course name").fill("Data Structures");
-  await dialog.getByLabel("Code").fill("CS-212");
-  await dialog.getByLabel("Credit hours").fill("4");
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("heading", { name: "Data Structures" })).toBeVisible();
-
+  const main = page.locator("#main");
   await page.goto("/marks");
-  for (const [title, obtained, max, weight] of [
-    ["Quiz 1", "8", "10", "10"],
-    ["Midterm", "30", "50", "40"],
-    ["Final", "", "100", "50"],
-  ]) {
-    await page.getByRole("button", { name: "Add assessment" }).first().click();
-    const d = page.getByRole("dialog");
-    await d.getByLabel("Title").fill(title);
-    if (obtained) await d.getByLabel("Obtained marks").fill(obtained);
-    await d.getByLabel("Maximum marks").fill(max);
-    await d.getByLabel("Weight (% of course)").fill(weight);
-    await d.getByRole("button", { name: "Save" }).click();
-    await expect(d).toBeHidden();
-  }
-  // 8/10*10 + 30/50*40 = 8 + 24 = 32 points of 50 graded -> 64%
-  await expect(page.getByText("64.0%").first()).toBeVisible();
-  await expect(page.getByText("32 pts")).toBeVisible();
-  await page.getByLabel("Target course %").fill("80");
-  await expect(page.getByText(/Average 96% across the remaining 50%/)).toBeVisible();
+  // 8/10*10 + 30/50*40 = 32 points of 50 graded -> 64%; the class: 6 + 28 = 34 of 50 -> 68%
+  await expect(main.getByText("64.0%").first()).toBeVisible();
+  await expect(main.getByText("32 pts")).toBeVisible();
+  await expect(main.getByText("68.0%").first()).toBeVisible();
+  await expect(main.getByText("you 64.0% on the same 2 assessments")).toBeVisible();
+  // Nothing to add, edit or delete: marks belong to the teachers.
+  await expect(main.getByRole("button", { name: /Add assessment|Record official grade|Delete|Edit/ })).toHaveCount(0);
+  await main.getByLabel("Target course %").fill("80");
+  await expect(main.getByText(/Average 96% across the remaining 50%/)).toBeVisible();
+
+  await page.goto("/courses");
+  await expect(main.getByText("Class average", { exact: true })).toBeVisible();
+  await expect(main.getByRole("button", { name: /Add course|Archive/ })).toHaveCount(0);
 });
 
 test("grade scale turns letters into SGPA/CGPA and powers the planner", async ({ page }) => {
@@ -143,14 +160,11 @@ test("grade scale turns letters into SGPA/CGPA and powers the planner", async ({
   await main.getByRole("button", { name: "Save preferences" }).click();
   await expect(page.getByText("Preferences saved")).toBeVisible();
 
+  // Qalam posts an official B+ (no grade points on the result card).
+  await seed(async (q, userId) => {
+    await q(`INSERT INTO "Grade" (id, "userId", "courseId", term, letter, source, "updatedAt") VALUES ('e2e-grade', $1, 'e2e-dsa', 'Fall 2026', 'B+', 'QALAM', now())`, [userId]);
+  });
   await page.goto("/marks");
-  await main.getByRole("button", { name: "Record official grade" }).click();
-  const d = page.getByRole("dialog");
-  await d.getByLabel("Course", { exact: true }).selectOption({ label: "CS-212 · Data Structures" });
-  await d.getByLabel("Term").fill("Fall 2026");
-  await d.getByLabel("Letter grade").fill("B+");
-  await d.getByRole("button", { name: "Save" }).click();
-  await expect(d).toBeHidden();
 
   // 4 cr × 3.5 from the confirmed scale
   await expect(main.getByText(/SGPA 3\.50/)).toBeVisible();
@@ -178,30 +192,29 @@ test("Qalam card offers account sign-in with an explicit storage consent", async
   await expect(d.getByText(/Store my Qalam login encrypted/)).toBeVisible();
   // Nothing is submitted here: the E2E server must never contact the real Qalam.
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Import CSV" })).toBeVisible();
+  // Records come only from Qalam itself: no hand-made CSV or calendar imports.
+  await expect(page.getByRole("button", { name: /Import CSV|Import \.ics/ })).toHaveCount(0);
 });
 
-test("timetable, assignments, tasks and notes", async ({ page }) => {
+test("timetable and assignments are read-only; tasks and notes stay personal", async ({ page }) => {
+  await seed(async (q, userId) => {
+    await q(`INSERT INTO "TimetableEntry" (id, "userId", "courseId", title, "dayOfWeek", "startTime", "endTime", room, source, "updatedAt") VALUES ('e2e-slot', $1, 'e2e-dsa', 'Data Structures', 1, '10:00', '10:50', 'CR-12', 'QALAM', now())`, [userId]);
+    await q(`INSERT INTO "Assignment" (id, "userId", "courseId", title, "dueAt", source, "updatedAt") VALUES ('e2e-lab1', $1, 'e2e-dsa', 'Lab report 1', '2030-01-15T18:59:00Z', 'LMS', now())`, [userId]);
+  });
   await signIn(page);
+  const main = page.locator("#main");
   await page.goto("/timetable");
-  await page.getByRole("button", { name: "Add class" }).first().click();
-  let d = page.getByRole("dialog");
-  await d.getByLabel("Room").fill("CR-12");
-  await d.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("CR-12").first()).toBeVisible();
+  await expect(main.getByText("CR-12").first()).toBeVisible();
+  await expect(main.getByRole("button", { name: /Add class|Remove|Mark cancelled/ })).toHaveCount(0);
 
   await page.goto("/assignments?filter=all");
-  await page.getByRole("button", { name: "Add assignment" }).click();
-  d = page.getByRole("dialog");
-  await d.getByLabel("Title").fill("Lab report 1");
-  await d.getByLabel("Deadline").fill("2030-01-15T23:59");
-  await d.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("heading", { name: "Lab report 1" })).toBeVisible();
-  await expect(page.getByText("University status unknown")).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Lab report 1" })).toBeVisible();
+  await expect(main.getByText("University status unknown")).toBeVisible();
+  await expect(main.getByRole("button", { name: /Add assignment|Delete|Me:/ })).toHaveCount(0);
 
   await page.goto("/tasks");
   await page.getByRole("button", { name: "New task" }).click();
-  d = page.getByRole("dialog");
+  const d = page.getByRole("dialog");
   await d.getByLabel("Task").fill("Read chapter 4");
   await d.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Read chapter 4")).toBeVisible();
@@ -219,7 +232,6 @@ test("timetable, assignments, tasks and notes", async ({ page }) => {
   await page.goto("/notes?q=heaps");
   await expect(page.getByText("Lecture 5")).toBeVisible();
 
-  // Command palette entry point.
   await page.goto("/notes/new");
   await expect(page).toHaveURL(/\/notes\/(?!new)[^/]+$/);
   await expect(page.getByLabel("Title").filter({ visible: true })).toHaveValue("Untitled");
@@ -240,16 +252,11 @@ test("calendar event, reminder and conflict-free views render", async ({ page })
   }
 });
 
-test("command palette navigates with the keyboard", async ({ page }) => {
+test("there is no search button or search palette", async ({ page }) => {
   await signIn(page);
-  const palette = page.getByRole("dialog");
-  await expect(async () => {
-    await page.keyboard.press("Control+k");
-    await expect(palette.getByPlaceholder("Go to, create, search…")).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 20_000 });
-  await page.keyboard.type("Attendance");
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/attendance$/);
+  await expect(page.getByRole("button", { name: /Search/ })).toHaveCount(0);
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("another user's data is not reachable", async ({ page }) => {

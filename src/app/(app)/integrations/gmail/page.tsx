@@ -10,7 +10,6 @@ import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { ConnectPrompt } from "@/components/connect-prompt";
 import { Button } from "@/components/ui/button";
-import { SuggestionDialog } from "./suggestion-dialog";
 
 export const metadata: Metadata = { title: "Inbox insights" };
 
@@ -67,7 +66,6 @@ export default async function GmailPage({ searchParams }: { searchParams: Promis
                   possible {s.kind.replace("-", " ")} {s.dateText ? `· “${s.dateText}”` : ""} · {s.confidence} confidence
                 </span>
               ))}
-              <SuggestionDialog messageId={m.id} subject={m.subject} kind={m.signals.some((s) => s.kind === "exam") ? "exam" : "assignment"} />
             </div>
           ) : null}
         </li>

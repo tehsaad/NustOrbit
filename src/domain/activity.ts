@@ -139,12 +139,21 @@ export function diffSnapshots(before: Snapshot, after: Snapshot, tz = "Asia/Kara
 }
 
 /** One push/notification line summarising a batch. */
+/** Only these reach the phone: marks uploaded or changed, official grades, and new assignments. Submission updates stay in the feed. */
+export const NOTIFY_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED", "NEW_ASSIGNMENT"]);
+const MARK_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED"]);
+
+/** One notification for a sync's notifiable updates, or null when there are none. */
 export function summarize(events: Pick<ActivityDraft, "kind" | "title">[]): { title: string; body: string } | null {
-  if (events.length === 0) return null;
-  if (events.length === 1) return { title: "Orbit: something new", body: events[0].title };
-  const marks = events.filter((e) => e.kind === "NEW_MARK" || e.kind === "MARK_CHANGED" || e.kind === "GRADE_POSTED").length;
-  const subs = events.filter((e) => e.kind === "SUBMISSION_CHANGED").length;
-  const asg = events.filter((e) => e.kind === "NEW_ASSIGNMENT").length;
-  const bits = [marks && `${marks} mark${marks > 1 ? "s" : ""}`, subs && `${subs} submission update${subs > 1 ? "s" : ""}`, asg && `${asg} new assignment${asg > 1 ? "s" : ""}`].filter(Boolean);
-  return { title: `Orbit: ${events.length} new updates`, body: bits.join(", ") };
+  const list = events.filter((e) => NOTIFY_KINDS.has(e.kind));
+  if (list.length === 0) return null;
+  if (list.length === 1) {
+    const e = list[0];
+    const title = e.kind === "NEW_ASSIGNMENT" ? "New assignment uploaded" : e.kind === "GRADE_POSTED" ? "Grade posted" : e.kind === "MARK_CHANGED" ? "Mark updated" : "New mark uploaded";
+    return { title, body: e.title };
+  }
+  const marks = list.filter((e) => MARK_KINDS.has(e.kind)).length;
+  const asg = list.length - marks;
+  const body = [marks && `${marks} mark${marks > 1 ? "s" : ""}`, asg && `${asg} new assignment${asg > 1 ? "s" : ""}`].filter(Boolean).join(" and ");
+  return { title: marks && asg ? "New marks and assignments" : marks ? "New marks uploaded" : "New assignments uploaded", body: `${body}. Open Orbit to see them.` };
 }

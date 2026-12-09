@@ -7,6 +7,7 @@ import { syncQalam } from "@/server/integrations/providers/qalam-sync";
 import { signInWithNust } from "@/server/auth/nust-signin";
 import { nativeSchedule } from "@/server/queries/native-schedule";
 import { fakeQalam, page } from "./fake-qalam";
+import { setDataConsent } from "@/server/consent";
 
 const LOGIN = "test.student@seecs.edu.pk";
 let ipCounter = 0;
@@ -104,6 +105,11 @@ describe("What's new", () => {
     let gradebook = page("gradebook.html");
     const q = fakeQalam({ override: (p) => (p.startsWith("/student/course/gradebook/") ? gradebook : undefined) });
     const sync = (c: Awaited<ReturnType<typeof conn>>) => runSync(c, "manual", (x) => syncQalam(x, q.fetcher));
+
+    // Nothing is fetched until the student allows Orbit to store their records.
+    expect(await sync(await conn())).toMatchObject({ status: "SKIPPED", error: expect.stringContaining("permission") });
+    expect(await db.course.count({ where: { userId: user.id } })).toBe(0);
+    await setDataConsent(user.id, true);
 
     expect((await sync(await conn())).status).toBe("SUCCESS");
     expect(await db.activityEvent.count({ where: { userId: user.id } })).toBe(0);

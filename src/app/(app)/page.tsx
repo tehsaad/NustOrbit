@@ -21,6 +21,7 @@ import { WhatsNew } from "@/components/whats-new/whats-new";
 import { AutoSync } from "@/components/whats-new/auto-sync";
 import { LmsStatusBanner } from "@/components/lms-status";
 import { TodaySky, type SkyItem } from "@/components/overview/today-sky";
+import { DataConsentButton } from "@/components/privacy/data-consent";
 
 export const metadata: Metadata = { title: "Overview" };
 // Opening the app may re-sync Qalam and the LMS (server action on this page).
@@ -55,6 +56,7 @@ export default async function OverviewPage() {
     <div className="space-y-6">
       <TodaySky
         items={sky}
+        nextDue={o.assignments[0]?.dueAt ? { title: o.assignments[0].title, at: o.assignments[0].dueAt.toISOString() } : null}
         tz={o.tz}
         serverNow={now.getTime()}
         firstName={user.name.split(" ")[0]}
@@ -71,23 +73,26 @@ export default async function OverviewPage() {
 
       <WhatsNew events={activity} tz={o.tz} connected={uniConnections > 0} autoSync={<AutoSync enabled={uniConnections > 0} />} />
 
+      {!o.prefs.dataConsentAt ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-primary/40 bg-primary/5 px-4 py-3 text-sm">
+          <p className="min-w-0 flex-1">
+            <span className="font-semibold">Orbit isn&apos;t fetching your records.</span> Allow it to store your marks, attendance and assignments so they show up here.
+          </p>
+          <DataConsentButton allowed={false} />
+        </div>
+      ) : null}
+
       {uniConnections > 0 ? <LmsStatusBanner userId={user.id} /> : null}
 
       {!hasAcademicData ? (
         <div className="rounded-2xl border border-dashed border-primary/40 p-4 text-sm">
-          <p className="font-medium">Start by adding your semester</p>
+          <p className="font-medium">Your semester isn&apos;t here yet</p>
           <p className="mt-1 text-muted-foreground">
-            Connect your LMS calendar for deadlines, import Qalam data, or add courses and classes yourself. Orbit never shows sample data as if it were yours.
+            Orbit fills this in from Qalam and the LMS: courses, timetable, marks, attendance and assignments. Nothing here is typed in by hand, and Orbit never shows sample data as if it were yours.
           </p>
-          <div className="mt-3 flex flex-wrap gap-3">
+          <div className="mt-3">
             <Link href="/integrations" className="text-primary hover:underline">
-              Connect sources
-            </Link>
-            <Link href="/courses" className="text-primary hover:underline">
-              Add courses
-            </Link>
-            <Link href="/timetable" className="text-primary hover:underline">
-              Build timetable
+              Check Qalam and LMS connections
             </Link>
           </div>
         </div>
@@ -152,8 +157,11 @@ export default async function OverviewPage() {
                     <p className="truncate font-medium">{m.title}</p>
                     <p className="truncate text-xs text-muted-foreground">{courseLabel(m.course)}</p>
                   </div>
-                  <span className="font-mono text-sm tabular-nums">
-                    {m.obtainedMarks}/{m.maxMarks}
+                  <span className="text-right tabular-nums">
+                    <span className="block font-semibold">
+                      {m.obtainedMarks}/{m.maxMarks}
+                    </span>
+                    <span className="block text-[11px] text-muted-foreground">{m.classAverage != null ? `class avg ${m.classAverage}` : "no class avg yet"}</span>
                   </span>
                   <SourceBadge source={m.source} />
                 </li>

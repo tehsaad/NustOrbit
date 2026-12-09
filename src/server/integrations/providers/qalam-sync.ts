@@ -19,6 +19,7 @@ import { getCredential, putCredential } from "../credentials";
 import { ProviderAuthError } from "../errors";
 import type { SyncCounts } from "../sync";
 import { QalamClient, QalamSessionExpired } from "./qalam-client";
+import { applyUniversityName } from "@/server/profile";
 
 /**
  * Qalam account sync (student opted in to storing their Qalam password, encrypted).
@@ -172,6 +173,7 @@ export async function syncQalam(connection: IntegrationConnection, fetcher?: typ
   const tally = (wasNew: boolean) => (wasNew ? created++ : updated++);
 
   const { client, dashboard } = await qalamSession(connection.id, fetcher);
+  await applyUniversityName(userId, await client.accountName(dashboard).catch(() => null));
   const courses = dashboardCourses(dashboard);
   const courseIds = new Map<string, string>(); // qalamId → Orbit course id
   for (const c of courses) {

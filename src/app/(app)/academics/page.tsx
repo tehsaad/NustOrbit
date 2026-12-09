@@ -46,6 +46,7 @@ export default async function AcademicsPage() {
                 <tr className="border-b text-left text-xs text-muted-foreground">
                   <th className="py-2 font-normal">Course</th>
                   <th className="py-2 font-normal">Weighted so far</th>
+                  <th className="py-2 font-normal">Class average</th>
                   <th className="py-2 font-normal">Graded weight</th>
                   <th className="py-2 font-normal">Attendance</th>
                   <th className="py-2 font-normal">Outlook</th>
@@ -65,6 +66,18 @@ export default async function AcademicsPage() {
                         <SourceBadge source={c.source} />
                       </td>
                       <td className="py-2 tabular-nums">{pct(c.standing.weightedPctSoFar)}</td>
+                      <td className="py-2 tabular-nums">
+                        {c.vsClass ? (
+                          <span title={`You: ${pct(c.vsClass.youPct)} on the same ${c.vsClass.count} assessments`}>
+                            {pct(c.vsClass.classPct)}
+                            <span className={cn("ml-1.5 text-xs", c.vsClass.youPct >= c.vsClass.classPct ? "text-success" : "text-destructive")}>
+                              {c.vsClass.youPct >= c.vsClass.classPct ? "you're above" : "you're below"}
+                            </span>
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
                       <td className="py-2 tabular-nums">{c.standing.gradedWeight}%</td>
                       <td className={cn("py-2 tabular-nums", risk && "text-destructive")}>{pct(c.attendanceSummary.pct)}</td>
                       <td className={cn("py-2 text-xs", risk ? "text-destructive" : "text-muted-foreground")}>

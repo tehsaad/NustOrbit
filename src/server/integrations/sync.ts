@@ -5,6 +5,7 @@ import { recordAudit } from "@/server/audit";
 import { ProviderAuthError, ProviderConfigError, describeError } from "./errors";
 import { ACTIVITY_PROVIDERS, recordActivity, takeSnapshot } from "@/server/activity";
 import type { IntegrationConnection } from "@/generated/prisma/client";
+import { CONSENT_PROVIDERS, hasDataConsent } from "@/server/consent";
 
 export type SyncCounts = { created: number; updated: number; warnings?: string[] };
 export type SyncHandler = (connection: IntegrationConnection) => Promise<SyncCounts>;
@@ -21,6 +22,10 @@ const RUN_TIMEOUT_MS = 90_000;
  */
 export async function runSync(connection: IntegrationConnection, trigger: "manual" | "cron" | "connect", handler: SyncHandler) {
   const now = new Date();
+  // University records are copied into Orbit only once the student has allowed it.
+  if (CONSENT_PROVIDERS.has(connection.provider) && !(await hasDataConsent(connection.userId))) {
+    return { status: "SKIPPED" as const, error: "Orbit is waiting for your permission to keep a copy of your university records. Allow it from the prompt or in Settings." };
+  }
   const lease = await db.integrationConnection.updateMany({
     where: { id: connection.id, status: { in: ["CONNECTED", "ERROR"] }, OR: [{ syncLockedUntil: null }, { syncLockedUntil: { lt: now } }] },
     data: { syncLockedUntil: new Date(now.getTime() + LEASE_MS) },
