@@ -43,14 +43,14 @@ function greeting(hour: number) {
 export default async function OverviewPage() {
   const user = await requireUser();
   const now = new Date();
-  const o = await getOverview(user.id, now);
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: o.tz, hour: "2-digit", hour12: false }).format(now));
-  const gmail = o.connections.find((c) => c.provider === "gmail");
-  const hasAcademicData = o.courseCount > 0 || o.classesToday.length > 0 || o.assignments.length > 0;
-  const [activity, uniConnections] = await Promise.all([
+  const [o, activity, uniConnections] = await Promise.all([
+    getOverview(user.id, now),
     db.activityEvent.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 12 }),
     db.integrationConnection.count({ where: { userId: user.id, provider: { in: ["qalam", "lms"] }, status: { in: ["CONNECTED", "ERROR"] } } }),
   ]);
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: o.tz, hour: "2-digit", hour12: false }).format(now));
+  const gmail = o.connections.find((c) => c.provider === "gmail");
+  const hasAcademicData = o.courseCount > 0 || o.classesToday.length > 0 || o.assignments.length > 0;
 
   return (
     <div className="space-y-6">

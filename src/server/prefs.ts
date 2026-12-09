@@ -5,8 +5,10 @@ import { DEFAULT_TZ } from "@/domain/time";
 import type { AttendancePolicy } from "@/domain/attendance";
 
 export const getPrefs = cache(async (userId: string) => {
-  const p = await db.userPreference.upsert({ where: { userId }, create: { userId, timezone: process.env.ORBIT_TIMEZONE ?? DEFAULT_TZ }, update: {} });
-  return p;
+  // Read first: an upsert is a write on every page view. Create only the first time.
+  const existing = await db.userPreference.findUnique({ where: { userId } });
+  if (existing) return existing;
+  return db.userPreference.upsert({ where: { userId }, create: { userId, timezone: process.env.ORBIT_TIMEZONE ?? DEFAULT_TZ }, update: {} });
 });
 
 export async function getTimezone(userId: string): Promise<string> {

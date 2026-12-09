@@ -46,10 +46,10 @@ export function WhatsNew({ events, tz, connected, autoSync }: { events: Event[];
         </p>
       ) : (
         <ul className="divide-y">
-          {events.map((e) => {
+          {events.map((e, i) => {
             const Icon = ICON[e.kind] ?? BellRing;
             return (
-              <li key={e.id} className={cn("flex gap-3 py-2.5", e.seenAt && "opacity-75")}>
+              <li key={e.id} className={cn("orbit-rise flex gap-3 py-2.5", e.seenAt && "opacity-75")} style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>
                 <Icon className={cn("mt-0.5 size-4 shrink-0", e.seenAt ? "text-muted-foreground" : "text-primary")} aria-hidden />
                 <div className="min-w-0 flex-1">
                   <Link href={e.url ?? "/"} className="block text-sm font-medium break-words hover:underline">

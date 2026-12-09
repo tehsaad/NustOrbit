@@ -12,6 +12,7 @@ import { OrbitMark } from "./orbit-mark";
 import { CommandPalette, openCommandPalette } from "./command-palette";
 import { UserMenu } from "./user-menu";
 import { NativeBridge } from "@/components/native/native-bridge";
+import { PerfWarmup } from "./perf-warmup";
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -26,7 +27,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200 motion-safe:hover:translate-x-0.5",
               active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
             )}
           >
@@ -47,6 +48,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
   return (
     <div className="flex min-h-dvh">
       <NativeBridge />
+      <PerfWarmup />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground">
         Skip to content
       </a>
@@ -115,9 +117,16 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={cn("flex flex-col items-center gap-0.5 py-2 text-[11px]", active ? "text-primary" : "text-muted-foreground")}
+                className={cn(
+                  "relative flex flex-col items-center gap-0.5 py-2 text-[11px] transition-colors duration-200 active:scale-95 motion-safe:transition-transform",
+                  active ? "text-primary" : "text-muted-foreground",
+                )}
               >
-                <item.icon className="size-5" aria-hidden="true" />
+                <span
+                  aria-hidden="true"
+                  className={cn("absolute top-0 h-0.5 w-8 rounded-full bg-primary transition-all duration-300", active ? "opacity-100" : "w-0 opacity-0")}
+                />
+                <item.icon className={cn("size-5 transition-transform duration-300", active && "motion-safe:-translate-y-0.5 motion-safe:scale-110")} aria-hidden="true" />
                 {item.label}
               </Link>
             );
