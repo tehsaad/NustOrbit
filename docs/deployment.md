@@ -1,5 +1,9 @@
 # Deployment and operations
 
+## Region
+
+Functions run in **sin1 (Singapore)**, set in `vercel.json` (`regions`), next to the Neon database. Measured with the health check's `Server-Timing`: a database round trip took 216 ms from the default iad1 (Washington) and 2.5 ms from sin1. Keep the function region and the database region together; if the database moves, change `regions` too.
+
 ## Current production
 
 | Item | Value |

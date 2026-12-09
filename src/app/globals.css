@@ -9,7 +9,15 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-heading: var(--font-display);
+  --font-display: var(--font-display);
+  --color-marigold: var(--marigold);
+  --color-marigold-ink: var(--marigold-ink);
+  --color-planet-1: var(--planet-1);
+  --color-planet-2: var(--planet-2);
+  --color-planet-3: var(--planet-3);
+  --color-planet-4: var(--planet-4);
+  --color-planet-5: var(--planet-5);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -51,76 +59,92 @@
 }
 
 :root {
-  --background: oklch(0.985 0.003 265);
-  --foreground: oklch(0.2 0.03 265);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.03 265);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.03 265);
-  --primary: oklch(0.51 0.2 272);
-  --primary-foreground: oklch(0.985 0.005 265);
-  --secondary: oklch(0.955 0.01 265);
-  --secondary-foreground: oklch(0.27 0.04 265);
-  --muted: oklch(0.955 0.008 265);
-  --muted-foreground: oklch(0.5 0.025 265);
-  --accent: oklch(0.945 0.025 272);
-  --accent-foreground: oklch(0.3 0.08 272);
-  --destructive: oklch(0.577 0.215 27);
-  --success: oklch(0.6 0.14 160);
-  --warning: oklch(0.72 0.15 70);
-  --border: oklch(0.91 0.01 265);
-  --input: oklch(0.9 0.012 265);
-  --ring: oklch(0.6 0.16 272);
-  --chart-1: oklch(0.55 0.2 272);
-  --chart-2: oklch(0.65 0.13 200);
-  --chart-3: oklch(0.7 0.14 160);
-  --chart-4: oklch(0.75 0.14 75);
-  --chart-5: oklch(0.62 0.19 330);
-  --radius: 0.7rem;
-  --sidebar: oklch(0.97 0.006 265);
-  --sidebar-foreground: oklch(0.25 0.03 265);
-  --sidebar-primary: oklch(0.51 0.2 272);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.93 0.02 272);
-  --sidebar-accent-foreground: oklch(0.25 0.06 272);
-  --sidebar-border: oklch(0.91 0.01 265);
-  --sidebar-ring: oklch(0.6 0.16 272);
+  /* Day sky. Paper is a cool sky white, ink is deep navy, marigold is the one action colour. */
+  --background: #eef3fc;
+  --foreground: #18204a;
+  --card: #ffffff;
+  --card-foreground: #18204a;
+  --popover: #ffffff;
+  --popover-foreground: #18204a;
+  --primary: #2448c9;
+  --primary-foreground: #ffffff;
+  --secondary: #e2e9f8;
+  --secondary-foreground: #18204a;
+  --muted: #e5ebf8;
+  --muted-foreground: #56608c;
+  --accent: #fff1d1;
+  --accent-foreground: #5a3a00;
+  --destructive: #e0412f;
+  --success: #0f9a70;
+  --warning: #c7790a;
+  --border: #d5def2;
+  --input: #cbd6ef;
+  --ring: #2f7bff;
+  --marigold: #ffb020;
+  --marigold-ink: #18204a;
+  /* Course "planets": every course keeps one of these everywhere. */
+  --planet-1: #2f7bff;
+  --planet-2: #12a57a;
+  --planet-3: #ff6a55;
+  --planet-4: #9b5cff;
+  --planet-5: #e8a400;
+  --chart-1: var(--planet-1);
+  --chart-2: var(--planet-2);
+  --chart-3: var(--planet-3);
+  --chart-4: var(--planet-4);
+  --chart-5: var(--planet-5);
+  --radius: 0.85rem;
+  --sidebar: #e6edfb;
+  --sidebar-foreground: #18204a;
+  --sidebar-primary: #2448c9;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ffffff;
+  --sidebar-accent-foreground: #18204a;
+  --sidebar-border: #d5def2;
+  --sidebar-ring: #2f7bff;
+  --sky-top: #cddcff;
+  --sky-bottom: #f6f9ff;
 }
 
 .dark {
-  --background: oklch(0.16 0.025 265);
-  --foreground: oklch(0.95 0.008 265);
-  --card: oklch(0.2 0.03 265);
-  --card-foreground: oklch(0.95 0.008 265);
-  --popover: oklch(0.21 0.03 265);
-  --popover-foreground: oklch(0.95 0.008 265);
-  --primary: oklch(0.68 0.16 272);
-  --primary-foreground: oklch(0.16 0.03 265);
-  --secondary: oklch(0.26 0.03 265);
-  --secondary-foreground: oklch(0.93 0.01 265);
-  --muted: oklch(0.25 0.028 265);
-  --muted-foreground: oklch(0.7 0.025 265);
-  --accent: oklch(0.29 0.05 272);
-  --accent-foreground: oklch(0.93 0.02 272);
-  --destructive: oklch(0.68 0.19 22);
-  --success: oklch(0.72 0.14 160);
-  --warning: oklch(0.8 0.14 75);
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 13%);
-  --ring: oklch(0.68 0.16 272);
-  --chart-1: oklch(0.7 0.16 272);
-  --chart-2: oklch(0.75 0.11 200);
-  --chart-3: oklch(0.77 0.13 160);
-  --chart-4: oklch(0.82 0.13 75);
-  --chart-5: oklch(0.72 0.17 330);
-  --sidebar: oklch(0.18 0.028 265);
-  --sidebar-foreground: oklch(0.9 0.01 265);
-  --sidebar-primary: oklch(0.68 0.16 272);
-  --sidebar-primary-foreground: oklch(0.16 0.03 265);
-  --sidebar-accent: oklch(0.26 0.04 272);
-  --sidebar-accent-foreground: oklch(0.95 0.01 265);
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.68 0.16 272);
+  /* Night sky. Midnight blue, not grey-black; starlight text; the same marigold. */
+  --background: #0e1538;
+  --foreground: #eef1ff;
+  --card: #161f4d;
+  --card-foreground: #eef1ff;
+  --popover: #1a245a;
+  --popover-foreground: #eef1ff;
+  --primary: #8db4ff;
+  --primary-foreground: #0e1538;
+  --secondary: #222c66;
+  --secondary-foreground: #eef1ff;
+  --muted: #1d275c;
+  --muted-foreground: #a4add9;
+  --accent: #3a3216;
+  --accent-foreground: #ffe2a3;
+  --destructive: #ff7a68;
+  --success: #3fd6a4;
+  --warning: #ffc552;
+  --border: #2a3573;
+  --input: #34408a;
+  --ring: #7fb0ff;
+  --marigold: #ffb627;
+  --marigold-ink: #18204a;
+  --planet-1: #6aa3ff;
+  --planet-2: #3fd6a4;
+  --planet-3: #ff8a77;
+  --planet-4: #b996ff;
+  --planet-5: #ffcf5a;
+  --sidebar: #111a45;
+  --sidebar-foreground: #dfe4ff;
+  --sidebar-primary: #8db4ff;
+  --sidebar-primary-foreground: #0e1538;
+  --sidebar-accent: #1d275c;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #232d68;
+  --sidebar-ring: #7fb0ff;
+  --sky-top: #070b24;
+  --sky-bottom: #1a2460;
 }
 
 @layer base {
@@ -163,3 +187,74 @@
 .prose-orbit table { @apply my-3 w-full text-left; }
 .prose-orbit th, .prose-orbit td { @apply border-b px-2 py-1; }
 .prose-orbit input[type="checkbox"] { @apply mr-1.5; }
+
+/* ── Motion ─────────────────────────────────────────────
+   Two moments only: the Today sky drawing itself when Overview opens, and the
+   day/night switch turning. Everything is skipped under reduced motion. */
+@keyframes sky-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes sky-planet {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes sky-now {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes toggle-turn {
+  from { transform: rotate(-120deg) scale(0.6); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.sky-arc-progress {
+  stroke-dasharray: 1;
+  animation: sky-draw 1100ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.sky-planet {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sky-planet 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.sky-now {
+  animation: sky-now 500ms ease-out 900ms both;
+}
+.theme-toggle-turn {
+  animation: toggle-turn 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* The Today sky panel: a day sky, or a night sky with a few stars. */
+.sky-panel {
+  background: linear-gradient(180deg, var(--sky-top), var(--sky-bottom));
+}
+.dark .sky-panel {
+  background:
+    radial-gradient(1.5px 1.5px at 12% 22%, #fff9 50%, transparent 51%),
+    radial-gradient(1px 1px at 28% 64%, #fff8 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 47% 14%, #fffa 50%, transparent 51%),
+    radial-gradient(1px 1px at 63% 38%, #fff7 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 81% 18%, #fff9 50%, transparent 51%),
+    radial-gradient(1px 1px at 92% 56%, #fff6 50%, transparent 51%),
+    linear-gradient(180deg, var(--sky-top), var(--sky-bottom));
+}
+.sky-moon { display: none; }
+.dark .sky-moon { display: inline; }
+.dark .sky-sun { display: none; }
+
+.font-display-tight {
+  font-family: var(--font-display);
+  font-variation-settings: "wdth" 85, "opsz" 72;
+  letter-spacing: -0.02em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

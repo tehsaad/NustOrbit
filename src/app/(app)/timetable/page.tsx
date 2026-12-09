@@ -78,7 +78,7 @@ export default async function TimetablePage() {
             const isToday = fmtDate(d.start, tz) === fmtDate(now, tz);
             return (
               <div key={d.start.toISOString()} className={cn("rounded-xl border bg-card p-3", isToday && "border-primary/60 ring-1 ring-primary/30")}>
-                <p className={cn("mb-2 text-xs font-semibold uppercase tracking-wide", isToday ? "text-primary" : "text-muted-foreground")}>{fmtDate(d.start, tz, { weekday: "short", day: "numeric", month: "short" })}</p>
+                <p className={cn("font-display mb-2 text-sm font-semibold", isToday ? "text-primary" : "text-muted-foreground")}>{fmtDate(d.start, tz, { weekday: "short", day: "numeric", month: "short" })}</p>
                 {d.items.length === 0 ? (
                   <p className="text-xs text-muted-foreground">No classes</p>
                 ) : (
@@ -151,7 +151,7 @@ export default async function TimetablePage() {
             <ul className="space-y-1.5 text-sm">
               {overrides.map((o) => (
                 <li key={o.id} className="flex items-center gap-2">
-                  <span className="text-xs font-medium uppercase text-muted-foreground">{o.status.toLowerCase()}</span>
+                  <span className="text-xs font-medium text-muted-foreground">{o.status.toLowerCase()}</span>
                   <span className="min-w-0 flex-1 truncate">{o.timetableEntry?.title ?? "Session"}</span>
                   <span className="text-xs text-muted-foreground">{fmtDateTime(o.startsAt, tz)}</span>
                   <InlineAction action={deleteClassOverride} hidden={{ id: o.id }}>
@@ -163,7 +163,7 @@ export default async function TimetablePage() {
               ))}
               {exams.map((e) => (
                 <li key={e.id} className="flex items-center gap-2">
-                  <span className="text-xs font-medium uppercase text-warning">exam</span>
+                  <span className="text-xs font-medium text-warning">exam</span>
                   <span className="min-w-0 flex-1 truncate">{e.title}</span>
                   <span className="text-xs text-muted-foreground">{fmtDateTime(e.startsAt, tz)}</span>
                   <SourceBadge source={e.source} />

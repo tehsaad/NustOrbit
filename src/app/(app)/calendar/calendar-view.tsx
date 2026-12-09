@@ -180,7 +180,7 @@ export function CalendarView({
         {view === "month" ? (
           <div className="grid grid-cols-7 overflow-hidden rounded-xl border bg-card">
             {cells.slice(0, 7).map((d) => (
-              <div key={`h-${key(d)}`} className="border-b px-2 py-1 text-[11px] font-medium uppercase text-muted-foreground">
+              <div key={`h-${key(d)}`} className="border-b px-2 py-1 text-xs font-medium text-muted-foreground">
                 {new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(d.y, d.m - 1, d.d)))}
               </div>
             ))}
@@ -222,7 +222,7 @@ export function CalendarView({
                   onDrop={() => drop(d)}
                   className={cn("min-h-32 rounded-xl border bg-card p-2", key(d) === todayKey && "border-primary/60")}
                 >
-                  <Link href={`/calendar?view=day&date=${key(d)}`} className={cn("mb-2 block text-xs font-semibold uppercase", key(d) === todayKey ? "text-primary" : "text-muted-foreground")}>
+                  <Link href={`/calendar?view=day&date=${key(d)}`} className={cn("font-display mb-2 block text-sm font-semibold", key(d) === todayKey ? "text-primary" : "text-muted-foreground")}>
                     {new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(d.y, d.m - 1, d.d)))}
                   </Link>
                   <div className="space-y-1">
@@ -248,7 +248,7 @@ export function CalendarView({
             <div className="mt-1 flex flex-wrap gap-1">
               <SourceBadge source={selected.source} />
               {selected.suggested ? <SuggestedBadge /> : null}
-              {selected.syncStatus && selected.source === "ORBIT" ? <span className="text-[10px] uppercase text-muted-foreground">{selected.syncStatus === "SYNCED" ? "in Google" : "Orbit only"}</span> : null}
+              {selected.syncStatus && selected.source === "ORBIT" ? <span className="text-[11px] text-muted-foreground">{selected.syncStatus === "SYNCED" ? "in Google" : "Orbit only"}</span> : null}
             </div>
             <p className="mt-2 text-sm">
               {selected.allDay ? "All day" : `${fmtTime(new Date(selected.start), tz)}${selected.end !== selected.start ? `–${fmtTime(new Date(selected.end), tz)}` : ""}`}

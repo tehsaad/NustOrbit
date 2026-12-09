@@ -12,6 +12,8 @@ import { OrbitMark } from "./orbit-mark";
 import { CommandPalette, openCommandPalette } from "./command-palette";
 import { UserMenu } from "./user-menu";
 import { NativeBridge } from "@/components/native/native-bridge";
+import { PerfWarmup } from "./perf-warmup";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -26,12 +28,13 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              "relative flex items-center gap-3 rounded-full px-3 py-2 text-sm font-medium transition-colors",
               active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
             )}
           >
             <item.icon className={cn("size-4", active && "text-primary")} aria-hidden="true" />
             {item.label}
+            {active ? <span aria-hidden="true" className="ml-auto size-2 rounded-full bg-marigold" /> : null}
           </Link>
         );
       })}
@@ -47,21 +50,22 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
   return (
     <div className="flex min-h-dvh">
       <NativeBridge />
+      <PerfWarmup />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground">
         Skip to content
       </a>
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-sidebar px-3 py-4 lg:flex">
-        <Link href="/" className="mb-5 flex items-center gap-2.5 px-2">
-          <OrbitMark />
-          <div className="leading-tight">
-            <div className="font-semibold tracking-tight">Orbit</div>
-            <div className="text-[11px] text-muted-foreground">Everything in sync</div>
-          </div>
-        </Link>
+        <div className="mb-5 flex items-center gap-2 pl-2">
+          <Link href="/" className="flex flex-1 items-center gap-2.5">
+            <OrbitMark />
+            <span className="font-display-tight text-2xl font-bold">Orbit</span>
+          </Link>
+          <ThemeToggle />
+        </div>
         <button
           type="button"
           onClick={openCommandPalette}
-          className="mb-4 flex items-center gap-2 rounded-lg border bg-background/50 px-3 py-1.5 text-sm text-muted-foreground hover:bg-background"
+          className="mb-4 flex items-center gap-2 rounded-full border bg-background/60 px-3 py-1.5 text-sm text-muted-foreground hover:bg-background"
         >
           <Search className="size-4" aria-hidden="true" />
           <span className="flex-1 text-left">Search</span>
@@ -86,7 +90,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
             <SheetContent side="left" className="w-72 bg-sidebar p-4">
               <SheetHeader className="p-0 pb-4">
                 <SheetTitle className="flex items-center gap-2">
-                  <OrbitMark className="size-6" /> Orbit
+                  <OrbitMark className="size-6" /> <span className="font-display-tight text-xl font-bold">Orbit</span>
                 </SheetTitle>
               </SheetHeader>
               <NavLinks onNavigate={() => setOpen(false)} />
@@ -95,12 +99,14 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
               </div>
             </SheetContent>
           </Sheet>
-          <Link href="/" className="flex items-center gap-2 font-semibold">
-            <OrbitMark className="size-6" /> Orbit
+          <Link href="/" className="flex items-center gap-2">
+            <OrbitMark className="size-6" />
+            <span className="font-display-tight text-xl font-bold">Orbit</span>
           </Link>
           <Button variant="ghost" size="icon" className="ml-auto" aria-label="Search" onClick={openCommandPalette}>
             <Search />
           </Button>
+          <ThemeToggle className="size-9" />
         </header>
 
         <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">
@@ -115,15 +121,22 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={cn("flex flex-col items-center gap-0.5 py-2 text-[11px]", active ? "text-primary" : "text-muted-foreground")}
+                className={cn(
+                  "relative flex flex-col items-center gap-0.5 py-2 text-[11px] transition-colors",
+                  active ? "font-semibold text-foreground" : "text-muted-foreground",
+                )}
               >
-                <item.icon className="size-5" aria-hidden="true" />
+                <span
+                  aria-hidden="true"
+                  className={cn("absolute top-1 size-1.5 rounded-full bg-marigold transition-transform duration-300", active ? "scale-100" : "scale-0")}
+                />
+                <item.icon className={cn("mt-1 size-5", active && "text-primary")} aria-hidden="true" />
                 {item.label}
               </Link>
             );
           })}
           <button type="button" onClick={() => setOpen(true)} className="flex flex-col items-center gap-0.5 py-2 text-[11px] text-muted-foreground">
-            <Menu className="size-5" aria-hidden="true" />
+            <Menu className="mt-1 size-5" aria-hidden="true" />
             More
           </button>
         </nav>

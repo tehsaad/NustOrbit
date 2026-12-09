@@ -23,8 +23,9 @@ export function WhatsNew({ events, tz, connected, autoSync }: { events: Event[];
   const unseen = events.filter((e) => !e.seenAt).length;
   return (
     <SectionCard
-      title={unseen ? `What's new · ${unseen}` : "What's new"}
+      title="What's new"
       icon={BellRing}
+      meta={unseen ? <span className="rounded-full bg-marigold px-2 py-0.5 text-xs font-semibold tabular-nums text-marigold-ink">{unseen} new</span> : undefined}
       action={
         <div className="flex items-center gap-3">
           {autoSync}

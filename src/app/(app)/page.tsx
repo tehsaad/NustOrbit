@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Bell, BookOpen, CalendarClock, CheckSquare, ClipboardList, Clock, GraduationCap, Mail, NotebookPen, Pin, UserCheck } from "lucide-react";
+import { Bell, BookOpen, CheckSquare, ClipboardList, GraduationCap, Mail, NotebookPen, Pin, UserCheck } from "lucide-react";
 import { requireUser } from "@/server/auth/session";
 import { getOverview } from "@/server/queries/overview";
 import { db } from "@/server/db";
@@ -12,122 +12,85 @@ import { SectionCard, Muted } from "@/components/section-card";
 import { ConnectPrompt } from "@/components/connect-prompt";
 import { SourceBadge, SuggestedBadge } from "@/components/source-badge";
 import { FreshnessBadge } from "@/components/freshness-badge";
-import { Countdown, LiveClock } from "@/components/live-clock";
+import { Countdown } from "@/components/live-clock";
 import { Skeleton } from "@/components/ui/skeleton";
-import { courseLabel, fmtDate, fmtDateTime, fmtTime } from "@/lib/format";
+import { courseLabel, fmtDateTime } from "@/lib/format";
 import { getProvider } from "@/server/integrations/registry";
 import { cn } from "@/lib/utils";
 import { WhatsNew } from "@/components/whats-new/whats-new";
 import { AutoSync } from "@/components/whats-new/auto-sync";
+import { TodaySky, type SkyItem } from "@/components/overview/today-sky";
 
 export const metadata: Metadata = { title: "Overview" };
 // Opening the app may re-sync Qalam and the LMS (server action on this page).
 export const maxDuration = 120;
 
-const KIND_STYLE: Record<string, string> = {
-  class: "bg-primary",
-  deadline: "bg-destructive",
-  exam: "bg-warning",
-  event: "bg-chart-2",
-  task: "bg-chart-3",
-  reminder: "bg-chart-5",
-};
-
-function greeting(hour: number) {
-  if (hour < 5) return "Up late";
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
 export default async function OverviewPage() {
   const user = await requireUser();
   const now = new Date();
-  const o = await getOverview(user.id, now);
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: o.tz, hour: "2-digit", hour12: false }).format(now));
-  const gmail = o.connections.find((c) => c.provider === "gmail");
-  const hasAcademicData = o.courseCount > 0 || o.classesToday.length > 0 || o.assignments.length > 0;
-  const [activity, uniConnections] = await Promise.all([
+  const [o, activity, uniConnections] = await Promise.all([
+    getOverview(user.id, now),
     db.activityEvent.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 12 }),
     db.integrationConnection.count({ where: { userId: user.id, provider: { in: ["qalam", "lms"] }, status: { in: ["CONNECTED", "ERROR"] } } }),
   ]);
+  const gmail = o.connections.find((c) => c.provider === "gmail");
+  const sky: SkyItem[] = o.agenda.map((a) => ({
+    id: a.id,
+    kind: a.kind,
+    title: a.title,
+    at: a.at.toISOString(),
+    end: a.end?.toISOString(),
+    href: a.href,
+    cancelled: a.status === "CANCELLED",
+    color: a.color,
+    colorKey: a.colorKey,
+    colorIndex: a.colorIndex,
+    room: a.room,
+  }));
+  const classCount = o.classesToday.filter((c) => c.status === "SCHEDULED").length;
+  const hasAcademicData = o.courseCount > 0 || o.classesToday.length > 0 || o.assignments.length > 0;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <p className="text-sm text-muted-foreground">{fmtDate(now, o.tz, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-            {greeting(hour)}, {user.name.split(" ")[0]}
-          </h1>
-        </div>
-        <LiveClock tz={o.tz} />
-      </div>
+      <TodaySky
+        items={sky}
+        tz={o.tz}
+        serverNow={now.getTime()}
+        firstName={user.name.split(" ")[0]}
+        footer={
+          <div className="flex flex-wrap gap-x-7 gap-y-2">
+            <Count href="/timetable" n={classCount} label={classCount === 1 ? "class today" : "classes today"} />
+            <Count href="/assignments?filter=week" n={o.assignments.length} label="due in the next 7 days" />
+            <Count href="/assignments?filter=overdue" n={o.overdueCount} label="overdue" danger />
+            <Count href="/tasks" n={o.tasks.length} label={o.tasks.length === 1 ? "task for today" : "tasks for today"} />
+          </div>
+        }
+      />
+      <p className="-mt-3 px-2 text-[11px] text-muted-foreground">Class times come from your timetable, not confirmed attendance.</p>
 
       <WhatsNew events={activity} tz={o.tz} connected={uniConnections > 0} autoSync={<AutoSync enabled={uniConnections > 0} />} />
 
-      {/* Status strip */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Classes today" value={o.classesToday.filter((c) => c.status === "SCHEDULED").length} href="/timetable" />
-        <Stat label="Due in 7 days" value={o.assignments.length} href="/assignments?filter=week" />
-        <Stat label="Overdue" value={o.overdueCount} href="/assignments?filter=overdue" tone={o.overdueCount > 0 ? "danger" : undefined} />
-        <Stat label="Tasks open today" value={o.tasks.length} href="/tasks" />
-      </div>
-
       {!hasAcademicData ? (
-        <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm">
+        <div className="rounded-2xl border border-dashed border-primary/40 p-4 text-sm">
           <p className="font-medium">Start by adding your semester</p>
           <p className="mt-1 text-muted-foreground">
             Connect your LMS calendar for deadlines, import Qalam data, or add courses and classes yourself. Orbit never shows sample data as if it were yours.
           </p>
           <div className="mt-3 flex flex-wrap gap-3">
             <Link href="/integrations" className="text-primary hover:underline">
-              Connect sources →
+              Connect sources
             </Link>
             <Link href="/courses" className="text-primary hover:underline">
-              Add courses →
+              Add courses
             </Link>
             <Link href="/timetable" className="text-primary hover:underline">
-              Build timetable →
+              Build timetable
             </Link>
           </div>
         </div>
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
-        {/* Next class */}
-        <SectionCard title={o.currentClass ? "In class now" : "Next class"} icon={Clock} href="/timetable" className="lg:col-span-1">
-          {o.currentClass ? (
-            <ClassBlock c={o.currentClass} tz={o.tz} live />
-          ) : o.nextClass ? (
-            <ClassBlock c={o.nextClass} tz={o.tz} />
-          ) : (
-            <Muted>No scheduled classes in the next 7 days. Add classes in Timetable.</Muted>
-          )}
-          <p className="mt-3 text-[11px] text-muted-foreground">Scheduled from your timetable — not confirmed attendance.</p>
-        </SectionCard>
-
-        {/* Agenda */}
-        <SectionCard title="Today's agenda" icon={CalendarClock} href="/calendar" className="lg:col-span-2">
-          {o.agenda.length === 0 ? (
-            <Muted>Nothing scheduled for today.</Muted>
-          ) : (
-            <ol className="space-y-1.5">
-              {o.agenda.map((a) => (
-                <li key={a.id}>
-                  <Link href={a.href} className="flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-muted/60">
-                    <span className="w-12 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{fmtTime(a.at, o.tz)}</span>
-                    <span className={cn("h-5 w-1 shrink-0 rounded-full", KIND_STYLE[a.kind])} aria-hidden="true" />
-                    <span className={cn("min-w-0 flex-1 truncate text-sm", a.status === "CANCELLED" && "line-through opacity-60")}>{a.title}</span>
-                    {a.suggested ? <SuggestedBadge /> : null}
-                    <SourceBadge source={a.source} />
-                  </Link>
-                </li>
-              ))}
-            </ol>
-          )}
-        </SectionCard>
-
         {/* Deadlines */}
         <SectionCard title="Upcoming deadlines" icon={ClipboardList} href="/assignments" className="lg:col-span-2">
           {o.assignments.length === 0 ? (
@@ -139,7 +102,7 @@ export default async function OverviewPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{a.title}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {courseLabel(a.course)} · {fmtDateTime(a.dueAt!, o.tz)}
+                      {courseLabel(a.course)}, due {fmtDateTime(a.dueAt!, o.tz)}
                     </p>
                   </div>
                   <span className="shrink-0 text-xs font-medium text-warning">
@@ -166,7 +129,7 @@ export default async function OverviewPage() {
                     <SourceBadge source={e.source} />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {fmtDateTime(e.startsAt, o.tz)} · <Countdown to={e.startsAt.toISOString()} />
+                    {fmtDateTime(e.startsAt, o.tz)}, <Countdown to={e.startsAt.toISOString()} />
                   </p>
                 </li>
               ))}
@@ -275,7 +238,7 @@ export default async function OverviewPage() {
                   <p className="mb-1 text-xs font-medium text-muted-foreground">Recently delivered</p>
                   {o.deliveries.map((d) => (
                     <p key={d.id} className="truncate text-xs text-muted-foreground">
-                      {d.reminder.title} · {fmtDateTime(d.sentAt!, o.tz)}
+                      {d.reminder.title}, {fmtDateTime(d.sentAt!, o.tz)}
                     </p>
                   ))}
                 </div>
@@ -291,36 +254,12 @@ export default async function OverviewPage() {
   );
 }
 
-function Stat({ label, value, href, tone }: { label: string; value: number; href: string; tone?: "danger" }) {
+function Count({ href, n, label, danger }: { href: string; n: number; label: string; danger?: boolean }) {
   return (
-    <Link href={href} className="rounded-xl border bg-card px-4 py-3 shadow-xs transition-colors hover:bg-muted/40">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-1 text-2xl font-semibold tabular-nums", tone === "danger" && value > 0 && "text-destructive")}>{value}</p>
+    <Link href={href} className="group flex items-baseline gap-1.5">
+      <span className={cn("font-display text-2xl font-bold tabular-nums", danger && n > 0 && "text-destructive")}>{n}</span>
+      <span className="text-sm text-muted-foreground group-hover:text-foreground group-hover:underline">{label}</span>
     </Link>
-  );
-}
-
-function ClassBlock({ c, tz, live }: { c: { title: string; startsAt: Date; endsAt: Date; room?: string | null; source: string }; tz: string; live?: boolean }) {
-  return (
-    <div>
-      <p className="text-lg font-semibold leading-snug">{c.title}</p>
-      <p className="mt-0.5 text-sm text-muted-foreground">
-        {fmtDate(c.startsAt, tz)} · {fmtTime(c.startsAt, tz)}–{fmtTime(c.endsAt, tz)}
-        {c.room ? ` · ${c.room}` : ""}
-      </p>
-      <p className="mt-3 text-2xl font-semibold text-primary">
-        {live ? (
-          <>
-            ends <Countdown to={c.endsAt.toISOString()} />
-          </>
-        ) : (
-          <Countdown to={c.startsAt.toISOString()} prefix="starts in " />
-        )}
-      </p>
-      <div className="mt-2">
-        <SourceBadge source={c.source} />
-      </div>
-    </div>
   );
 }
 
@@ -344,11 +283,11 @@ async function InboxCard({ userId }: { userId: string }) {
       {academic.slice(0, 3).map((m) => (
         <div key={m.id} className="rounded-md bg-muted/50 px-2 py-1.5">
           <p className="truncate font-medium">{m.subject || "(no subject)"}</p>
-          <p className="truncate text-xs text-muted-foreground">{m.signals.map((s) => s.kind).join(", ")} · suggestion</p>
+          <p className="truncate text-xs text-muted-foreground">Suggested: {m.signals.map((s) => s.kind).join(", ")}</p>
         </div>
       ))}
       <Link href="/integrations/gmail" className="text-xs text-primary hover:underline">
-        Open inbox insights →
+        Open inbox insights
       </Link>
     </div>
   );
@@ -357,7 +296,7 @@ async function InboxCard({ userId }: { userId: string }) {
 function SourcesStrip({ connections }: { connections: { provider: string; status: string; lastSuccessAt: Date | null }[] }) {
   if (connections.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-card/50 px-4 py-3 text-xs">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-2 text-xs">
       <span className="font-medium text-muted-foreground">Sources</span>
       {connections.map((c) => (
         <span key={c.provider} className="flex items-center gap-2">
