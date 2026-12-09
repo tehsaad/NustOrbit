@@ -29,6 +29,8 @@ model User {
   accounts      Account[]
   twoFactors    TwoFactor[]
   preference    UserPreference?
+  oauthCodes    OAuthAuthCode[]
+  oauthGrants   OAuthGrant[]
   courses       Course[]
   assessments   Assessment[]
   grades        Grade[]
@@ -764,4 +766,51 @@ model ActivityEvent {
 
   @@index([userId, createdAt])
   @@index([userId, seenAt])
+}
+
+/// A client (e.g. Claude) registered through OAuth dynamic client registration (RFC 7591). Public clients only: no secret.
+model OAuthClient {
+  id           String          @id
+  name         String
+  redirectUris String[]
+  createdAt    DateTime        @default(now())
+  codes        OAuthAuthCode[]
+  grants       OAuthGrant[]
+}
+
+/// A one-time authorization code (PKCE S256), stored hashed, valid for a few minutes.
+model OAuthAuthCode {
+  codeHash      String      @id
+  clientId      String
+  client        OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  redirectUri   String
+  codeChallenge String
+  scope         String
+  resource      String
+  expiresAt     DateTime
+  createdAt     DateTime    @default(now())
+
+  @@index([expiresAt])
+}
+
+/// What a student allowed a client to read: one row per authorization, holding the current
+/// access and refresh tokens (hashed). Refreshing rotates both. Revoking deletes the row.
+model OAuthGrant {
+  id               String      @id @default(cuid())
+  clientId         String
+  client           OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scope            String
+  resource         String
+  accessHash       String      @unique
+  accessExpiresAt  DateTime
+  refreshHash      String      @unique
+  refreshExpiresAt DateTime
+  createdAt        DateTime    @default(now())
+  lastUsedAt       DateTime?
+
+  @@index([userId])
 }

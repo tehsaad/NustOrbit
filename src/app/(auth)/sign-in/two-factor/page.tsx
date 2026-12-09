@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
+import { afterSignInPath } from "@/lib/next-path";
 
 export default function TwoFactorPage() {
   const router = useRouter();
@@ -27,7 +28,7 @@ export default function TwoFactorPage() {
       setError(res.error.status === 429 ? "Too many attempts. Wait and try again." : "That code didn't work.");
       return;
     }
-    router.replace("/");
+    router.replace(afterSignInPath());
     router.refresh();
   }
 

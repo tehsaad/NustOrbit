@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import pg from "pg";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { ADMIN, signIn } from "./helpers";
 import { totp } from "./totp";
@@ -257,6 +257,56 @@ test("there is no search button or search palette", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Search/ })).toHaveCount(0);
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("Claude connector: discovery, sign-in consent, token, a read-only tool call and disconnect", async ({ page, request }) => {
+  // Discovery documents are public (served through rewrites, not redirected to sign-in).
+  const pr = await (await request.get("/.well-known/oauth-protected-resource/api/mcp")).json();
+  expect(pr.resource).toBe("http://localhost:3100/api/mcp");
+  const as = await (await request.get("/.well-known/oauth-authorization-server")).json();
+  expect(as.code_challenge_methods_supported).toEqual(["S256"]);
+  const unauth = await request.post("/api/mcp", { data: { jsonrpc: "2.0", id: 1, method: "tools/list" } });
+  expect(unauth.status()).toBe(401);
+  expect(unauth.headers()["www-authenticate"]).toContain("resource_metadata=");
+
+  const reg = await request.post(as.registration_endpoint.replace("http://localhost:3100", ""), { data: { client_name: "Claude test", redirect_uris: ["http://localhost:3100/connector-callback"] } });
+  expect(reg.status()).toBe(201);
+  const { client_id } = await reg.json();
+  const verifier = randomUUID() + randomUUID();
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const authorize = `/oauth/authorize?${new URLSearchParams({ response_type: "code", client_id, redirect_uri: "http://localhost:3100/connector-callback", code_challenge: challenge, code_challenge_method: "S256", state: "s1", scope: "orbit:read" })}`;
+
+  // Signed out: sign-in first, then straight back to the consent screen.
+  await page.goto(authorize);
+  await expect(page).toHaveURL(/\/sign-in\?next=/);
+  await page.getByLabel("Email").fill(ADMIN.email);
+  await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Allow Claude test to read your Orbit data?" })).toBeVisible();
+  await page.getByRole("button", { name: "Allow" }).click();
+  await page.waitForURL(/\/connector-callback\?/);
+  const back = new URL(page.url());
+  expect(back.searchParams.get("state")).toBe("s1");
+
+  const tok = await request.post("/api/oauth/token", { form: { grant_type: "authorization_code", code: back.searchParams.get("code")!, client_id, redirect_uri: "http://localhost:3100/connector-callback", code_verifier: verifier } });
+  expect(tok.status()).toBe(200);
+  const { access_token } = await tok.json();
+  const call = await request.post("/api/mcp", {
+    headers: { Authorization: `Bearer ${access_token}`, Accept: "application/json, text/event-stream", "Mcp-Protocol-Version": "2025-06-18" },
+    data: { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "get_marks", arguments: { course: "CS-212" } } },
+  });
+  expect(call.status()).toBe(200);
+  const body = await call.text();
+  expect(body).toContain("CS-212 Data Structures: you 64.0% weighted");
+
+  await page.goto("/settings");
+  const main = page.locator("#main");
+  await expect(main.getByText("Claude test")).toBeVisible();
+  await main.getByRole("button", { name: "Disconnect" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
+  await expect(main.getByText("No apps can read your Orbit data.")).toBeVisible();
+  const after = await request.post("/api/mcp", { headers: { Authorization: `Bearer ${access_token}` }, data: { jsonrpc: "2.0", id: 3, method: "tools/list" } });
+  expect(after.status()).toBe(401);
 });
 
 test("another user's data is not reachable", async ({ page }) => {

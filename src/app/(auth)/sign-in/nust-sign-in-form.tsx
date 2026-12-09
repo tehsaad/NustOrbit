@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { nustSignInAction } from "./nust-action";
+import { afterSignInPath, twoFactorPath } from "@/lib/next-path";
 
 export function NustSignInForm() {
   const router = useRouter();
@@ -31,11 +32,11 @@ export function NustSignInForm() {
       }
       if (r.notice) toast.warning(r.notice, { duration: 10_000 });
       if (r.twoFactor) {
-        router.replace("/sign-in/two-factor");
+        router.replace(twoFactorPath());
         return;
       }
-      toast.success("Signed in. Syncing Qalam and LMS in the background…");
-      router.replace("/");
+      toast.success("Signed in.");
+      router.replace(afterSignInPath());
       router.refresh();
     });
   }
