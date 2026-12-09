@@ -83,7 +83,7 @@ export async function sendFcm(userId: string, payload: FcmPayload, fetcher: type
       token: d.token,
       notification: { title: payload.title.slice(0, 200), body: (payload.body ?? "").slice(0, 1000) },
       data: { url: payload.url && payload.url.startsWith("/") ? payload.url : "/" },
-      android: { priority: "HIGH", ttl: "86400s", notification: { channel_id: "orbit-updates", icon: "ic_stat_orbit", color: "#4F46E5" } },
+      android: { priority: "HIGH", ttl: "86400s", notification: { channel_id: "orbit-updates", icon: "ic_stat_orbit", color: "#FFB020" } },
     };
     try {
       const res = await fetcher(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(sa.project_id)}/messages:send`, {

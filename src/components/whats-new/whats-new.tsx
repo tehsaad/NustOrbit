@@ -23,8 +23,9 @@ export function WhatsNew({ events, tz, connected, autoSync }: { events: Event[];
   const unseen = events.filter((e) => !e.seenAt).length;
   return (
     <SectionCard
-      title={unseen ? `What's new · ${unseen}` : "What's new"}
+      title="What's new"
       icon={BellRing}
+      meta={unseen ? <span className="rounded-full bg-marigold px-2 py-0.5 text-xs font-semibold tabular-nums text-marigold-ink">{unseen} new</span> : undefined}
       action={
         <div className="flex items-center gap-3">
           {autoSync}
@@ -46,10 +47,10 @@ export function WhatsNew({ events, tz, connected, autoSync }: { events: Event[];
         </p>
       ) : (
         <ul className="divide-y">
-          {events.map((e, i) => {
+          {events.map((e) => {
             const Icon = ICON[e.kind] ?? BellRing;
             return (
-              <li key={e.id} className={cn("orbit-rise flex gap-3 py-2.5", e.seenAt && "opacity-75")} style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>
+              <li key={e.id} className={cn("flex gap-3 py-2.5", e.seenAt && "opacity-75")}>
                 <Icon className={cn("mt-0.5 size-4 shrink-0", e.seenAt ? "text-muted-foreground" : "text-primary")} aria-hidden />
                 <div className="min-w-0 flex-1">
                   <Link href={e.url ?? "/"} className="block text-sm font-medium break-words hover:underline">

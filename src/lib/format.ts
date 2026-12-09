@@ -27,7 +27,7 @@ export function toDateInput(d: Date | null | undefined, tz: string): string {
 
 export function courseLabel(c: { name: string; code?: string | null } | null | undefined): string {
   if (!c) return "No course";
-  return c.code && c.code !== c.name ? `${c.code} · ${c.name}` : c.name;
+  return c.code && c.code !== c.name ? `${c.code} ${c.name}` : c.name;
 }
 
 export function pct(n: number | null | undefined, dp = 1): string {

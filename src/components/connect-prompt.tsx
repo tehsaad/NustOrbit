@@ -10,7 +10,7 @@ export function ConnectPrompt({ title, body, href = "/integrations", cta = "Conn
         <p className="font-medium">{title}</p>
         <p className="text-muted-foreground">{body}</p>
         <Link href={href} className="mt-1 inline-block text-primary hover:underline">
-          {cta} →
+          {cta}
         </Link>
       </div>
     </div>

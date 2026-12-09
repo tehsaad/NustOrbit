@@ -77,7 +77,7 @@ export function CourseMarks({ course, assessments, courseOptions, tz, defaultTar
                     <td className="py-2">
                       <div className="flex items-center gap-2">
                         <span className="font-medium">{a.title}</span>
-                        <span className="text-[10px] uppercase text-muted-foreground">{a.category.toLowerCase()}</span>
+                        <span className="text-[11px] text-muted-foreground">{a.category.toLowerCase()}</span>
                         <SourceBadge source={a.source} />
                       </div>
                     </td>

@@ -15,7 +15,7 @@ export default async function ClaimPage() {
           <p className="font-medium">Setup is complete.</p>
           <p className="mt-1 text-muted-foreground">This Orbit already has its account. Registration is disabled.</p>
           <Link href="/sign-in" className="mt-4 inline-flex text-primary hover:underline">
-            Sign in →
+            Sign in
           </Link>
         </div>
       ) : (

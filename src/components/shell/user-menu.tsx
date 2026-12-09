@@ -34,7 +34,7 @@ export function UserMenu({ user }: { user: { name: string; email: string } }) {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
-          {resolvedTheme === "dark" ? <Sun /> : <Moon />} {resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
+          {resolvedTheme === "dark" ? <Sun /> : <Moon />} {resolvedTheme === "dark" ? "Day mode" : "Night mode"}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem

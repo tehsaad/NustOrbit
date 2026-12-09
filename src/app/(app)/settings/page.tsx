@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { PreferencesForm } from "./preferences-form";
 import { NativeSettings } from "@/components/native/native-settings";
 import { NativeOnly } from "@/components/native/native-only";
+import { AppearancePicker } from "@/components/theme/appearance-picker";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -27,6 +28,9 @@ export default async function SettingsPage() {
           </Button>
         }
       />
+      <SectionCard title="Appearance">
+        <AppearancePicker />
+      </SectionCard>
       <SectionCard title="Preferences">
         <PreferencesForm
           prefs={{

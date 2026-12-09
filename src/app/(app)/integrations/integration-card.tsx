@@ -110,7 +110,7 @@ export function IntegrationCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-semibold">{def.name}</h3>
-            <span className={cn("rounded-md px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide", a.className)}>{a.label}</span>
+            <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", a.className)}>{a.label}</span>
           </div>
           <p className="mt-0.5 text-sm text-muted-foreground">{def.description}</p>
         </div>

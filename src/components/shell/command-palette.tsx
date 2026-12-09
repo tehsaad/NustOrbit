@@ -76,7 +76,7 @@ export function CommandPalette() {
               setOpen(false);
             }}
           >
-            {resolvedTheme === "dark" ? <Sun /> : <Moon />} Toggle theme
+            {resolvedTheme === "dark" ? <Sun /> : <Moon />} {resolvedTheme === "dark" ? "Switch to day mode" : "Switch to night mode"}
           </CommandItem>
         </CommandGroup>
       </CommandList>

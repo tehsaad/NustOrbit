@@ -20,10 +20,10 @@ export function SectionCard({
   className?: string;
 }) {
   return (
-    <section className={cn("orbit-rise flex min-w-0 flex-col rounded-xl border bg-card p-4 shadow-xs transition-shadow duration-300 hover:shadow-md", className)}>
+    <section className={cn("flex min-w-0 flex-col rounded-2xl border bg-card p-4", className)}>
       <header className="mb-3 flex items-center gap-2">
         {Icon ? <Icon className="size-4 text-primary" aria-hidden="true" /> : null}
-        <h2 className="text-sm font-semibold">{href ? <Link href={href} className="hover:underline">{title}</Link> : title}</h2>
+        <h2 className="font-display text-base font-semibold tracking-tight">{href ? <Link href={href} className="hover:underline">{title}</Link> : title}</h2>
         {meta ? <div className="ml-auto">{meta}</div> : null}
         {action ? <div className={meta ? "" : "ml-auto"}>{action}</div> : null}
       </header>

@@ -4,7 +4,7 @@
      and icons, so repeat visits and the Android app load them from the device.
    - Shows a small offline page when a navigation fails.
    Private pages, API responses and anything user-specific are never cached. */
-const STATIC_CACHE = "orbit-static-v1";
+const STATIC_CACHE = "orbit-static-v2";
 const MAX_STATIC_ENTRIES = 250;
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -28,7 +28,7 @@ async function trim(cache) {
 }
 
 const OFFLINE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbit · offline</title>
-<style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#0b0b12;color:#e6e6f0;text-align:center}button{margin-top:1rem;padding:.6rem 1.2rem;border-radius:.6rem;border:0;background:#4f46e5;color:#fff;font-size:1rem}</style>
+<style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#0e1538;color:#eef1ff;text-align:center}button{margin-top:1rem;padding:.6rem 1.2rem;border-radius:999px;border:0;background:#ffb020;color:#18204a;font-weight:600;font-size:1rem}</style>
 </head><body><div><h1>You're offline</h1><p>Orbit will load again when you're back online.</p><button onclick="location.reload()">Try again</button></div></body></html>`;
 
 self.addEventListener("fetch", (event) => {
