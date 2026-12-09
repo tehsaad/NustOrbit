@@ -1,27 +1,22 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Trash2, UserCheck } from "lucide-react";
+import { UserCheck } from "lucide-react";
 import { requireUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { getAttendancePolicy, getPrefs } from "@/server/prefs";
-import { courseOptions } from "@/server/queries/courses";
 import { attendanceOutlook, summarizeAttendance } from "@/domain/attendance";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { SourceBadge } from "@/components/source-badge";
-import { ConfirmAction } from "@/components/forms";
-import { AttendanceFormDialog } from "@/components/modules/attendance-form";
-import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { deleteAttendance } from "@/server/actions/schedule";
-import { courseLabel, fmtDate, pct, toDateInput } from "@/lib/format";
+import { courseLabel, fmtDate, pct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Attendance" };
 
 export default async function AttendancePage() {
   const user = await requireUser();
-  const [prefs, policy, options] = await Promise.all([getPrefs(user.id), getAttendancePolicy(user.id), courseOptions(user.id)]);
+  const [prefs, policy] = await Promise.all([getPrefs(user.id), getAttendancePolicy(user.id)]);
   const tz = prefs.timezone;
   const courses = await db.course.findMany({ where: { userId: user.id, archived: false }, include: { attendance: { orderBy: { date: "desc" } } }, orderBy: [{ code: "asc" }, { name: "asc" }] });
 
@@ -44,10 +39,9 @@ export default async function AttendancePage() {
             </>
           )
         }
-        actions={<AttendanceFormDialog courses={options} today={toDateInput(new Date(), tz)} />}
       />
       {courses.length === 0 ? (
-        <EmptyState icon={UserCheck} title="No courses yet" description="Add courses, then record attendance or import it from a Qalam CSV." />
+        <EmptyState icon={UserCheck} title="No courses yet" description="Attendance appears here once Orbit has synced it from Qalam." />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           {courses.map((c) => {
@@ -57,7 +51,7 @@ export default async function AttendancePage() {
             const risk = o.kind === "at-risk" || o.kind === "term-unreachable";
             const sources = [...new Set(c.attendance.map((r) => r.source))];
             return (
-              <section key={c.id} className="rounded-xl border bg-card p-4 shadow-xs">
+              <section key={c.id} className="rounded-2xl border bg-card p-4">
                 <header className="flex items-center gap-2">
                   <Link href={`/courses/${c.id}`} className="min-w-0 flex-1 truncate font-semibold hover:underline">
                     {courseLabel(c)}
@@ -69,7 +63,7 @@ export default async function AttendancePage() {
                 <div className="mt-3 flex items-end gap-4">
                   <p className={cn("text-3xl font-semibold tabular-nums", risk && "text-destructive")}>{pct(s.pct)}</p>
                   <p className="pb-1 text-xs text-muted-foreground">
-                    {s.attended} attended · {s.missed} missed · {s.total} recorded{s.excluded ? ` · ${s.excluded} excluded` : ""}
+                    {s.attended} attended, {s.missed} missed, {s.total} recorded{s.excluded ? `, ${s.excluded} excluded` : ""}
                   </p>
                 </div>
                 {s.pct != null ? (
@@ -92,19 +86,6 @@ export default async function AttendancePage() {
                           <span className="text-xs text-muted-foreground">×{r.sessions}</span>
                           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{r.note}</span>
                           <SourceBadge source={r.source} />
-                          {r.source === "MANUAL" ? (
-                            <ConfirmAction
-                              action={deleteAttendance}
-                              hidden={{ id: r.id }}
-                              title="Delete record?"
-                              description="This manual attendance record will be removed."
-                              trigger={
-                                <Button size="icon-xs" variant="ghost" aria-label="Delete record">
-                                  <Trash2 />
-                                </Button>
-                              }
-                            />
-                          ) : null}
                         </li>
                       ))}
                     </ul>

@@ -10,6 +10,7 @@ import { PreferencesForm } from "./preferences-form";
 import { NativeSettings } from "@/components/native/native-settings";
 import { NativeOnly } from "@/components/native/native-only";
 import { AppearancePicker } from "@/components/theme/appearance-picker";
+import { DataConsentButton } from "@/components/privacy/data-consent";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -56,6 +57,22 @@ export default async function SettingsPage() {
         </SectionCard>
       </NativeOnly>
       <SectionCard title="Your data">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border p-3">
+          <p className="min-w-0 flex-1 text-sm">
+            {prefs.dataConsentAt ? (
+              <>
+                <span className="font-semibold">Orbit stores your academic records</span>
+                <span className="text-muted-foreground"> (allowed {prefs.dataConsentAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: prefs.timezone })}). Stopping pauses fetching from Qalam and the LMS.</span>
+              </>
+            ) : (
+              <>
+                <span className="font-semibold">Orbit isn&apos;t storing your academic records.</span>
+                <span className="text-muted-foreground"> Allow it to fetch your marks, attendance, timetable and assignments.</span>
+              </>
+            )}
+          </p>
+          <DataConsentButton allowed={Boolean(prefs.dataConsentAt)} />
+        </div>
         <p className="mb-3 text-sm text-muted-foreground">Download everything Orbit stores for you. Integration credentials are never included.</p>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm">

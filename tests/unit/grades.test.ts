@@ -87,3 +87,17 @@ describe("class average and GPA", () => {
     expect(creditWeightedGpa([])).toBeNull();
   });
 });
+
+describe("classComparison", () => {
+  it("compares the student with the class on the same graded assessments", async () => {
+    const { classComparison } = await import("@/domain/grades");
+    expect(classComparison([{ obtainedMarks: 8, maxMarks: 10, weightPct: null, classAverage: null }])).toBeNull();
+    const c = classComparison([
+      { obtainedMarks: 8, maxMarks: 10, weightPct: 10, classAverage: 6 },
+      { obtainedMarks: 30, maxMarks: 50, weightPct: 30, classAverage: 35 },
+      { obtainedMarks: 9, maxMarks: 10, weightPct: 10, classAverage: null }, // no class average: left out of both sides
+      { obtainedMarks: null, maxMarks: 10, weightPct: 10, classAverage: 7 }, // not graded yet
+    ]);
+    expect(c).toEqual({ youPct: 65, classPct: 67.5, count: 2 });
+  });
+});

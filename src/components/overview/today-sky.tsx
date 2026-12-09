@@ -85,25 +85,25 @@ function greeting(hour: number) {
 
 const plainTitle = (t: string) => t.replace(/^Due:\s*/, "");
 
-/** One plain sentence about what matters next today. */
-export function skyHeadline(items: SkyItem[], now: Date, tz: string): string {
-  const at = (i: SkyItem) => new Date(i.at);
-  const end = (i: SkyItem) => (i.end ? new Date(i.end) : at(i));
-  const classes = items.filter((i) => i.kind === "class" && !i.cancelled);
-  const current = classes.find((c) => at(c) <= now && end(c) > now);
-  if (current) return `You're in ${current.title} until ${fmtTime(end(current), tz)}.`;
-  const next = classes.find((c) => at(c) > now);
-  if (next) {
-    const mins = Math.round((at(next).getTime() - now.getTime()) / 60_000);
-    const when = mins <= 1 ? "now" : mins < 60 ? `in ${mins} minutes` : `at ${fmtTime(at(next), tz)}`;
-    return `${next.title} starts ${when}${next.room ? ` in ${next.room}` : ""}.`;
-  }
-  const exam = items.find((i) => i.kind === "exam" && at(i) > now);
-  if (exam) return `${exam.title} at ${fmtTime(at(exam), tz)}.`;
-  const due = items.find((i) => i.kind === "deadline" && at(i) > now);
-  if (due) return `${plainTitle(due.title)} is due at ${fmtTime(at(due), tz)}.`;
-  if (items.length) return "That's everything for today.";
-  return "No classes or deadlines today.";
+export type NextDue = { title: string; at: string } | null;
+
+const ymd = (d: Date, tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+
+/**
+ * One plain sentence about the next unsubmitted deadline. Deliberately not about
+ * classes: Orbit doesn't tell students where they should be right now.
+ */
+export function skyHeadline(next: NextDue, now: Date, tz: string): string {
+  if (!next) return "Nothing due in the next 7 days.";
+  const due = new Date(next.at);
+  const title = plainTitle(next.title);
+  const today = ymd(now, tz);
+  const tomorrow = ymd(new Date(now.getTime() + 86400_000), tz);
+  const day = ymd(due, tz);
+  if (day === today) return `${title} is due today at ${fmtTime(due, tz)}.`;
+  if (day === tomorrow) return `${title} is due tomorrow at ${fmtTime(due, tz)}.`;
+  const date = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "long", day: "numeric", month: "long" }).format(due);
+  return `${title} is due on ${date}.`;
 }
 
 function Star({ x, y, r }: { x: number; y: number; r: number }) {
@@ -131,12 +131,14 @@ function Swatch({ item }: { item: SkyItem }) {
  */
 export function TodaySky({
   items,
+  nextDue,
   tz,
   serverNow,
   firstName,
   footer,
 }: {
   items: SkyItem[];
+  nextDue: NextDue;
   tz: string;
   serverNow: number;
   firstName: string;
@@ -187,7 +189,7 @@ export function TodaySky({
   });
 
   const dateLabel = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "long", day: "numeric", month: "long" }).format(now);
-  const headline = skyHeadline(items, now, tz);
+  const headline = skyHeadline(nextDue && new Date(nextDue.at) > now ? nextDue : null, now, tz);
 
   return (
     <section aria-labelledby={`${uid}-h`} className="sky-panel overflow-hidden rounded-3xl border px-5 pb-5 pt-6 sm:px-8 sm:pt-8">

@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { AlertTriangle, Clock, Trash2, Undo2 } from "lucide-react";
+import { AlertTriangle, Clock } from "lucide-react";
 import { requireUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { getPrefs } from "@/server/prefs";
-import { courseOptions } from "@/server/queries/courses";
 import { classOccurrences } from "@/server/queries/schedule";
 import { findSlotConflicts } from "@/domain/timetable";
 import { addDaysYmd, weekBounds, zonedWallTime } from "@/domain/time";
@@ -11,12 +10,8 @@ import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { SectionCard } from "@/components/section-card";
 import { SourceBadge } from "@/components/source-badge";
-import { ConfirmAction, InlineAction } from "@/components/forms";
-import { Button } from "@/components/ui/button";
 import { Countdown } from "@/components/live-clock";
-import { SlotFormDialog } from "@/components/modules/timetable-form";
 import { SetAlarmButton } from "@/components/native/set-alarm-button";
-import { deleteClassOverride, deleteTimetableEntry, saveClassOverride } from "@/server/actions/schedule";
 import { fmtDate, fmtDateTime, fmtTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -29,9 +24,8 @@ export default async function TimetablePage() {
   const tz = prefs.timezone;
   const now = new Date();
   const week = weekBounds(now, tz, prefs.weekStartsOn);
-  const [slots, options, occurrences, overrides, exams] = await Promise.all([
+  const [slots, occurrences, overrides, exams] = await Promise.all([
     db.timetableEntry.findMany({ where: { userId: user.id }, orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }] }),
-    courseOptions(user.id),
     classOccurrences(user.id, week.start, week.end),
     db.classSession.findMany({ where: { userId: user.id, startsAt: { gte: new Date(now.getTime() - 7 * 86400_000) } }, orderBy: { startsAt: "asc" }, include: { timetableEntry: { select: { title: true } } } }),
     db.calendarEvent.findMany({ where: { userId: user.id, kind: "EXAM", startsAt: { gte: now } }, orderBy: { startsAt: "asc" }, take: 10 }),
@@ -48,7 +42,7 @@ export default async function TimetablePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Timetable" description={`Weekly classes in ${tz}. Scheduled classes are not attendance records.`} actions={<SlotFormDialog courses={options} />} />
+      <PageHeader title="Timetable" description="Your weekly classes as Qalam lists them. Orbit doesn't send class alerts; tap the alarm icon on a class if you want one." />
 
       {conflicts.length ? (
         <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm" role="status">
@@ -66,12 +60,12 @@ export default async function TimetablePage() {
 
       {next ? (
         <p className="text-sm">
-          Next: <span className="font-medium">{next.title}</span> {fmtDateTime(next.startsAt, tz)} · <Countdown to={next.startsAt.toISOString()} />
+          Next: <span className="font-medium">{next.title}</span>, {fmtDateTime(next.startsAt, tz)} (<Countdown to={next.startsAt.toISOString()} />)
         </p>
       ) : null}
 
       {slots.length === 0 ? (
-        <EmptyState icon={Clock} title="Your timetable is empty" description="Add your weekly classes, or import a timetable CSV from Qalam on the Integrations page." action={<SlotFormDialog courses={options} />} />
+        <EmptyState icon={Clock} title="Your timetable is empty" description="Your classes appear here once Orbit has synced your timetable from Qalam." />
       ) : (
         <section aria-label="This week" className="grid gap-3 md:grid-cols-2 xl:grid-cols-7">
           {days.map((d) => {
@@ -88,16 +82,9 @@ export default async function TimetablePage() {
                         <p className={cn("font-medium", o.status !== "SCHEDULED" && "line-through")}>{o.title}</p>
                         <p className="text-muted-foreground">
                           {fmtTime(o.startsAt, tz)}–{fmtTime(o.endsAt, tz)}
-                          {o.room ? ` · ${o.room}` : ""}
+                          {o.room ? `, ${o.room}` : ""}
                         </p>
                         {o.status !== "SCHEDULED" ? <p className="font-medium text-destructive">{o.status.toLowerCase()}</p> : null}
-                        {o.status === "SCHEDULED" && o.slotId !== "extra" ? (
-                          <InlineAction action={saveClassOverride} hidden={{ timetableEntryId: o.slotId, status: "CANCELLED", startsAt: o.startsAt.toISOString(), endsAt: o.endsAt.toISOString() }}>
-                            <button type="submit" className="mt-1 text-[11px] text-muted-foreground hover:text-destructive">
-                              Mark cancelled
-                            </button>
-                          </InlineAction>
-                        ) : null}
                       </li>
                     ))}
                   </ul>
@@ -122,23 +109,11 @@ export default async function TimetablePage() {
                   </span>
                   <span className="min-w-0 flex-1 truncate">
                     {s.title}
-                    {s.room ? <span className="text-muted-foreground"> · {s.room}</span> : null}
+                    {s.room ? <span className="text-muted-foreground">, {s.room}</span> : null}
                   </span>
                   {conflictIds.has(s.id) ? <AlertTriangle className="size-3.5 text-warning" aria-label="Conflict" /> : null}
                   <SourceBadge source={s.source} />
                   <SetAlarmButton title={s.title} dayOfWeek={s.dayOfWeek} startTime={s.startTime} />
-                  <SlotFormDialog courses={options} slot={s} />
-                  <ConfirmAction
-                    action={deleteTimetableEntry}
-                    hidden={{ id: s.id }}
-                    title="Remove class?"
-                    description="All weekly occurrences of this class will be removed."
-                    trigger={
-                      <Button size="icon-xs" variant="ghost" aria-label="Remove">
-                        <Trash2 />
-                      </Button>
-                    }
-                  />
                 </li>
               ))}
             </ul>
@@ -154,11 +129,6 @@ export default async function TimetablePage() {
                   <span className="text-xs font-medium text-muted-foreground">{o.status.toLowerCase()}</span>
                   <span className="min-w-0 flex-1 truncate">{o.timetableEntry?.title ?? "Session"}</span>
                   <span className="text-xs text-muted-foreground">{fmtDateTime(o.startsAt, tz)}</span>
-                  <InlineAction action={deleteClassOverride} hidden={{ id: o.id }}>
-                    <Button type="submit" size="icon-xs" variant="ghost" aria-label="Undo">
-                      <Undo2 />
-                    </Button>
-                  </InlineAction>
                 </li>
               ))}
               {exams.map((e) => (

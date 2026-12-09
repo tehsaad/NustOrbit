@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { requireUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { PROVIDERS } from "@/server/integrations/registry";
-import { QALAM_TEMPLATES } from "@/server/integrations/providers/qalam";
 import { lmsAllowedHosts } from "@/server/integrations/providers/lms";
 import { emailConfigured, googleConfigured, pushConfigured } from "@/server/env";
 import { PageHeader } from "@/components/page-header";
@@ -53,7 +52,6 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
                     env={env}
                     pushDevices={pushDevices}
                     lmsHost={lmsAllowedHosts()[0]}
-                    qalamTemplates={QALAM_TEMPLATES}
                     connection={
                       conn
                         ? {

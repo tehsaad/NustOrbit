@@ -175,3 +175,22 @@ export function creditWeightedGpa(rows: { gradePoints: number | null | undefined
   }
   return credits > 0 ? round(pts / credits, 2) : null;
 }
+
+export type ClassComparison = { classPct: number; youPct: number; count: number };
+
+/**
+ * The class average for a course, from the averages Qalam publishes per
+ * assessment, next to the student's own percentage on the same assessments
+ * (weighted when every one of them has a weight, otherwise raw). Null when no
+ * graded assessment has a class average.
+ */
+export function classComparison(items: MarkItem[]): ClassComparison | null {
+  const same = items.filter((i) => isGraded(i) && typeof i.classAverage === "number" && Number.isFinite(i.classAverage) && i.maxMarks > 0);
+  if (same.length === 0) return null;
+  const you = computeStanding(same);
+  const cls = computeStanding(same.map((i) => ({ ...i, obtainedMarks: i.classAverage })));
+  const youPct = you.weightedPctSoFar ?? you.rawPct;
+  const classPct = cls.weightedPctSoFar ?? cls.rawPct;
+  if (youPct == null || classPct == null) return null;
+  return { classPct, youPct, count: same.length };
+}

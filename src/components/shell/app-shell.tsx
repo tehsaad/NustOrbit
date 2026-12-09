@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Menu, Search } from "lucide-react";
+import { Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { NAV, isActive } from "./nav";
 import { OrbitMark } from "./orbit-mark";
-import { CommandPalette, openCommandPalette } from "./command-palette";
 import { UserMenu } from "./user-menu";
 import { NativeBridge } from "@/components/native/native-bridge";
 import { AppUpdateBanner } from "@/components/native/app-update-banner";
@@ -63,15 +62,6 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
           </Link>
           <ThemeToggle />
         </div>
-        <button
-          type="button"
-          onClick={openCommandPalette}
-          className="mb-4 flex items-center gap-2 rounded-full border bg-background/60 px-3 py-1.5 text-sm text-muted-foreground hover:bg-background"
-        >
-          <Search className="size-4" aria-hidden="true" />
-          <span className="flex-1 text-left">Search</span>
-          <kbd className="rounded border px-1.5 font-mono text-[10px]">⌘K</kbd>
-        </button>
         <div className="flex-1 overflow-y-auto">
           <NavLinks />
         </div>
@@ -104,10 +94,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
             <OrbitMark className="size-6" />
             <span className="font-display-tight text-xl font-bold">Orbit</span>
           </Link>
-          <Button variant="ghost" size="icon" className="ml-auto" aria-label="Search" onClick={openCommandPalette}>
-            <Search />
-          </Button>
-          <ThemeToggle className="size-9" />
+          <ThemeToggle className="ml-auto size-9" />
         </header>
 
         <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">
@@ -143,7 +130,6 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
           </button>
         </nav>
       </div>
-      <CommandPalette />
     </div>
   );
 }

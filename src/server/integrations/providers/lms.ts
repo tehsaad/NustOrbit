@@ -6,6 +6,7 @@ import { fetchAllowedText, LEGACY_TLS_MESSAGE, legacyTlsAllowed, legacyTlsReques
 import { ProviderAuthError, ProviderConfigError, ProviderUnavailableError } from "../errors";
 import type { SyncCounts } from "../sync";
 import type { IntegrationConnection } from "@/generated/prisma/client";
+import { applyUniversityName } from "@/server/profile";
 
 /**
  * NUST LMS adapter. Public sources indicate the LMS is Moodle-based (not
@@ -20,6 +21,8 @@ export interface LmsProvider {
   listDeadlines(): Promise<LmsDeadline[]>;
   listAssignments?(): Promise<LmsAssignment[]>;
   listGrades?(courseExternalIds: string[]): Promise<LmsGradeItem[]>;
+  /** The student's full name as the LMS shows it, when the provider can tell. */
+  accountName?(): Promise<string | null>;
 }
 
 export type LmsCourse = { externalId: string; code?: string; name: string; url?: string };
@@ -158,6 +161,7 @@ type MoodleError = { exception?: string; errorcode?: string; message?: string };
 /** Moodle REST web-service client (only usable with a student-generated token). */
 export class MoodleWebServiceProvider implements LmsProvider {
   private userId: number | null = null;
+  private fullName: string | null = null;
   constructor(private readonly baseUrl: string, private readonly token: string) {}
 
   private async call<T>(wsfunction: string, params: Record<string, string | number> = {}): Promise<T> {
@@ -195,8 +199,17 @@ export class MoodleWebServiceProvider implements LmsProvider {
   }
 
   private async uid(): Promise<number> {
-    if (this.userId == null) this.userId = (await this.call<{ userid: number }>("core_webservice_get_site_info")).userid;
+    if (this.userId == null) {
+      const info = await this.call<{ userid: number; fullname?: string }>("core_webservice_get_site_info");
+      this.userId = info.userid;
+      this.fullName = info.fullname ? decodeEntities(info.fullname) : null;
+    }
     return this.userId;
+  }
+
+  async accountName(): Promise<string | null> {
+    await this.uid();
+    return this.fullName;
   }
 
   async listCourses(): Promise<LmsCourse[]> {
@@ -433,5 +446,9 @@ export async function lmsProviderFor(connection: IntegrationConnection): Promise
 }
 
 export async function syncLms(connection: IntegrationConnection): Promise<SyncCounts> {
-  return importLmsData(connection.userId, await lmsProviderFor(connection));
+  const provider = await lmsProviderFor(connection);
+  const counts = await importLmsData(connection.userId, provider);
+  const name = await provider.accountName?.().catch(() => null);
+  if (name) await applyUniversityName(connection.userId, name);
+  return counts;
 }

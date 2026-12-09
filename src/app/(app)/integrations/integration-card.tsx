@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, CircleDashed, Download, KeyRound, Link2, LogIn, RefreshCw, ShieldAlert, Unplug, Upload } from "lucide-react";
+import { CheckCircle2, CircleDashed, Download, KeyRound, Link2, LogIn, RefreshCw, ShieldAlert, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { FormDialog, SelectField, SubmitButton, TextField, useFormAction } from "@/components/forms";
-import { connectLmsFeed, connectLmsLogin, connectLmsToken, connectQalamLogin, disconnectIntegration, importLmsIcsFile, importQalam, startGoogleConnect, syncNow } from "@/server/actions/integrations";
+import { FormDialog, SubmitButton, TextField, useFormAction } from "@/components/forms";
+import { connectLmsFeed, connectLmsLogin, connectLmsToken, connectQalamLogin, disconnectIntegration, startGoogleConnect, syncNow } from "@/server/actions/integrations";
 import type { ProviderDefinition } from "@/server/integrations/registry";
 import { freshness } from "@/domain/freshness";
 import { cn } from "@/lib/utils";
@@ -90,7 +90,6 @@ export function IntegrationCard({
   env,
   pushDevices,
   lmsHost,
-  qalamTemplates,
 }: {
   def: ProviderDefinition;
   connection: Conn | null;
@@ -98,7 +97,6 @@ export function IntegrationCard({
   env: { google: boolean; push: boolean; email: boolean };
   pushDevices: number;
   lmsHost: string;
-  qalamTemplates: Record<string, { columns: string[]; example: string; help: string }>;
 }) {
   const avail = def.availability === "needs-configuration" && ((def.category === "google" && env.google) || (def.id === "email" && env.email)) ? "available" : def.availability;
   const a = AVAIL[avail];
@@ -197,19 +195,6 @@ export function IntegrationCard({
               </FormDialog>
               <FormDialog
                 trigger={
-                  <Button size="sm" variant="outline">
-                    <Upload /> Import .ics
-                  </Button>
-                }
-                title="Import an LMS calendar file"
-                description="Export your calendar from the LMS as an .ics file and upload it. Re-importing updates existing items instead of duplicating them."
-                action={importLmsIcsFile}
-                submitLabel="Import"
-              >
-                {() => <input type="file" name="file" accept=".ics,text/calendar" required className="text-sm" />}
-              </FormDialog>
-              <FormDialog
-                trigger={
                   <Button size="sm" variant="ghost">
                     <KeyRound /> Web-service token
                   </Button>
@@ -252,47 +237,7 @@ export function IntegrationCard({
                 )}
               </FormDialog>
               {connected ? <SyncButton provider="qalam" /> : null}
-              <FormDialog
-                trigger={
-                  <Button size="sm" variant="outline">
-                    <Upload /> Import CSV
-                  </Button>
-                }
-                title="Import Qalam data"
-                description="Prepare a CSV from your own Qalam pages using the column layout below. Imported rows are labelled “Imported”."
-                action={importQalam}
-                submitLabel="Import"
-                wide
-              >
-                {(s) => (
-                  <>
-                    <SelectField
-                      label="Data type"
-                      name="kind"
-                      state={s}
-                      options={[
-                        { value: "marks", label: "Marks / assessments" },
-                        { value: "attendance", label: "Attendance" },
-                        { value: "timetable", label: "Timetable" },
-                        { value: "results", label: "Semester results" },
-                        { value: "deadlines", label: "Assignment deadlines" },
-                      ]}
-                    />
-                    <div className="space-y-2 rounded-lg bg-muted/50 p-3 text-xs">
-                      {Object.entries(qalamTemplates).map(([k, t]) => (
-                        <div key={k}>
-                          <p className="font-medium capitalize">{k}</p>
-                          <code className="block break-all">{t.columns.join(",")}</code>
-                          <code className="block break-all text-muted-foreground">{t.example}</code>
-                          <p className="text-muted-foreground">{t.help}</p>
-                        </div>
-                      ))}
-                    </div>
-                    <input type="file" name="file" accept=".csv,text/csv" required className="text-sm" />
-                  </>
-                )}
-              </FormDialog>
-              {connection ? <DisconnectButton provider="qalam" purgeLabel="Also delete everything imported from Qalam (synced and CSV)" /> : null}
+              {connection ? <DisconnectButton provider="qalam" purgeLabel="Also delete everything synced from Qalam" /> : null}
             </>
           ) : def.category === "google" && def.methods.includes("oauth") && def.availability !== "planned" ? (
             env.google ? (

@@ -33,7 +33,7 @@ Production: https://nustorbit.vercel.app (private; registration is disabled)
 | First account | Not created yet. Run `npm run admin:invite -- --email you@example.com` and open the printed link (single use, 24 h) |
 | Tests | 83 unit + integration, 13 Playwright E2E; all passing locally and in GitHub CI |
 | NUST LMS | Verified Moodle with web services enabled. Live sync needs `LMS_LEGACY_TLS=1` (the server's TLS is outdated) or `.ics` upload. Not yet tested with real student data |
-| Qalam | Account sync (sign in with your Qalam login, stored encrypted): courses, attendance, marks + class averages, timetable, results. Daily + Sync now. Tested on synthetic pages; not yet verified with a real account. CSV import as fallback |
+| Qalam | Account sync (sign in with your Qalam login, stored encrypted): courses, attendance, marks + class averages, timetable, results. Daily + Sync now. Tested on synthetic pages; not yet verified with a real account |
 | Google Calendar / Gmail | Implemented; needs `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` |
 | Reminders | Dispatch every 10 min via GitHub Actions (verified run) + daily Vercel Cron. Push needs per-device opt-in; email not configured |
 
@@ -42,6 +42,11 @@ Production: https://nustorbit.vercel.app (private; registration is disabled)
 - **Sign in with your NUST email and password.** Orbit checks them with Qalam, creates your account the first time, keeps the login encrypted for background sync, and tries the same login on the LMS. Only logins listed in `ORBIT_NUST_LOGINS` can sign in.
 - **What's new** (top of Overview, push and phone notifications): new marks with their weightage and class average, changed marks, submission status changes (e.g. Submitted → Graded), new assignments and official grades. Your first sync is the baseline, so existing marks count as old; they're on the Marks page.
 - **Background sync**: Qalam and LMS are checked whenever you open Orbit (if >15 min since the last check), every 6 h by GitHub Actions and daily by Vercel Cron.
+- **Permission first**: after sign-in Orbit asks whether it may store a copy of your academic records. Nothing is fetched from Qalam or the LMS until you choose **Allow**; **Not now** pauses syncing (the prompt returns after a week, and Settings → Your data can allow or stop it any time).
+- **Read-only university data**: courses, timetable, attendance, marks, grades and assignments appear exactly as teachers publish them on Qalam and the LMS. Nothing can be added, edited or deleted in Orbit, and there are no CSV or calendar-file imports. Your own notes, tasks, reminders and personal calendar events stay editable.
+- **Class averages**: courses, Academics and Overview show the class average next to your own marks (from the averages Qalam publishes per assessment).
+- **Notifications** are limited to: new or changed marks and official grades, new assignments, an alert **2 days before** an unsubmitted assignment is due, and reminders you set yourself. No class or exam alerts. The 2-day alert reaches phones as a scheduled local notification and browsers through the reminders cron.
+- **Your name** comes from the LMS profile, or Qalam's account info, on the next sync (e.g. "Saad Rizwan" rather than one built from the email).
 
 ## Stack
 

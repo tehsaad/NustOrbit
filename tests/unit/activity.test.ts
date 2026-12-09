@@ -59,12 +59,14 @@ describe("diffSnapshots", () => {
 });
 
 describe("summarize", () => {
-  it("summarizes one or many updates for a notification", () => {
+  it("notifies only for marks, grades and new assignments", () => {
     expect(summarize([])).toBeNull();
-    expect(summarize([{ kind: "NEW_MARK", title: "CS-212 · New mark: Quiz 2" }])).toEqual({ title: "Orbit: something new", body: "CS-212 · New mark: Quiz 2" });
+    expect(summarize([{ kind: "SUBMISSION_CHANGED", title: "c" }])).toBeNull();
+    expect(summarize([{ kind: "NEW_MARK", title: "CS-212 · New mark: Quiz 2" }])).toEqual({ title: "New mark uploaded", body: "CS-212 · New mark: Quiz 2" });
+    expect(summarize([{ kind: "NEW_ASSIGNMENT", title: "CS-250 · New assignment: A3" }, { kind: "SUBMISSION_CHANGED", title: "c" }])).toEqual({ title: "New assignment uploaded", body: "CS-250 · New assignment: A3" });
     expect(summarize([{ kind: "NEW_MARK", title: "a" }, { kind: "GRADE_POSTED", title: "b" }, { kind: "SUBMISSION_CHANGED", title: "c" }, { kind: "NEW_ASSIGNMENT", title: "d" }])).toEqual({
-      title: "Orbit: 4 new updates",
-      body: "2 marks, 1 submission update, 1 new assignment",
+      title: "New marks and assignments",
+      body: "2 marks and 1 new assignment. Open Orbit to see them.",
     });
   });
 });

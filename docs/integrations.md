@@ -50,17 +50,7 @@ Every Qalam and LMS sync is compared with the previous one. Changes become event
 
 Because Qalam has no tokens, your login is stored encrypted (AES-256-GCM vault) and used to sign in again when Qalam's session expires; the session cookie is reused in between. Sync runs daily and on **Sync now**. Rows Qalam no longer shows are removed on the next sync. If Qalam is waiting for course feedback, sync pauses and asks you to complete it on Qalam. A changed password moves the connection to **Needs reconnecting**. **Disconnect** deletes the stored login and cookie (optionally all Qalam data too).
 
-**Fallback: CSV import.** Use **Integrations → Qalam → Import CSV**. The column templates are shown in the dialog:
-
-| Kind | Columns |
-| --- | --- |
-| marks | `course,assessment,category,obtained,max,weight,class_average` |
-| attendance | `course,date,time,status,sessions` (status: PRESENT/ABSENT/LEAVE/LATE; date: YYYY-MM-DD; optional time HH:mm separates two classes on one day — without it, same-day rows are kept apart by their order in the file) |
-| deadlines | `course,title,due,max,weight,url` (due: `YYYY-MM-DD HH:mm` local time; submission status stays Unknown) |
-| timetable | `course,day,start,end,room,instructor,kind` |
-| results | `term,course,credit_hours,grade,grade_points` |
-
-Invalid rows are skipped and reported by row number. Courses are matched by code (e.g. `CS-212`) or name, and created if missing.
+There is no CSV import: records come only from Qalam itself, and Orbit fetches them only after the student allows it in the storage prompt (or by ticking the consent box when connecting Qalam).
 
 ## Google Calendar and Gmail
 
