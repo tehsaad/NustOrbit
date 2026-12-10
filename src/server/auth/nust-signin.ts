@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { db } from "@/server/db";
 import { auth } from "./auth";
@@ -54,11 +54,25 @@ export function orbitEmailFor(login: string): string {
   return l.includes("@") ? l : `${l}@nust.login.invalid`;
 }
 
-async function tooManyFailures(ip: string | null): Promise<boolean> {
-  const max = Number(process.env.AUTH_SIGNIN_RATE_MAX ?? 5);
+/** Failed attempts are counted per login (hashed, so the audit log doesn't collect typed emails). */
+const loginKey = (login: string) => createHash("sha256").update(`nust-login:${login}`).digest("hex").slice(0, 32);
+
+/**
+ * Brute-force protection. A login is locked for 15 minutes after 5 wrong
+ * passwords, so one person's mistakes no longer lock out everyone on the same
+ * network (campus Wi-Fi shares one address). A much looser per-network cap
+ * still stops someone trying many different logins.
+ */
+async function lockedOut(login: string, ip: string | null): Promise<boolean> {
+  const perLogin = Number(process.env.AUTH_SIGNIN_RATE_MAX ?? 5);
+  const perNetwork = perLogin * 6;
   const since = new Date(Date.now() - WINDOW_MS);
-  const failures = await db.auditEvent.count({ where: { action: "auth.nust.failed", createdAt: { gte: since }, ...(ip ? { ip } : {}) } });
-  return failures >= max;
+  const base = { action: "auth.nust.failed", createdAt: { gte: since } };
+  const [forLogin, forNetwork] = await Promise.all([
+    db.auditEvent.count({ where: { ...base, metadata: { path: ["login"], equals: loginKey(login) } } }),
+    ip ? db.auditEvent.count({ where: { ...base, ip } }) : Promise.resolve(0),
+  ]);
+  return forLogin >= perLogin || forNetwork >= perNetwork;
 }
 
 type Deps = {
@@ -84,12 +98,12 @@ export async function signInWithNust(input: { login: string; password: string; r
   const userAgent = input.headers.get("user-agent");
   const login = input.login.trim().toLowerCase();
   const fail = async (reason: string, error = GENERIC): Promise<NustSignInResult> => {
-    await recordAudit({ action: "auth.nust.failed", ip, userAgent, metadata: { reason } });
+    await recordAudit({ action: "auth.nust.failed", ip, userAgent, metadata: { reason, login: loginKey(login) } });
     return { ok: false, error };
   };
 
   if (!nustSignInEnabled()) return { ok: false, error: "NUST sign-in isn't switched on for this Orbit yet (its owner sets ORBIT_NUST_LOGINS)." };
-  if (await tooManyFailures(ip)) return { ok: false, error: "Too many attempts. Wait 15 minutes and try again." };
+  if (await lockedOut(login, ip)) return { ok: false, error: "Too many wrong passwords for this login. Wait 15 minutes, or check your password on qalam.nust.edu.pk." };
   // Never contact Qalam for logins this Orbit doesn't belong to.
   if (!isAllowedNustLogin(login)) return fail("not_allowed");
 
