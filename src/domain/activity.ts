@@ -32,9 +32,13 @@ export type AssignmentSnap = {
 
 export type GradeSnap = { key: string; source: Source; courseId: string | null; course: string | null; term: string | null; letter: string | null; points: number | null };
 
-export type Snapshot = { marks: MarkSnap[]; assignments: AssignmentSnap[]; grades: GradeSnap[] };
+export type NoticeSnap = { key: string; source: Source; courseId: string | null; course: string | null; kind: "NOTIFICATION" | "COURSE_ANNOUNCEMENT"; title: string };
+export type SessionSnap = { key: string; source: Source; courseId: string | null; course: string | null; status: string; startsAt: Date; endsAt: Date; room: string | null };
+export type InvoiceSnap = { key: string; source: Source; challanId: string; category: string; state: string; amount: number | null; dueDate: Date | null };
 
-export type ActivityKind = "NEW_MARK" | "MARK_CHANGED" | "NEW_ASSIGNMENT" | "SUBMISSION_CHANGED" | "GRADE_POSTED";
+export type Snapshot = { marks: MarkSnap[]; assignments: AssignmentSnap[]; grades: GradeSnap[]; notices?: NoticeSnap[]; sessions?: SessionSnap[]; invoices?: InvoiceSnap[] };
+
+export type ActivityKind = "NEW_MARK" | "MARK_CHANGED" | "NEW_ASSIGNMENT" | "SUBMISSION_CHANGED" | "GRADE_POSTED" | "NEW_NOTICE" | "CLASS_CHANGED" | "INVOICE_POSTED";
 
 export type ActivityDraft = { kind: ActivityKind; source: Source; courseId: string | null; entityKey: string; title: string; detail: string | null; url: string };
 
@@ -135,12 +139,52 @@ export function diffSnapshots(before: Snapshot, after: Snapshot, tz = "Asia/Kara
       });
     }
   }
+
+  const prevNotices = new Set((before.notices ?? []).map((n) => n.key));
+  for (const n of after.notices ?? []) {
+    if (prevNotices.has(n.key)) continue;
+    out.push({ kind: "NEW_NOTICE", source: n.source, courseId: n.courseId, entityKey: n.key, title: `${prefix(n.course)}${n.kind === "COURSE_ANNOUNCEMENT" ? "Announcement" : "Qalam notification"}: ${n.title}`, detail: null, url: "/notices" });
+  }
+
+  const prevSessions = new Map((before.sessions ?? []).map((x) => [x.key, x]));
+  for (const x of after.sessions ?? []) {
+    const p = prevSessions.get(x.key);
+    if (p && p.status === x.status && p.startsAt.getTime() === x.startsAt.getTime() && p.endsAt.getTime() === x.endsAt.getTime()) continue;
+    const what = x.status === "CANCELLED" ? "Class cancelled" : "Make-up / rescheduled class";
+    out.push({
+      kind: "CLASS_CHANGED",
+      source: x.source,
+      courseId: x.courseId,
+      entityKey: `${x.key}:${x.startsAt.getTime()}:${x.status}`,
+      title: `${prefix(x.course)}${what}: ${when.format(x.startsAt)}`,
+      detail: x.room ? `Room ${x.room}` : null,
+      url: "/timetable",
+    });
+  }
+
+  const prevInv = new Map((before.invoices ?? []).map((i) => [i.key, i]));
+  for (const i of after.invoices ?? []) {
+    const p = prevInv.get(i.key);
+    if (p && p.state === i.state) continue;
+    if (!p && i.state !== "UNPAID") continue;
+    const label = i.category === "MESS" ? "Mess invoice" : "Fee invoice";
+    const amount = i.amount != null ? `Rs ${i.amount.toLocaleString("en-PK")}` : "Amount not shown";
+    out.push({
+      kind: "INVOICE_POSTED",
+      source: i.source,
+      courseId: null,
+      entityKey: `${i.key}:${i.state}`,
+      title: p ? `${label} ${i.challanId}: ${i.state === "PAID" ? "paid" : i.state.toLowerCase()}` : `New ${label.toLowerCase()} ${i.challanId}`,
+      detail: [amount, i.dueDate ? `due ${when.format(i.dueDate)}` : null].filter(Boolean).join(" · "),
+      url: "/fees",
+    });
+  }
   return out;
 }
 
 /** One push/notification line summarising a batch. */
 /** Only these reach the phone: marks uploaded or changed, official grades, and new assignments. Submission updates stay in the feed. */
-export const NOTIFY_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED", "NEW_ASSIGNMENT"]);
+export const NOTIFY_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED", "NEW_ASSIGNMENT", "NEW_NOTICE", "CLASS_CHANGED", "INVOICE_POSTED"]);
 const MARK_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED"]);
 
 /** One notification for a sync's notifiable updates, or null when there are none. */
@@ -149,11 +193,35 @@ export function summarize(events: Pick<ActivityDraft, "kind" | "title">[]): { ti
   if (list.length === 0) return null;
   if (list.length === 1) {
     const e = list[0];
-    const title = e.kind === "NEW_ASSIGNMENT" ? "New assignment uploaded" : e.kind === "GRADE_POSTED" ? "Grade posted" : e.kind === "MARK_CHANGED" ? "Mark updated" : "New mark uploaded";
+    const title =
+      e.kind === "NEW_ASSIGNMENT"
+        ? "New assignment uploaded"
+        : e.kind === "GRADE_POSTED"
+          ? "Grade posted"
+          : e.kind === "MARK_CHANGED"
+            ? "Mark updated"
+            : e.kind === "NEW_NOTICE"
+              ? "New Qalam notice"
+              : e.kind === "CLASS_CHANGED"
+                ? "Class schedule change"
+                : e.kind === "INVOICE_POSTED"
+                  ? "Fee invoice update"
+                  : "New mark uploaded";
     return { title, body: e.title };
   }
   const marks = list.filter((e) => MARK_KINDS.has(e.kind)).length;
-  const asg = list.length - marks;
-  const body = [marks && `${marks} mark${marks > 1 ? "s" : ""}`, asg && `${asg} new assignment${asg > 1 ? "s" : ""}`].filter(Boolean).join(" and ");
-  return { title: marks && asg ? "New marks and assignments" : marks ? "New marks uploaded" : "New assignments uploaded", body: `${body}. Open Orbit to see them.` };
+  const asg = list.filter((e) => e.kind === "NEW_ASSIGNMENT").length;
+  const classes = list.filter((e) => e.kind === "CLASS_CHANGED").length;
+  const notices = list.filter((e) => e.kind === "NEW_NOTICE").length;
+  const fees = list.filter((e) => e.kind === "INVOICE_POSTED").length;
+  const parts = [
+    classes && `${classes} class change${classes > 1 ? "s" : ""}`,
+    marks && `${marks} mark${marks > 1 ? "s" : ""}`,
+    asg && `${asg} new assignment${asg > 1 ? "s" : ""}`,
+    notices && `${notices} notice${notices > 1 ? "s" : ""}`,
+    fees && `${fees} fee update${fees > 1 ? "s" : ""}`,
+  ].filter(Boolean) as string[];
+  const body = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
+  const title = parts.length > 1 ? (marks && asg && !classes && !notices && !fees ? "New marks and assignments" : "New on Qalam and the LMS") : classes ? "Class schedule changes" : marks ? "New marks uploaded" : asg ? "New assignments uploaded" : notices ? "New Qalam notices" : "Fee invoice updates";
+  return { title, body: `${body}. Open Orbit to see them.` };
 }

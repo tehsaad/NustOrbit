@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/server/db";
+import { log } from "@/server/log";
 import { getPrefs } from "@/server/prefs";
 import { zonedWallTime, parseHm } from "@/domain/time";
 import {
@@ -20,6 +21,7 @@ import { ProviderAuthError } from "../errors";
 import type { SyncCounts } from "../sync";
 import { QalamClient, QalamSessionExpired } from "./qalam-client";
 import { applyUniversityName } from "@/server/profile";
+import { pruneClassChanges, syncAnnouncements, syncAssessmentDates, syncCourseOutline, syncDatesheet, syncInvoices, syncNotifications, type Ctx, type CourseRef } from "./qalam-extra";
 
 /**
  * Qalam account sync (student opted in to storing their Qalam password, encrypted).
@@ -187,8 +189,16 @@ export async function syncQalam(connection: IntegrationConnection, fetcher?: typ
     warnings.push(`${what}: ${e instanceof Error ? e.message : "failed"}`);
   };
 
-  await mapLimit(courses, 3, async (c) => {
+  const ctx: Ctx = { userId, tz, now, client, tally, warn: (what, e) => note(what, e) };
+  const refs: CourseRef[] = courses.map((c) => ({ id: courseIds.get(c.qalamId)!, qalamId: c.qalamId, name: c.name, code: c.code ?? null }));
+
+  await mapLimit(courses, 4, async (c) => {
     const courseId = courseIds.get(c.qalamId)!;
+    const ref = refs.find((r) => r.qalamId === c.qalamId)!;
+    // Official weightages and outline (refreshed every few days).
+    await syncCourseOutline(ctx, ref).catch((e) => note(`${c.name} outline`, e));
+    // Quiz and exam dates Qalam lists for the course.
+    await syncAssessmentDates(ctx, ref).catch((e) => note(`${c.name} assessment dates`, e));
     // Attendance
     try {
       const comps = parseAttendance(await client.page(`/student/course/attendance/${c.qalamId}`));
@@ -203,7 +213,7 @@ export async function syncQalam(connection: IntegrationConnection, fetcher?: typ
           const externalId = `qalam:att:${c.qalamId}:${comp.component}:${day}:${n}`;
           keep.push(externalId);
           const date = zonedWallTime(d, (row.time ? parseHm(row.time) : null) ?? 12 * 60 + n, tz);
-          const data = { courseId, date, status: row.status, sessions: 1, note: isMainComponent(comp.component) ? null : comp.component, syncedAt: now };
+          const data = { courseId, date, status: row.status, sessions: 1, fine: row.fine ?? null, note: isMainComponent(comp.component) ? null : comp.component, syncedAt: now };
           const prev = await db.attendanceRecord.findUnique({ where: { userId_source_externalId: { userId, source: "QALAM", externalId } }, select: { id: true } });
           await db.attendanceRecord.upsert({ where: { userId_source_externalId: { userId, source: "QALAM", externalId } }, create: { userId, source: "QALAM", externalId, ...data }, update: data });
           tally(!prev);
@@ -261,13 +271,17 @@ export async function syncQalam(connection: IntegrationConnection, fetcher?: typ
       const keep: string[] = [];
       for (const k of classes) {
         const base = norm(k.course.replace(/\blab\b/i, ""));
-        const match = courses.find((c) => norm(c.name) === base || norm(c.name).includes(base) || base.includes(norm(c.name)) || (c.code && norm(k.course).includes(norm(c.code))));
-        const externalId = `qalam:tt:${k.dayOfWeek}:${k.start}:${norm(k.course)}`;
+        const match =
+          (k.code && courses.find((c) => c.code && norm(c.code) === norm(k.code!))) ||
+          courses.find((c) => norm(c.name) === base || norm(c.name).includes(base) || base.includes(norm(c.name)) || (c.code && norm(k.course).includes(norm(c.code))));
+        const kind = k.kind ?? (/\blab\b/i.test(k.course) ? "LAB" : "LECTURE");
+        // Lecture and lab of a course share its name on Qalam; the kind keeps them apart.
+        const externalId = `qalam:tt:${k.dayOfWeek}:${k.start}:${norm(k.course)}${k.kind === "LAB" && !/\blab\b/i.test(k.course) ? ":lab" : ""}`;
         keep.push(externalId);
         const data = {
           courseId: match ? courseIds.get(match.qalamId)! : null,
-          title: k.course,
-          kind: /\blab\b/i.test(k.course) ? "LAB" : "LECTURE",
+          title: kind === "LAB" && !/\blab\b/i.test(k.course) ? `${k.course} Lab` : k.course,
+          kind,
           dayOfWeek: k.dayOfWeek,
           startTime: k.start,
           endTime: k.end,
@@ -285,6 +299,15 @@ export async function syncQalam(connection: IntegrationConnection, fetcher?: typ
   } catch (e) {
     note("Timetable", e);
   }
+
+  // Announcements and notifications (after the timetable, so make-up/cancelled classes can match it)
+  await mapLimit(refs, 4, (r) => syncAnnouncements(ctx, r).catch((e) => note(`${r.name} announcements`, e)));
+  await syncNotifications(ctx, refs).catch((e) => note("Notifications", e));
+  await pruneClassChanges(userId);
+  await syncDatesheet(ctx, refs).catch((e) => note("Exam datesheet", e));
+  await syncInvoices(ctx, "FEE").catch((e) => note("Invoices", e));
+  // Mess invoices exist only for hostel students; the page's layout isn't confirmed, so a miss is logged, not shown.
+  await syncInvoices(ctx, "MESS").catch((e) => log.info("qalam.mess_invoices_skipped", { error: e instanceof Error ? e.message : String(e) }));
 
   // Results (official grades from previous terms)
   try {

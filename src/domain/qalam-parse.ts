@@ -24,9 +24,9 @@ export class QalamPageError extends Error {
   }
 }
 
-const doc = (html: string) => parse(html, { comment: false, blockTextElements: { script: false, style: false, noscript: false, pre: true } });
+export const doc = (html: string) => parse(html, { comment: false, blockTextElements: { script: false, style: false, noscript: false, pre: true } });
 export const clean = (s: string | undefined | null) => (s ?? "").replace(/ /g, " ").replace(/\s+/g, " ").trim();
-const txt = (n: HTMLElement | null | undefined) => clean(n?.textContent);
+export const txt = (n: HTMLElement | null | undefined) => clean(n?.textContent);
 
 /** "89.0", "89 %", "1,200" → number; "-", "", words → null. */
 export function num(s: string | undefined | null): number | null {
@@ -83,7 +83,7 @@ export type QalamCourse = {
 };
 
 const COURSE_HREF = /\/student\/course\/(?:info|attendance|gradebook)\/(\d+)\/?(?:[?#]|$)/;
-const CODE = /\b([A-Z]{2,6})[- ]?(\d{2,4}[A-Z]?)\b/;
+export const CODE = /\b([A-Z]{2,6})[- ]?(\d{2,4}[A-Z]?)\b/;
 const TERM = /\b(Spring|Summer|Fall|Winter)[- ]?(\d{4}|\d{2})\b/i;
 
 /** Text after a `<b>Label</b>` inside `scope`, e.g. `<b>Credit Hours:</b> <span>3</span>`. */
@@ -142,7 +142,7 @@ export function componentName(label: string): string {
   return clean(dash < 0 ? inner : inner.slice(dash + 1)) || clean(label);
 }
 
-function panels(d: HTMLElement): { name: string; panel: HTMLElement }[] {
+export function panels(d: HTMLElement): { name: string; panel: HTMLElement }[] {
   const root = d.querySelector("#tabs_anim1");
   if (!root) return [{ name: "Course", panel: d }];
   const lis = root.childNodes.filter((n): n is HTMLElement => (n as HTMLElement).tagName === "LI");
@@ -161,7 +161,7 @@ function panels(d: HTMLElement): { name: string; panel: HTMLElement }[] {
 
 // ── Attendance ─────────────────────────────────────────
 
-export type AttendanceRow = { date: string; time?: string; status: "PRESENT" | "ABSENT" | "LEAVE" | "LATE" };
+export type AttendanceRow = { date: string; time?: string; status: "PRESENT" | "ABSENT" | "LEAVE" | "LATE"; fine?: number };
 export type QalamAttendance = { component: string; conducted: number | null; attended: number | null; rows: AttendanceRow[]; notMarked?: boolean };
 
 const STATUS: Record<string, AttendanceRow["status"]> = { present: "PRESENT", absent: "ABSENT", leave: "LEAVE", late: "LATE" };
@@ -190,6 +190,8 @@ export function attendance(html: string): QalamAttendance[] {
     if (!c.seen && !a.seen) continue;
     if (c.value != null && a.value != null && a.value > c.value) throw new QalamPageError("DATA_INCONSISTENT", "Qalam reported more classes attended than conducted.");
     const rows: AttendanceRow[] = [];
+    const heads = panel.querySelectorAll("th").map(txt);
+    const iFine = headerIndex(heads, /^fine/i);
     for (const tr of panel.querySelectorAll("tr")) {
       const tds = tr.querySelectorAll("td");
       if (tds.length < 2) continue;
@@ -199,7 +201,8 @@ export function attendance(html: string): QalamAttendance[] {
       const date = cells.find((v, i) => i !== statusIdx && parseQalamDate(v) != null);
       if (!date) continue;
       const time = cells.find((v) => /^\d{1,2}:\d{2}(?:\s*[AP]M)?(?:\s*-\s*\d{1,2}:\d{2}(?:\s*[AP]M)?)?$/i.test(v));
-      rows.push({ date, time: time ? to24h(time.split("-")[0]) ?? undefined : undefined, status: STATUS[cells[statusIdx].toLowerCase()] });
+      const fine = iFine != null && tds.length === heads.length ? num(cells[iFine]) : null;
+      rows.push({ date, time: time ? to24h(time.split("-")[0]) ?? undefined : undefined, status: STATUS[cells[statusIdx].toLowerCase()], ...(fine ? { fine } : {}) });
     }
     const notMarked = c.value == null && a.value == null;
     out.push({ component: name, conducted: c.value, attended: a.value, rows, ...(notMarked ? { notMarked } : {}) });
@@ -253,7 +256,7 @@ export function to24h(s: string): string | null {
 export type QalamMark = { title: string; max: number | null; obtained: number | null; classAverage: number | null; likelyUnmarked: boolean };
 export type QalamCategory = { component: string; name: string; weightPct: number | null; shownPct: number | null; marks: QalamMark[] };
 
-function headerIndex(headers: string[], re: RegExp): number | null {
+export function headerIndex(headers: string[], re: RegExp): number | null {
   const i = headers.findIndex((h) => re.test(h));
   return i < 0 ? null : i;
 }
@@ -348,7 +351,17 @@ export function results(html: string): QalamTermResult[] {
 
 // ── Timetable ──────────────────────────────────────────
 
-export type QalamClass = { dayOfWeek: number; start: string; end: string; course: string; section?: string; room?: string; instructor?: string };
+export type QalamClass = { dayOfWeek: number; start: string; end: string; course: string; section?: string; room?: string; instructor?: string; kind?: "LECTURE" | "LAB" | "TUTORIAL"; code?: string };
+
+/** Qalam shows rooms as "DM-04 ( Lecture )" / "Computing Lab-02 ( Lab )": split the room from the class kind. */
+export function roomAndKind(raw: string | undefined): { room?: string; kind?: QalamClass["kind"] } {
+  const v = clean(raw);
+  if (!v) return {};
+  const m = /^(.*?)\s*\(\s*(lecture|lab|tutorial|practical|theory)\s*\)\s*$/i.exec(v);
+  if (!m) return { room: v };
+  const k = m[2].toLowerCase();
+  return { room: clean(m[1]) || undefined, kind: k === "lab" || k === "practical" ? "LAB" : k === "tutorial" ? "TUTORIAL" : "LECTURE" };
+}
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 export function timetable(html: string): QalamClass[] {
@@ -370,7 +383,10 @@ export function timetable(html: string): QalamClass[] {
         .filter(Boolean);
       const name = fields[0] ?? txt(a.querySelector(".cd-schedule__name"));
       if (!name) continue;
-      out.push({ dayOfWeek: day, start, end, course: name, section: fields[1], room: fields[2], instructor: txt(a.querySelector("em")) || undefined });
+      const { room, kind } = roomAndKind(fields[2]);
+      // Sections look like "CS-110-Fall-26-SEECS/BSCS/2026F-D": the course code comes first, then the term.
+      const code = /^([A-Z]{2,6})-(\d{2,4}[A-Z]?)-(?:Spring|Summer|Fall|Winter)\b/i.exec(clean(fields[1]));
+      out.push({ dayOfWeek: day, start, end, course: name, section: fields[1], room, instructor: txt(a.querySelector("em")) || undefined, ...(kind ? { kind } : {}), ...(code ? { code: `${code[1]}-${code[2]}` } : {}) });
     }
   }
   return out;

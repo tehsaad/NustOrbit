@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { log } from "@/server/log";
 import { MCP_PLAN_SCOPE } from "@/server/oauth/config";
-import { addReminder, addTask, alertsText, assignmentsText, attendanceText, completeTask, consentBlock, examsText, gpaText, marksText, overviewText, tasksText, timetableText, whatsNewText } from "./tools";
+import { addReminder, addTask, alertsText, assignmentsText, attendanceText, completeTask, consentBlock, courseInfoText, examsText, feesText, gpaText, marksText, noticesText, overviewText, tasksText, timetableText, whatsNewText } from "./tools";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 const PLANNING = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
@@ -34,7 +34,7 @@ export function createOrbitMcpServer(userId: string, scopes: string[] = []): Mcp
     { name: "orbit", title: "Orbit", version: "1.0.0" },
     {
       instructions:
-        "Orbit holds one NUST student's own academic records, copied from Qalam and the LMS: courses, timetable, attendance, marks with Qalam weights and class averages, assignments, quizzes and exams, GPA, plus their own tasks, reminders and study streak. Times are in the student's timezone. Marks and GPA are as their teachers published them; the transcript is official. Orbit never predicts quizzes or marks; only report dates it lists. For a scheduled check-in or a proactive message (Claude Duet, a scheduled task), call get_alerts and message the student only when it lists something. add_task, complete_task and add_reminder change only the student's own Orbit tasks and reminders.",
+        "Orbit holds one NUST student's own academic records, copied from Qalam and the LMS: courses, timetable (with make-up and cancelled classes Qalam announced), attendance, marks with Qalam weights and class averages, official course weightages and outlines, Qalam notices, fee invoices, assignments, quizzes and exams, GPA, plus their own tasks, reminders and study streak. Times are in the student's timezone. Marks and GPA are as their teachers published them; the transcript is official. Orbit never predicts quizzes or marks; only report dates it lists. For a scheduled check-in or a proactive message (Claude Duet, a scheduled task), call get_alerts and message the student only when it lists something. add_task, complete_task and add_reminder change only the student's own Orbit tasks and reminders.",
     },
   );
 
@@ -85,7 +85,7 @@ export function createOrbitMcpServer(userId: string, scopes: string[] = []): Mcp
     "get_timetable",
     {
       title: "Timetable",
-      description: "Classes with start and end times and rooms, for today, tomorrow or this week, including cancellations Qalam recorded.",
+      description: "Classes with start and end times and rooms, for today, tomorrow or this week, including make-up and cancelled classes that Qalam notices announced.",
       inputSchema: z.object({ day: z.enum(["today", "tomorrow", "week"]).optional().describe('Default "today".') }),
       annotations: READ_ONLY,
     },
@@ -124,6 +124,40 @@ export function createOrbitMcpServer(userId: string, scopes: string[] = []): Mcp
       annotations: READ_ONLY,
     },
     async (a) => answer("get_alerts", userId, () => alertsText(userId, a)),
+  );
+
+  server.registerTool(
+    "get_course_info",
+    {
+      title: "Course weightages and outline",
+      description:
+        "Per course from Qalam: official assessment weightages per component (Lecture/Lab) with the allowed range and best-N rules, credit hours, instructor and upcoming quiz/exam dates Qalam lists. With detail \"full\", the course outline's books, learning outcomes and weekly plan. Use for \"how much is the mid worth in CS-110?\".",
+      inputSchema: z.object({ course, detail }),
+      annotations: READ_ONLY,
+    },
+    async (a) => answer("get_course_info", userId, () => courseInfoText(userId, a)),
+  );
+
+  server.registerTool(
+    "get_notices",
+    {
+      title: "Qalam notices",
+      description: "Qalam portal notifications and course announcements, newest first, as posted. Use for \"any announcements?\" or \"did the teacher post anything for CS-110?\".",
+      inputSchema: z.object({ course, limit: z.number().int().min(1).max(50).optional().describe("How many. Default 10.") }),
+      annotations: READ_ONLY,
+    },
+    async (a) => answer("get_notices", userId, () => noticesText(userId, a)),
+  );
+
+  server.registerTool(
+    "get_fees",
+    {
+      title: "Fee invoices",
+      description: "Fee and mess invoices (challans) from Qalam: amount, due date, status, paid date and scholarship. Use for \"do I have any unpaid fees?\".",
+      inputSchema: z.object({}),
+      annotations: READ_ONLY,
+    },
+    async () => answer("get_fees", userId, () => feesText(userId)),
   );
 
   server.registerTool(

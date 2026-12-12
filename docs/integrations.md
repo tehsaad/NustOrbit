@@ -44,13 +44,14 @@ All from real dates, never predicted:
 
 - **Quizzes and exams**: 2 days before each one on the calendar (LMS or added by the student). One that appears less than 2 days ahead is announced right away. Web push (cron), Android local notification, and email if the student turned email on and `RESEND_API_KEY` is set.
 - **Assignments**: 2 days before an unsubmitted deadline (unchanged).
+- **Make-up classes** a Qalam notice announced: on the morning run for classes in the next 24 hours (web push/email) and an hour before on Android. Class changes, new notices and new unpaid invoices are also "What's new" notifications.
 - **Week ahead**: Sunday 19:00 local, a summary of quizzes, deadlines, tasks and overdue work (Settings, on by default).
 - **After class**: opt-in "What did you learn in CS-212 today?" 5 minutes after each class, opening a note for that course.
 - **Claude**: the connector's `get_alerts` tool lets a Claude scheduled task or Claude Duet message the student (see mcp.md). This is the route for iPhone users.
 
 ## What's new
 
-Every Qalam and LMS sync is compared with the previous one. Changes become events on the Overview, a push notification (browsers with notifications enabled) and an immediate phone notification in the Android app: new or changed marks (with obtained/max, %, weightage, course points earned and class average), submission status changes, new assignments and official grades. The first sync after connecting only sets the baseline.
+Every Qalam and LMS sync is compared with the previous one. Changes become events on the Overview, a push notification (browsers with notifications enabled) and an immediate phone notification in the Android app: new or changed marks (with obtained/max, %, weightage, course points earned and class average), submission status changes, new assignments, official grades, new Qalam notices, make-up/cancelled classes and new or paid invoices. The first sync after connecting only sets the baseline.
 
 ## Qalam
 
@@ -61,8 +62,14 @@ Every Qalam and LMS sync is compared with the previous one. Changes become event
 | Dashboard | Courses (code, credit hours, instructor). Merged with courses you already have by code or name. |
 | Course attendance | One attendance record per class (Lecture and Lab kept apart), status Present/Absent/Leave/Late. |
 | Course gradebook | Assessments with obtained/max marks and class averages. Qalam's "0 with class average 0" placeholders stay ungraded. Per-item weights are set only when splitting the category weight equally reproduces the category total Qalam shows; otherwise they stay blank for you to fill. |
-| Timetable | Weekly classes with room and instructor (labs marked LAB). |
+| Timetable | Weekly classes with room and instructor. Qalam's room text "DM-04 ( Lab )" gives the class kind; the course code comes from the section. |
 | Results | Official grades per term. Courses from earlier terms are created archived. Grade points are read per credit, checked against Qalam's SGPA. |
+| Course outline + Grade Points (`/student/course/outline/<id>`, `/gradepoints/<id>`) | Official weightage per assessment type and component (Lecture/Lab), the allowed range, how items count ("Average of All") and "Consider Top" (best N). Books, web resources, CLOs and weekly plan. Re-read every 3 days. Shown on the course page and by `get_course_info`. |
+| Assessments (`/student/course/assessment/<id>`) | Quiz and exam dates Qalam lists (name, type, date, due). They become read-only calendar events, so the 2-day quiz/exam alerts cover them. Qalam's "00:00" means a day without a time. Assignments stay with the LMS. |
+| Announcement/News (`/student/course/info/<id>`) and Notifications (`/student/notifications`) | Stored as posted on **Notices**. A notice that says a class is a make-up/extra, rescheduled or cancelled **and** gives the date becomes a timetable change: a cancellation marks that day's weekly class; a make-up needs a start time too (when it gives no end time the course's usual class length is used and the session says so). Removing the notice on Qalam removes the change. |
+| Exam datesheet (`/student/exam/datesheet`) | Exams with date, time and venue as calendar events. "Currently No Exam DateSheet Notified!" means none. |
+| Invoices and mess invoices (`/student/invoices`, `/student/messinvoices`) | Challans with amount, due date, Qalam's status text, paid date and scholarship %, on **Fees**. Orbit never pays or downloads challans. |
+| Attendance fines | Qalam's "Fine" column per class, totalled per course. |
 
 Because Qalam has no tokens, your login is stored encrypted (AES-256-GCM vault) and used to sign in again when Qalam's session expires; the session cookie is reused in between. Sync runs daily and on **Sync now**. Rows Qalam no longer shows are removed on the next sync. If Qalam is waiting for course feedback, sync pauses and asks you to complete it on Qalam. A changed password moves the connection to **Needs reconnecting**. **Disconnect** deletes the stored login and cookie (optionally all Qalam data too).
 

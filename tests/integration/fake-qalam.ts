@@ -44,6 +44,18 @@ export function fakeQalam(opts: FakeOpts = {}) {
       "/student/course/gradebook/9101": "gradebook.html",
       "/student/course/attendance/9102": "attendance.html",
       "/student/course/gradebook/9102": "gradebook.html",
+      "/student/course/outline/9101": "outline.html",
+      "/student/course/gradepoints/9101": "gradepoints.html",
+      "/student/course/assessment/9101": "assessment.html",
+      "/student/course/info/9101": "course_info.html",
+      "/student/course/info/9102": "course_info_empty.html",
+      "/student/course/outline/9102": "outline.html",
+      "/student/course/gradepoints/9102": "gradepoints.html",
+      "/student/course/assessment/9102": "assessment_empty.html",
+      "/student/messinvoices": "invoices.html",
+      "/student/notifications": "notifications.html",
+      "/student/exam/datesheet": "datesheet.html",
+      "/student/invoices": "invoices.html",
     };
     const custom = opts.override?.(url.pathname);
     if (custom) return html(custom);

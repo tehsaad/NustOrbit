@@ -16,44 +16,47 @@ datasource db {
 // ───────────────────────── Auth (Better Auth) ─────────────────────────
 
 model User {
-  id               String    @id
+  id               String   @id
   name             String
-  email            String    @unique
-  emailVerified    Boolean   @default(false)
+  email            String   @unique
+  emailVerified    Boolean  @default(false)
   image            String?
-  twoFactorEnabled Boolean?  @default(false)
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  twoFactorEnabled Boolean? @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
-  sessions      Session[]
-  accounts      Account[]
-  twoFactors    TwoFactor[]
-  preference    UserPreference?
-  oauthCodes    OAuthAuthCode[]
-  oauthGrants   OAuthGrant[]
+  sessions        Session[]
+  accounts        Account[]
+  twoFactors      TwoFactor[]
+  preference      UserPreference?
+  oauthCodes      OAuthAuthCode[]
+  oauthGrants     OAuthGrant[]
   extensionTokens ExtensionToken[]
-  courses       Course[]
-  assessments   Assessment[]
-  grades        Grade[]
-  assignments   Assignment[]
-  submissions   Submission[]
-  timetable     TimetableEntry[]
-  classSessions ClassSession[]
-  attendance    AttendanceRecord[]
-  events        CalendarEvent[]
-  tasks         Task[]
-  notes         Note[]
-  reminders     Reminder[]
-  deliveries    NotificationDelivery[]
-  pushSubs      PushSubscription[]
-  deviceTokens  DeviceToken[]
-  connections   IntegrationConnection[]
-  oauthStates   OAuthState[]
-  syncRuns      SyncRun[]
-  activity      ActivityEvent[]
-  alertLog      AlertLog[]
-  focusSessions FocusSession[]
-  auditEvents   AuditEvent[]
+  courses         Course[]
+  assessments     Assessment[]
+  grades          Grade[]
+  assignments     Assignment[]
+  submissions     Submission[]
+  timetable       TimetableEntry[]
+  classSessions   ClassSession[]
+  attendance      AttendanceRecord[]
+  events          CalendarEvent[]
+  tasks           Task[]
+  notes           Note[]
+  reminders       Reminder[]
+  deliveries      NotificationDelivery[]
+  pushSubs        PushSubscription[]
+  deviceTokens    DeviceToken[]
+  connections     IntegrationConnection[]
+  oauthStates     OAuthState[]
+  syncRuns        SyncRun[]
+  activity        ActivityEvent[]
+  alertLog        AlertLog[]
+  focusSessions   FocusSession[]
+  notices         Notice[]
+  invoices        Invoice[]
+  weightages      CourseWeightage[]
+  auditEvents     AuditEvent[]
 
   @@map("user")
 }
@@ -115,14 +118,14 @@ model RateLimit {
 }
 
 model TwoFactor {
-  id          String @id
-  secret      String
-  backupCodes String
+  id                      String    @id
+  secret                  String
+  backupCodes             String
   verified                Boolean?  @default(true)
   failedVerificationCount Int?      @default(0)
   lockedUntil             DateTime?
-  userId      String
-  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([secret])
@@ -146,74 +149,159 @@ enum DataSource {
 // ───────────────────────── Preferences ─────────────────────────
 
 model UserPreference {
-  userId                 String   @id
-  user                   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  timezone               String   @default("Asia/Karachi")
+  userId                 String    @id
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  timezone               String    @default("Asia/Karachi")
   /// Minimum attendance percentage. Null until the student configures it from a verified policy.
   attendanceThresholdPct Float?
   attendancePolicyNote   String?
   /// How LATE marks count toward attendance: "present" | "absent".
-  attendanceLateAs       String   @default("present")
+  attendanceLateAs       String    @default("present")
   /// How LEAVE marks count: "absent" | "present" | "excluded".
-  attendanceLeaveAs      String   @default("absent")
+  attendanceLeaveAs      String    @default("absent")
   /// Optional target course percentage used by the marks planner.
   defaultTargetPct       Float?
   /// Confirmed letter → grade-point scale, e.g. "A=4, B+=3.5, W=-". Null = letters are never converted.
   gradeScale             String?
   gradeScaleNote         String?
   /// Which attempt of a repeated course counts in CGPA: "latest" | "best" | "all".
-  gradeRepeatPolicy      String   @default("latest")
+  gradeRepeatPolicy      String    @default("latest")
   /// When the student allowed Orbit to keep a copy of their university data (marks, attendance, timetable, assignments). Syncing waits for it.
   dataConsentAt          DateTime?
   /// When the student chose "Not now" on that prompt (asked again later).
   dataConsentDeclinedAt  DateTime?
-  weekStartsOn           Int      @default(1)
-  notifyPush             Boolean  @default(true)
-  notifyEmail            Boolean  @default(false)
-  defaultReminderMinutes Int      @default(60)
+  weekStartsOn           Int       @default(1)
+  notifyPush             Boolean   @default(true)
+  notifyEmail            Boolean   @default(false)
+  defaultReminderMinutes Int       @default(60)
   /// Sunday-evening summary of the week's pending work.
-  weeklyDigest           Boolean  @default(true)
+  weeklyDigest           Boolean   @default(true)
   /// "What did you learn today?" prompt after each class (opt-in).
-  classReflection        Boolean  @default(false)
-  updatedAt              DateTime @updatedAt
+  classReflection        Boolean   @default(false)
+  updatedAt              DateTime  @updatedAt
 }
 
 // ───────────────────────── Academics ─────────────────────────
 
 model Course {
-  id          String     @id @default(cuid())
-  userId      String
-  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  code        String?
-  name        String
-  instructor  String?
-  creditHours Float?
-  term        String?
-  color       String?
-  url         String?
+  id                     String     @id @default(cuid())
+  userId                 String
+  user                   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code                   String?
+  name                   String
+  instructor             String?
+  creditHours            Float?
+  term                   String?
+  color                  String?
+  url                    String?
   /// Optional per-course attendance threshold override (percentage).
   attendanceThresholdPct Float?
-  targetPct   Float?
-  archived    Boolean    @default(false)
-  source      DataSource @default(MANUAL)
-  externalId  String?
-  syncedAt    DateTime?
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  targetPct              Float?
+  /// Qalam course outline: books, web resources, CLOs, weekly plan (as Qalam shows them).
+  outline                Json?
+  archived               Boolean    @default(false)
+  source                 DataSource @default(MANUAL)
+  externalId             String?
+  syncedAt               DateTime?
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
 
-  assessments Assessment[]
-  grades      Grade[]
-  assignments Assignment[]
-  timetable   TimetableEntry[]
-  sessions    ClassSession[]
-  attendance  AttendanceRecord[]
-  events      CalendarEvent[]
-  tasks       Task[]
-  notes       Note[]
+  assessments   Assessment[]
+  grades        Grade[]
+  assignments   Assignment[]
+  timetable     TimetableEntry[]
+  sessions      ClassSession[]
+  attendance    AttendanceRecord[]
+  events        CalendarEvent[]
+  tasks         Task[]
+  notes         Note[]
   focusSessions FocusSession[]
+  notices       Notice[]
+  weightages    CourseWeightage[]
 
   @@unique([userId, source, externalId])
   @@index([userId, archived])
+}
+
+/// Official assessment weightage of a course category, from Qalam's course outline / grade points page.
+model CourseWeightage {
+  id            String     @id @default(cuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId      String
+  course        Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  /// "Lecture", "Lab", ...
+  component     String
+  /// Qalam's assessment type, e.g. "Quiz", "Mid Term", "Lab Work".
+  type          String
+  weightPct     Float?
+  rangeMinPct   Float?
+  rangeMaxPct   Float?
+  /// How items are counted, as Qalam words it (e.g. "Average of All").
+  consideration String?
+  /// Only the best N items count (Qalam "Consider Top"); null when all count.
+  considerTop   Int?
+  source        DataSource @default(QALAM)
+  externalId    String
+  syncedAt      DateTime?
+
+  @@unique([userId, source, externalId])
+  @@index([userId, courseId])
+}
+
+enum NoticeKind {
+  NOTIFICATION
+  COURSE_ANNOUNCEMENT
+}
+
+/// A Qalam portal notification or a course announcement, as posted.
+model Notice {
+  id            String     @id @default(cuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId      String?
+  course        Course?    @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  kind          NoticeKind
+  title         String
+  body          String?
+  postedAt      DateTime?
+  attachmentUrl String?
+  source        DataSource @default(QALAM)
+  externalId    String
+  syncedAt      DateTime?
+  createdAt     DateTime   @default(now())
+
+  @@unique([userId, source, externalId])
+  @@index([userId, postedAt])
+}
+
+/// A fee or mess invoice (challan) from Qalam.
+model Invoice {
+  id             String     @id @default(cuid())
+  userId         String
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challanId      String
+  /// "FEE" (/student/invoices) or "MESS" (/student/messinvoices).
+  category       String     @default("FEE")
+  type           String?
+  term           String?
+  semester       String?
+  invoiceDate    DateTime?
+  dueDate        DateTime?
+  paidDate       DateTime?
+  amount         Float?
+  scholarshipPct Float?
+  /// Qalam's status text, verbatim.
+  statusText     String?
+  /// PAID | UNPAID | CANCELLED | OTHER
+  state          String
+  source         DataSource @default(QALAM)
+  externalId     String
+  syncedAt       DateTime?
+  createdAt      DateTime   @default(now())
+
+  @@unique([userId, source, externalId])
+  @@index([userId, dueDate])
 }
 
 enum AssessmentCategory {
@@ -229,31 +317,31 @@ enum AssessmentCategory {
 
 /// A single marked component (quiz, assignment, OHT, final...).
 model Assessment {
-  id              String             @id @default(cuid())
-  userId          String
-  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  courseId        String
-  course          Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  title           String
-  category        AssessmentCategory @default(OTHER)
-  obtainedMarks   Float?
-  maxMarks        Float
+  id                String             @id @default(cuid())
+  userId            String
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId          String
+  course            Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title             String
+  category          AssessmentCategory @default(OTHER)
+  obtainedMarks     Float?
+  maxMarks          Float
   /// Contribution of this assessment to the course total, in percent (e.g. 10 = 10%).
-  weightPct       Float?
-  classAverage    Float?
-  classAverageSrc DataSource?
-  classHigh       Float?
+  weightPct         Float?
+  classAverage      Float?
+  classAverageSrc   DataSource?
+  classHigh         Float?
   /// The Qalam gradebook category this item sits in ("Quizzes"), its weight of the course and the
   /// contribution Qalam itself shows for the whole category. Copied as shown; never computed.
   categoryName      String?
   categoryWeightPct Float?
   categoryShownPct  Float?
-  heldAt          DateTime?
-  source          DataSource         @default(MANUAL)
-  externalId      String?
-  syncedAt        DateTime?
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
+  heldAt            DateTime?
+  source            DataSource         @default(MANUAL)
+  externalId        String?
+  syncedAt          DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
 
   @@unique([userId, source, externalId])
   @@index([userId, courseId])
@@ -403,12 +491,17 @@ model ClassSession {
   startsAt         DateTime
   endsAt           DateTime
   status           ClassSessionStatus @default(SCHEDULED)
+  title            String?
+  room             String?
   note             String?
   source           DataSource         @default(MANUAL)
+  externalId       String?
+  syncedAt         DateTime?
   createdAt        DateTime           @default(now())
 
   attendance AttendanceRecord[]
 
+  @@unique([userId, source, externalId])
   @@index([userId, startsAt])
 }
 
@@ -431,6 +524,8 @@ model AttendanceRecord {
   status         AttendanceStatus
   /// Contact hours/sessions this record represents (a 3-hour lab may count as several).
   sessions       Int              @default(1)
+  /// Fine Qalam shows for this class (absence fine), as shown.
+  fine           Float?
   note           String?
   source         DataSource       @default(MANUAL)
   externalId     String?
@@ -569,22 +664,22 @@ enum ReminderStatus {
 }
 
 model Reminder {
-  id         String             @id @default(cuid())
-  userId     String
-  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title      String
-  body       String?
+  id          String             @id @default(cuid())
+  userId      String
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  body        String?
   /// Next time this reminder should fire (UTC).
-  remindAt   DateTime
-  recurrence ReminderRecurrence @default(NONE)
-  timezone   String             @default("Asia/Karachi")
-  channels   String[]           @default(["PUSH"])
-  targetType String?
-  targetId   String?
-  status     ReminderStatus     @default(ACTIVE)
+  remindAt    DateTime
+  recurrence  ReminderRecurrence @default(NONE)
+  timezone    String             @default("Asia/Karachi")
+  channels    String[]           @default(["PUSH"])
+  targetType  String?
+  targetId    String?
+  status      ReminderStatus     @default(ACTIVE)
   lastFiredAt DateTime?
-  createdAt  DateTime           @default(now())
-  updatedAt  DateTime           @updatedAt
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
 
   deliveries NotificationDelivery[]
 
@@ -656,21 +751,21 @@ enum ConnectionStatus {
 }
 
 model IntegrationConnection {
-  id             String           @id @default(cuid())
-  userId         String
-  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  provider       String
-  status         ConnectionStatus @default(DISCONNECTED)
-  accountLabel   String?
-  grantedScopes  String[]         @default([])
-  config         Json?
-  lastSyncAt     DateTime?
-  lastSuccessAt  DateTime?
-  lastError      String?
+  id              String           @id @default(cuid())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider        String
+  status          ConnectionStatus @default(DISCONNECTED)
+  accountLabel    String?
+  grantedScopes   String[]         @default([])
+  config          Json?
+  lastSyncAt      DateTime?
+  lastSuccessAt   DateTime?
+  lastError       String?
   /// Simple lease used to stop two syncs of the same connection running at once.
   syncLockedUntil DateTime?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   credentials EncryptedCredential[]
   syncRuns    SyncRun[]
@@ -758,6 +853,9 @@ enum ActivityKind {
   NEW_ASSIGNMENT
   SUBMISSION_CHANGED
   GRADE_POSTED
+  NEW_NOTICE
+  CLASS_CHANGED
+  INVOICE_POSTED
 }
 
 /// A change a university sync found (new mark, submission update, new assignment, official grade).
@@ -846,22 +944,22 @@ model AlertLog {
 
 /// A timed study session (focus timer / lock-in mode). Counts towards the streak when completed.
 model FocusSession {
-  id            String    @id @default(cuid())
-  userId        String
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  taskId        String?
-  task          Task?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
-  courseId      String?
-  course        Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
-  plannedMin    Int
-  focusedMin    Int       @default(0)
-  lockIn        Boolean   @default(false)
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taskId     String?
+  task       Task?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  courseId   String?
+  course     Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  plannedMin Int
+  focusedMin Int       @default(0)
+  lockIn     Boolean   @default(false)
   /// Times the student left the tab or window during lock-in.
-  leftCount     Int       @default(0)
-  completed     Boolean   @default(false)
-  startedAt     DateTime
-  endedAt       DateTime?
-  createdAt     DateTime  @default(now())
+  leftCount  Int       @default(0)
+  completed  Boolean   @default(false)
+  startedAt  DateTime
+  endedAt    DateTime?
+  createdAt  DateTime  @default(now())
 
   @@index([userId, startedAt])
 }

@@ -11,7 +11,7 @@ import { weekAhead } from "@/server/notify/alerts";
 export type NativeNotification = {
   /** Stable key so the app can replace instead of duplicating. */
   key: string;
-  kind: "reminder" | "deadline" | "update" | "exam" | "digest" | "reflection";
+  kind: "reminder" | "deadline" | "update" | "exam" | "digest" | "reflection" | "class";
   title: string;
   body: string;
   /** When the phone should show the notification (ISO, UTC). */
@@ -43,6 +43,14 @@ export async function nativeSchedule(userId: string, now = new Date(), days = 14
     const t = Date.parse(n.at);
     if (t > now.getTime() && t <= horizon.getTime()) out.push(n);
   };
+
+  // Make-up / rescheduled classes Qalam announced: a heads-up an hour before, since they're off the usual timetable.
+  const extra = await db.classSession.findMany({ where: { userId, source: "QALAM", status: "SCHEDULED", startsAt: { gt: now, lte: new Date(horizon.getTime() + 3600_000) } }, include: { course: { select: { code: true, name: true } } } });
+  for (const c of extra) {
+    const name = c.course ? (c.course.code ?? c.course.name) : (c.title ?? "Class");
+    const time = new Intl.DateTimeFormat("en-GB", { timeZone: prefs.timezone, hour: "2-digit", minute: "2-digit", hour12: false }).format(c.startsAt);
+    push({ key: `makeup:${c.id}:${c.startsAt.getTime()}`, kind: "class", title: `Make-up class at ${time}: ${name}`, body: `${c.title ?? name}${c.room ? `, ${c.room}` : ""}. Announced on Qalam.`, at: new Date(c.startsAt.getTime() - 3600_000).toISOString(), url: "/timetable" });
+  }
 
   for (const a of assignments) {
     const alert = dueAlertFor(a, prefs.timezone);

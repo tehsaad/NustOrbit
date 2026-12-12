@@ -19,6 +19,11 @@ export type SlotOverride = {
   startsAt: Date;
   endsAt: Date;
   status: "SCHEDULED" | "CANCELLED" | "RESCHEDULED" | "HOLIDAY";
+  /** For extra sessions: their own title, course and room (e.g. a make-up class Qalam announced). */
+  title?: string | null;
+  courseId?: string | null;
+  room?: string | null;
+  note?: string | null;
 };
 
 export type Occurrence = {
@@ -29,6 +34,9 @@ export type Occurrence = {
   startsAt: Date;
   endsAt: Date;
   status: "SCHEDULED" | "CANCELLED" | "HOLIDAY";
+  /** An extra session (make-up or the new time of a rescheduled class), not a weekly slot. */
+  extra?: boolean;
+  note?: string | null;
 };
 
 export function validateSlot(slot: Pick<WeeklySlot, "dayOfWeek" | "startTime" | "endTime">): string | null {
@@ -76,7 +84,17 @@ export function expandWeekly(slots: WeeklySlot[], from: Date, to: Date, override
   for (const ov of overrides) {
     if (ov.status !== "SCHEDULED" || ov.endsAt <= from || ov.startsAt >= to) continue;
     const slot = slots.find((s) => s.id === ov.timetableEntryId);
-    out.push({ slotId: ov.timetableEntryId ?? "extra", title: slot?.title ?? "Extra session", courseId: slot?.courseId, room: slot?.room, startsAt: ov.startsAt, endsAt: ov.endsAt, status: "SCHEDULED" });
+    out.push({
+      slotId: ov.timetableEntryId ?? "extra",
+      title: ov.title ?? slot?.title ?? "Extra session",
+      courseId: ov.courseId ?? slot?.courseId,
+      room: ov.room ?? slot?.room,
+      startsAt: ov.startsAt,
+      endsAt: ov.endsAt,
+      status: "SCHEDULED",
+      extra: true,
+      note: ov.note ?? null,
+    });
   }
   return out.sort((x, y) => x.startsAt.getTime() - y.startsAt.getTime());
 }
