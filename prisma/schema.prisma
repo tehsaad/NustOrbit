@@ -25,38 +25,42 @@ model User {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
-  sessions        Session[]
-  accounts        Account[]
-  twoFactors      TwoFactor[]
-  preference      UserPreference?
-  oauthCodes      OAuthAuthCode[]
-  oauthGrants     OAuthGrant[]
-  extensionTokens ExtensionToken[]
-  courses         Course[]
-  assessments     Assessment[]
-  grades          Grade[]
-  assignments     Assignment[]
-  submissions     Submission[]
-  timetable       TimetableEntry[]
-  classSessions   ClassSession[]
-  attendance      AttendanceRecord[]
-  events          CalendarEvent[]
-  tasks           Task[]
-  notes           Note[]
-  reminders       Reminder[]
-  deliveries      NotificationDelivery[]
-  pushSubs        PushSubscription[]
-  deviceTokens    DeviceToken[]
-  connections     IntegrationConnection[]
-  oauthStates     OAuthState[]
-  syncRuns        SyncRun[]
-  activity        ActivityEvent[]
-  alertLog        AlertLog[]
-  focusSessions   FocusSession[]
-  notices         Notice[]
-  invoices        Invoice[]
-  weightages      CourseWeightage[]
-  auditEvents     AuditEvent[]
+  sessions         Session[]
+  accounts         Account[]
+  twoFactors       TwoFactor[]
+  preference       UserPreference?
+  oauthCodes       OAuthAuthCode[]
+  oauthGrants      OAuthGrant[]
+  extensionTokens  ExtensionToken[]
+  courses          Course[]
+  assessments      Assessment[]
+  grades           Grade[]
+  assignments      Assignment[]
+  submissions      Submission[]
+  timetable        TimetableEntry[]
+  classSessions    ClassSession[]
+  attendance       AttendanceRecord[]
+  events           CalendarEvent[]
+  tasks            Task[]
+  notes            Note[]
+  reminders        Reminder[]
+  deliveries       NotificationDelivery[]
+  pushSubs         PushSubscription[]
+  deviceTokens     DeviceToken[]
+  connections      IntegrationConnection[]
+  oauthStates      OAuthState[]
+  syncRuns         SyncRun[]
+  activity         ActivityEvent[]
+  alertLog         AlertLog[]
+  focusSessions    FocusSession[]
+  notices          Notice[]
+  invoices         Invoice[]
+  weightages       CourseWeightage[]
+  auditEvents      AuditEvent[]
+  classMemberships ClassMember[]
+  classPosts       ClassPost[]
+  classReports     ClassPostReport[]
+  classBans        ClassBan[]
 
   @@map("user")
 }
@@ -144,6 +148,8 @@ enum DataSource {
   GOOGLE_TASKS
   IMPORT
   ORBIT
+  /// Posted by a class representative in a class hub (real announced dates, never predictions).
+  CLASS_HUB
 }
 
 // ───────────────────────── Preferences ─────────────────────────
@@ -856,6 +862,8 @@ enum ActivityKind {
   NEW_NOTICE
   CLASS_CHANGED
   INVOICE_POSTED
+  /// A class representative posted to a class hub the student is in.
+  CLASS_POST
 }
 
 /// A change a university sync found (new mark, submission update, new assignment, official grade).
@@ -976,4 +984,106 @@ model ExtensionToken {
   lastUsedAt DateTime?
 
   @@index([userId])
+}
+
+// ───────────────────────── Class hub ─────────────────────────
+
+enum ClassRole {
+  /// The class representative who created the hub. Exactly one per hub.
+  OWNER
+  /// A co-CR: can post and remove members, but can't manage CRs or delete the hub.
+  CO_CR
+  MEMBER
+}
+
+enum ClassPostKind {
+  MAKEUP
+  CANCELLED
+  QUIZ
+  TEST
+  NOTICE
+}
+
+/// A class or section that a class representative runs. Students join with a code; CRs post
+/// makeup classes, cancellations, quiz and test dates and notices that reach every member.
+model ClassHub {
+  id        String   @id @default(cuid())
+  name      String
+  /// Free text such as "BSCS-14A" or "Fall 2026".
+  section   String?
+  /// 8 characters from an unambiguous alphabet, stored without the dash. Regenerating it stops old invites.
+  joinCode  String   @unique
+  joinOpen  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members ClassMember[]
+  posts   ClassPost[]
+  bans    ClassBan[]
+}
+
+model ClassMember {
+  id       String    @id @default(cuid())
+  hubId    String
+  hub      ClassHub  @relation(fields: [hubId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role     ClassRole @default(MEMBER)
+  /// Muted members still get posts on their timetable and calendar, but no notifications.
+  muted    Boolean   @default(false)
+  joinedAt DateTime  @default(now())
+
+  @@unique([hubId, userId])
+  @@index([userId])
+}
+
+/// Someone a CR removed: they can't rejoin with a code until a CR lifts it.
+model ClassBan {
+  hubId     String
+  hub       ClassHub @relation(fields: [hubId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([hubId, userId])
+  @@index([userId])
+}
+
+model ClassPost {
+  id         String        @id @default(cuid())
+  hubId      String
+  hub        ClassHub      @relation(fields: [hubId], references: [id], onDelete: Cascade)
+  authorId   String?
+  author     User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  kind       ClassPostKind
+  title      String
+  body       String?
+  /// Course as the CR typed it; matched to each member's own course by code.
+  courseCode String?
+  courseName String?
+  /// Required for every kind except NOTICE.
+  startsAt   DateTime?
+  endsAt     DateTime?
+  room       String?
+  editedAt   DateTime?
+  /// Set when hidden after reports. Hidden posts are taken off members' calendars.
+  hiddenAt   DateTime?
+  createdAt  DateTime      @default(now())
+
+  reports ClassPostReport[]
+
+  @@index([hubId, createdAt])
+  @@index([hubId, startsAt])
+}
+
+model ClassPostReport {
+  id        String    @id @default(cuid())
+  postId    String
+  post      ClassPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason    String?
+  createdAt DateTime  @default(now())
+
+  @@unique([postId, userId])
 }

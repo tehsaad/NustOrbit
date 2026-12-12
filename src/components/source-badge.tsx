@@ -8,6 +8,7 @@ const LABELS: Record<string, { label: string; className: string; title: string }
   IMPORT: { label: "Imported", className: "bg-amber-500/12 text-amber-700 dark:text-amber-300", title: "Imported from a file you provided" },
   GOOGLE_CALENDAR: { label: "Google", className: "bg-blue-500/12 text-blue-700 dark:text-blue-300", title: "From Google Calendar" },
   GMAIL: { label: "Gmail", className: "bg-rose-500/12 text-rose-700 dark:text-rose-300", title: "From Gmail" },
+  CLASS_HUB: { label: "CR post", className: "bg-violet-500/12 text-violet-700 dark:text-violet-300", title: "Posted by a class representative in your class hub" },
   GOOGLE_TASKS: { label: "Google Tasks", className: "bg-blue-500/12 text-blue-700 dark:text-blue-300", title: "From Google Tasks" },
 };
 

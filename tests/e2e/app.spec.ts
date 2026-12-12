@@ -329,6 +329,32 @@ test("calendar event, reminder and conflict-free views render", async ({ page })
   }
 });
 
+test("class hub: a CR creates a class, shares the code and posts a quiz that lands on the calendar", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/class");
+  await expect(page.getByText("You're not in a class hub yet")).toBeVisible();
+  await page.getByRole("button", { name: "Start a class hub" }).click();
+  await page.getByLabel("Class name").fill("BSCS-14 A");
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page).toHaveURL(/\/class\/[a-z0-9]+$/);
+  await expect(page.getByRole("heading", { name: "BSCS-14 A" })).toBeVisible();
+  await expect(page.getByText(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/)).toBeVisible();
+
+  await page.getByRole("button", { name: "New post" }).click();
+  await page.getByLabel("What is it?").selectOption("QUIZ");
+  await page.getByLabel("Title").fill("Quiz 3 on trees");
+  await page.getByLabel("Course code").fill("CS-212");
+  const d = new Date(Date.now() + 5 * 86400_000);
+  await page.getByLabel("Date").fill(d.toISOString().slice(0, 10));
+  await page.getByLabel("Starts").fill("10:00");
+  await page.getByRole("button", { name: "Post", exact: true }).click();
+  await expect(page.getByText("Quiz 3 on trees")).toBeVisible();
+  await page.screenshot({ path: "test-results/class-hub.png", fullPage: true });
+
+  await page.goto(`/calendar?view=week&date=${d.toISOString().slice(0, 10)}`);
+  await expect(page.getByText(/Quiz 3 on trees \(CS-212\)/).first()).toBeVisible();
+});
+
 test("there is no search button or search palette", async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole("button", { name: /Search/ })).toHaveCount(0);

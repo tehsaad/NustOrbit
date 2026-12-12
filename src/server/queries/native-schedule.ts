@@ -45,11 +45,11 @@ export async function nativeSchedule(userId: string, now = new Date(), days = 14
   };
 
   // Make-up / rescheduled classes Qalam announced: a heads-up an hour before, since they're off the usual timetable.
-  const extra = await db.classSession.findMany({ where: { userId, source: "QALAM", status: "SCHEDULED", startsAt: { gt: now, lte: new Date(horizon.getTime() + 3600_000) } }, include: { course: { select: { code: true, name: true } } } });
+  const extra = await db.classSession.findMany({ where: { userId, source: { in: ["QALAM", "CLASS_HUB"] }, status: "SCHEDULED", startsAt: { gt: now, lte: new Date(horizon.getTime() + 3600_000) } }, include: { course: { select: { code: true, name: true } } } });
   for (const c of extra) {
     const name = c.course ? (c.course.code ?? c.course.name) : (c.title ?? "Class");
     const time = new Intl.DateTimeFormat("en-GB", { timeZone: prefs.timezone, hour: "2-digit", minute: "2-digit", hour12: false }).format(c.startsAt);
-    push({ key: `makeup:${c.id}:${c.startsAt.getTime()}`, kind: "class", title: `Make-up class at ${time}: ${name}`, body: `${c.title ?? name}${c.room ? `, ${c.room}` : ""}. Announced on Qalam.`, at: new Date(c.startsAt.getTime() - 3600_000).toISOString(), url: "/timetable" });
+    push({ key: `makeup:${c.id}:${c.startsAt.getTime()}`, kind: "class", title: `Make-up class at ${time}: ${name}`, body: `${c.title ?? name}${c.room ? `, ${c.room}` : ""}. ${c.source === "CLASS_HUB" ? "Posted by your CR." : "Announced on Qalam."}`, at: new Date(c.startsAt.getTime() - 3600_000).toISOString(), url: "/timetable" });
   }
 
   for (const a of assignments) {

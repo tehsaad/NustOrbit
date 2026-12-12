@@ -57,9 +57,9 @@ export async function dispatchAlerts(now = new Date(), limit = 200) {
   let reflections = 0;
   let makeups = 0;
 
-  // Make-up and rescheduled classes Qalam announced are off the usual timetable, so they get a heads-up.
+  // Make-up and rescheduled classes Qalam announced (or a class representative posted) are off the usual timetable, so they get a heads-up.
   const extra = await db.classSession.findMany({
-    where: { source: "QALAM", status: "SCHEDULED", startsAt: { gt: now, lte: new Date(now.getTime() + MAKEUP_ALERT_MS) }, user: { preference: { dataConsentAt: { not: null } } } },
+    where: { source: { in: ["QALAM", "CLASS_HUB"] }, status: "SCHEDULED", startsAt: { gt: now, lte: new Date(now.getTime() + MAKEUP_ALERT_MS) }, user: { preference: { dataConsentAt: { not: null } } } },
     include: { course: { select: { code: true, name: true } }, user: { select: { preference: { select: { timezone: true, notifyEmail: true } } } } },
     take: limit,
   });
@@ -67,7 +67,7 @@ export async function dispatchAlerts(now = new Date(), limit = 200) {
     const tz = c.user.preference?.timezone ?? "Asia/Karachi";
     const time = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(c.startsAt);
     const name = c.course ? (c.course.code ?? c.course.name) : (c.title ?? "Class");
-    if (await send(c.userId, `makeup:${c.id}:${c.startsAt.getTime()}`, { title: `Make-up class ${time}: ${name}`, body: `${c.title ?? name}${c.room ? `, ${c.room}` : ""}. Announced on Qalam.`, url: "/timetable" }, c.user.preference?.notifyEmail)) makeups++;
+    if (await send(c.userId, `makeup:${c.id}:${c.startsAt.getTime()}`, { title: `Make-up class ${time}: ${name}`, body: `${c.title ?? name}${c.room ? `, ${c.room}` : ""}. ${c.source === "CLASS_HUB" ? "Posted by your CR." : "Announced on Qalam."}`, url: "/timetable" }, c.user.preference?.notifyEmail)) makeups++;
   }
 
   const upcoming = await db.calendarEvent.findMany({

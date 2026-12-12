@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     }
     return NextResponse.json({ exportedAt: new Date().toISOString(), notes }, { headers: { "Content-Disposition": 'attachment; filename="orbit-notes.json"', "Cache-Control": "no-store" } });
   }
-  const [preference, courses, assessments, grades, assignments, submissions, timetable, classSessions, attendance, events, tasks, notes, reminders, connections, weightages, notices, invoices] = await Promise.all([
+  const [preference, courses, assessments, grades, assignments, submissions, timetable, classSessions, attendance, events, tasks, notes, reminders, connections, weightages, notices, invoices, classHubs, classPosts] = await Promise.all([
     db.userPreference.findUnique({ where }),
     db.course.findMany({ where }),
     db.assessment.findMany({ where }),
@@ -38,10 +38,12 @@ export async function GET(request: NextRequest) {
     db.courseWeightage.findMany({ where }),
     db.notice.findMany({ where }),
     db.invoice.findMany({ where }),
+    db.classMember.findMany({ where, select: { role: true, muted: true, joinedAt: true, hub: { select: { name: true, section: true } } } }),
+    db.classPost.findMany({ where: { authorId: user.id }, select: { kind: true, title: true, body: true, courseCode: true, courseName: true, startsAt: true, endsAt: true, room: true, createdAt: true, hub: { select: { name: true } } } }),
   ]);
   await recordAudit({ userId: user.id, action: "data.exported" });
   return NextResponse.json(
-    { exportedAt: new Date().toISOString(), user: { name: user.name, email: user.email }, preference, courses, assessments, grades, assignments, submissions, timetable, classSessions, attendance, events, tasks, notes, reminders, connections, weightages, notices, invoices },
+    { exportedAt: new Date().toISOString(), user: { name: user.name, email: user.email }, preference, courses, assessments, grades, assignments, submissions, timetable, classSessions, attendance, events, tasks, notes, reminders, connections, weightages, notices, invoices, classHubs, classPosts },
     { headers: { "Content-Disposition": 'attachment; filename="orbit-backup.json"', "Cache-Control": "no-store" } },
   );
 }
