@@ -76,9 +76,17 @@ describe("Sign in with NUST", () => {
     }
     const q = fakeQalam();
     const limited = await signInWithNust({ login: "wrong.pass@seecs.edu.pk", password: "right", remember: true, headers }, { fetcher: q.fetcher, schedule: () => {}, ...sessionStub() });
-    expect(limited).toEqual({ ok: false, error: expect.stringMatching(/Too many attempts/) });
+    expect(limited).toEqual({ ok: false, error: expect.stringMatching(/Too many wrong passwords for this login/) });
     expect(q.log).toHaveLength(0);
     expect(await db.user.count({ where: { email: "wrong.pass@seecs.edu.pk" } })).toBe(0);
+
+    // Someone else on the same network (same IP) isn't locked out by those failures.
+    process.env.ORBIT_NUST_LOGINS = "wrong.pass@seecs.edu.pk,same.wifi@seecs.edu.pk";
+    const friend = await signInWithNust({ login: "same.wifi@seecs.edu.pk", password: "right", remember: true, headers }, { fetcher: fakeQalam().fetcher, schedule: () => {}, ...sessionStub() });
+    expect(friend).toMatchObject({ ok: true });
+    // The audit log keeps a hash of the login, never the typed email.
+    const failed = await db.auditEvent.findFirstOrThrow({ where: { action: "auth.nust.failed" }, orderBy: { createdAt: "desc" } });
+    expect(JSON.stringify(failed.metadata)).not.toContain("wrong.pass");
   });
 
   it("still signs in with the last verified password while Qalam is down", async () => {
