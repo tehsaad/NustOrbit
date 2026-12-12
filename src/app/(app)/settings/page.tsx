@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { PreferencesForm } from "./preferences-form";
 import { NativeSettings } from "@/components/native/native-settings";
 import { NativeOnly } from "@/components/native/native-only";
+import { GpaLockSettings } from "@/components/privacy/gpa-lock";
+import { OfflineSettings } from "@/components/offline/offline-settings";
 import { AppearancePicker } from "@/components/theme/appearance-picker";
 import { DataConsentButton } from "@/components/privacy/data-consent";
 import { ConfirmAction } from "@/components/forms";
@@ -56,6 +58,12 @@ export default async function SettingsPage() {
             gradeRepeatPolicy: prefs.gradeRepeatPolicy,
           }}
         />
+      </SectionCard>
+      <SectionCard title="Privacy on this device">
+        <div className="space-y-5">
+          <GpaLockSettings />
+          <OfflineSettings timezone={prefs.timezone} />
+        </div>
       </SectionCard>
       <NativeOnly>
         <SectionCard title="Phone notifications">

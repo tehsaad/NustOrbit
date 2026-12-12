@@ -5,6 +5,7 @@ import { userCount } from "@/server/auth/bootstrap";
 import { nustSignInEnabled } from "@/server/auth/nust-signin";
 import { SignInForm } from "./sign-in-form";
 import { NustSignInForm } from "./nust-sign-in-form";
+import { ClearOfflineCopy } from "@/components/offline/clear-offline-copy";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -14,6 +15,7 @@ export default async function SignInPage() {
   const hasUsers = (await userCount()) > 0;
   return (
     <div className="rounded-2xl border bg-card p-6 shadow-sm">
+      <ClearOfflineCopy />
       {nust ? (
         <>
           <NustSignInForm />

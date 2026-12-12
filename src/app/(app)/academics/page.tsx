@@ -6,6 +6,7 @@ import { db } from "@/server/db";
 import { coursesWithStats } from "@/server/queries/courses";
 import { getTimezone } from "@/server/prefs";
 import { loadGpa } from "@/server/queries/gpa";
+import { GpaGate } from "@/components/privacy/gpa-lock";
 import { attendanceOutlook } from "@/domain/attendance";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
@@ -33,7 +34,7 @@ export default async function AcademicsPage() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Tile label="Active courses" value={String(courses.length)} />
         <Tile label="Credit hours" value={credits ? String(credits) : "—"} />
-        <Tile label="CGPA (recorded grades)" value={cgpa != null ? cgpa.toFixed(2) : "—"} />
+        <Tile label="CGPA (recorded grades)" value={<GpaGate compact>{cgpa != null ? cgpa.toFixed(2) : "—"}</GpaGate>} />
         <Tile label="Upcoming exams/quizzes" value={String(exams.length)} />
       </div>
       {courses.length === 0 ? (
@@ -112,7 +113,7 @@ export default async function AcademicsPage() {
   );
 }
 
-function Tile({ label, value }: { label: string; value: string }) {
+function Tile({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="rounded-xl border bg-card px-4 py-3 shadow-xs">
       <p className="text-xs text-muted-foreground">{label}</p>

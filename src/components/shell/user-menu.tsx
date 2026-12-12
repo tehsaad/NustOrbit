@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { LogOut, Moon, Shield, Sun } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { clearOfflineCopy } from "@/lib/offline-copy";
 import { authClient } from "@/lib/auth-client";
 
 export function UserMenu({ user }: { user: { name: string; email: string } }) {
@@ -39,6 +40,7 @@ export function UserMenu({ user }: { user: { name: string; email: string } }) {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={async () => {
+            clearOfflineCopy();
             await authClient.signOut();
             router.replace("/sign-in");
             router.refresh();

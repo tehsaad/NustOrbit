@@ -180,6 +180,52 @@ test("grade scale turns letters into SGPA/CGPA and powers the planner", async ({
   await expect(main.getByText("3.50").first()).toBeVisible();
 });
 
+test("offline view shows the saved copy, and the CGPA lock hides GPA until a fingerprint check", async ({ page, context }) => {
+  await signIn(page);
+  const main = page.locator("#main");
+  // Orbit saves the copy shortly after a page loads and registers the service worker when idle.
+  await page.waitForFunction(() => Boolean(localStorage.getItem("orbit-offline-v1")), null, { timeout: 20_000 });
+  await page.waitForFunction(async () => Boolean(await (await navigator.serviceWorker.ready) && (await caches.match("/offline.html"))), null, { timeout: 20_000 });
+
+  await context.setOffline(true);
+  await page.goto("/marks").catch(() => {});
+  await expect(page.getByText("You're offline, so this is your saved copy.")).toBeVisible();
+  await expect(page.getByText(/Saved on this device just now/)).toBeVisible();
+  await expect(page.getByText(/CGPA 3\.50/)).toBeVisible();
+  await context.setOffline(false);
+
+  // A platform authenticator with fingerprint (user verification), like a phone or laptop sensor.
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  await cdp.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasUserVerification: true, isUserVerified: true, hasResidentKey: true } });
+
+  await page.goto("/settings");
+  await main.getByLabel("Hide my CGPA and GPA on this device").click();
+  await expect(page.getByText("CGPA locked. Use your fingerprint to see it.")).toBeVisible();
+
+  await page.goto("/marks");
+  await expect(main.getByText("Your CGPA and GPA are hidden on this device.").first()).toBeVisible();
+  await expect(main.getByText(/SGPA 3\.50/)).toHaveCount(0);
+  await main.getByRole("button", { name: "Unlock" }).first().click();
+  await expect(main.getByText(/SGPA 3\.50/)).toBeVisible();
+
+  // The offline view honours the lock too.
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto("/offline.html");
+  await expect(page.getByText("Hidden on this device.")).toBeVisible();
+  await page.getByRole("button", { name: "Unlock with fingerprint" }).click();
+  await expect(page.getByText(/CGPA 3\.50/)).toBeVisible();
+
+  // Turning it off needs the same check; signing out removes the saved copy.
+  await page.goto("/settings");
+  await main.getByLabel("Hide my CGPA and GPA on this device").click();
+  await expect(page.getByText("CGPA is shown again on this device.")).toBeVisible();
+  await page.locator("aside").getByText(ADMIN.name).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/sign-in/);
+  expect(await page.evaluate(() => localStorage.getItem("orbit-offline-v1"))).toBeNull();
+});
+
 test("Qalam card offers account sign-in with an explicit storage consent", async ({ page }) => {
   await signIn(page);
   await page.goto("/integrations");

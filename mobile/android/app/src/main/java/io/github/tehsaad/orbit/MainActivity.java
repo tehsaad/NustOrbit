@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(OrbitAlarmPlugin.class);
         registerPlugin(OrbitDevicePlugin.class);
+        registerPlugin(OrbitBiometricPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }
