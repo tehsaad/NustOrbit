@@ -70,7 +70,7 @@ export const PROVIDERS: ProviderDefinition[] = [
     id: "google-calendar",
     name: "Google Calendar",
     category: "google",
-    description: "Show your Google events and optionally push Orbit events to Google.",
+    description: "Show your Google events, push Orbit events, and copy deadlines, quizzes and tasks into Google with reminders 2 days and 1 hour before (works on iPhone too).",
     methods: ["oauth"],
     capabilities: ["events.read", "events.write"],
     scopes: [

@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { OAuthError, OAuthErrorCode, type AuthInfo } from "@modelcontextprotocol/server";
 import { db } from "@/server/db";
 import { isAllowedRedirectUri, pkceMatches, sameResource } from "@/domain/oauth";
-import { ACCESS_TTL_MS, CODE_TTL_MS, MCP_SCOPE, REFRESH_TTL_MS, mcpResourceUrl } from "./config";
+import { ACCESS_TTL_MS, CODE_TTL_MS, MCP_SCOPE, MCP_SCOPES, REFRESH_TTL_MS, mcpResourceUrl } from "./config";
 
 /**
  * Orbit's minimal OAuth 2.1 authorization server for the MCP connector:
@@ -89,11 +89,13 @@ export async function validateAuthorizeRequest(p: AuthorizeParams): Promise<{ ok
   };
   if (p.response_type !== "code") return back("unsupported_response_type", "Only response_type=code is supported.");
   if (!p.code_challenge || p.code_challenge_method !== "S256") return back("invalid_request", "PKCE with code_challenge_method=S256 is required.");
-  const scopes = (p.scope ?? MCP_SCOPE).split(/\s+/).filter(Boolean);
-  if (scopes.some((s) => s !== MCP_SCOPE)) return back("invalid_scope", `Only the ${MCP_SCOPE} scope is available.`);
+  const asked = (p.scope ?? MCP_SCOPES.join(" ")).split(/\s+/).filter(Boolean);
+  if (asked.some((s) => !(MCP_SCOPES as readonly string[]).includes(s))) return back("invalid_scope", `Only these scopes are available: ${MCP_SCOPES.join(", ")}.`);
+  // Reading is always part of the grant; planning only when asked for.
+  const scope = MCP_SCOPES.filter((s) => s === MCP_SCOPE || asked.includes(s)).join(" ");
   const resource = p.resource ?? mcpResourceUrl().toString();
   if (!sameResource(resource, mcpResourceUrl().toString())) return back("invalid_target", "Tokens can only be issued for Orbit's MCP endpoint.");
-  return { ok: true, value: { client: { id: client.id, name: client.name }, redirectUri, codeChallenge: p.code_challenge, scope: MCP_SCOPE, resource: mcpResourceUrl().toString(), state: p.state } };
+  return { ok: true, value: { client: { id: client.id, name: client.name }, redirectUri, codeChallenge: p.code_challenge, scope, resource: mcpResourceUrl().toString(), state: p.state } };
 }
 
 /** After the signed-in student clicks Allow: a one-time code for the client's redirect URI. */

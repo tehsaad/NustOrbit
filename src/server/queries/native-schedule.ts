@@ -4,11 +4,14 @@ import { getPrefs } from "@/server/prefs";
 import { nextOccurrence, type Recurrence } from "@/domain/reminders";
 import { NOTIFY_KINDS } from "@/domain/activity";
 import { DUE_ALERT_MS, dueAlertFor } from "@/domain/due-alerts";
+import { EXAM_ALERT_MS, digestText, examAlertFor, nextDigestTimes, reflectionFor } from "@/domain/alerts";
+import { classOccurrences } from "./schedule";
+import { weekAhead } from "@/server/notify/alerts";
 
 export type NativeNotification = {
   /** Stable key so the app can replace instead of duplicating. */
   key: string;
-  kind: "reminder" | "deadline" | "update";
+  kind: "reminder" | "deadline" | "update" | "exam" | "digest" | "reflection";
   title: string;
   body: string;
   /** When the phone should show the notification (ISO, UTC). */
@@ -20,8 +23,9 @@ export type NativeNotification = {
 /**
  * Upcoming notifications for the Android app to schedule locally. Orbit keeps
  * these few on purpose: new marks and new assignments (right away), an alert two
- * days before each unsubmitted assignment is due, and reminders the student set
- * themselves. No class or exam alerts. The app replaces its whole schedule with
+ * days before each unsubmitted assignment is due, two days before each quiz or
+ * exam on the calendar, reminders the student set themselves, the Sunday week
+ * summary, and (opt-in) a note prompt after each class. The app replaces its whole schedule with
  * this list each time it syncs, so changes in Orbit reach the phone.
  */
 export async function nativeSchedule(userId: string, now = new Date(), days = 14): Promise<NativeNotification[]> {
@@ -43,6 +47,26 @@ export async function nativeSchedule(userId: string, now = new Date(), days = 14
   for (const a of assignments) {
     const alert = dueAlertFor(a, prefs.timezone);
     if (alert) push({ key: `deadline:${a.id}`, kind: "deadline", title: alert.title, body: alert.body, at: alert.at.toISOString(), url: "/assignments" });
+  }
+  const exams = await db.calendarEvent.findMany({ where: { userId, kind: { in: ["QUIZ", "EXAM"] }, startsAt: { gt: now, lte: new Date(horizon.getTime() + EXAM_ALERT_MS) } }, include: { course: { select: { code: true, name: true } } } });
+  for (const e of exams) {
+    const alert = examAlertFor(e, prefs.timezone);
+    if (!alert) continue;
+    // Only future alert times: the app re-schedules on every sync, so a past time would show again each time.
+    push({ key: `exam:${e.id}:${e.startsAt.getTime()}`, kind: "exam", title: alert.title, body: alert.body, at: alert.at.toISOString(), url: "/calendar" });
+  }
+  if (prefs.weeklyDigest) {
+    const d = digestText(await weekAhead(userId, now), prefs.timezone);
+    nextDigestTimes(now, prefs.timezone, 2).forEach((t, i) =>
+      push({ key: `digest:${t.getTime()}`, kind: "digest", title: d.title, body: i === 0 ? d.body : "Open Orbit to see what's pending this week.", at: t.toISOString(), url: "/tasks" }),
+    );
+  }
+  if (prefs.classReflection) {
+    for (const c of await classOccurrences(userId, now, new Date(Math.min(horizon.getTime(), now.getTime() + 7 * 86400_000)))) {
+      if (c.status === "CANCELLED") continue;
+      const r = reflectionFor(c);
+      push({ key: `reflect:${c.slotId}:${c.startsAt.getTime()}`, kind: "reflection", title: r.title, body: r.body, at: r.at.toISOString(), url: r.url });
+    }
   }
   for (const r of reminders) {
     let at: Date | null = r.remindAt;

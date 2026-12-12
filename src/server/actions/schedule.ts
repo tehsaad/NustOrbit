@@ -100,6 +100,8 @@ const prefSchema = z.object({
   defaultReminderMinutes: z.coerce.number().int().min(0).max(10080),
   notifyPush: checkbox,
   notifyEmail: checkbox,
+  weeklyDigest: checkbox,
+  classReflection: checkbox,
   gradeScale: optStr(1000),
   gradeScaleNote: optStr(500),
   gradeRepeatPolicy: z.enum(["latest", "best", "all"]).default("latest"),

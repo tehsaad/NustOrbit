@@ -22,6 +22,11 @@ import { AutoSync } from "@/components/whats-new/auto-sync";
 import { LmsStatusBanner } from "@/components/lms-status";
 import { TodaySky, type SkyItem } from "@/components/overview/today-sky";
 import { DataConsentButton } from "@/components/privacy/data-consent";
+import { daysUntil } from "@/domain/alerts";
+import { progressFor } from "@/server/queries/productivity";
+import { coursesWithStats } from "@/server/queries/courses";
+import { StreakStrip } from "@/components/productivity/streak-strip";
+import { Target } from "lucide-react";
 
 export const metadata: Metadata = { title: "Overview" };
 // Opening the app may re-sync Qalam and the LMS (server action on this page).
@@ -30,11 +35,21 @@ export const maxDuration = 120;
 export default async function OverviewPage() {
   const user = await requireUser();
   const now = new Date();
-  const [o, activity, uniConnections] = await Promise.all([
+  const [o, activity, uniConnections, courses] = await Promise.all([
     getOverview(user.id, now),
     db.activityEvent.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 12 }),
     db.integrationConnection.count({ where: { userId: user.id, provider: { in: ["qalam", "lms"] }, status: { in: ["CONNECTED", "ERROR"] } } }),
+    coursesWithStats(user.id),
   ]);
+  const progress = await progressFor(user.id, o.tz, now);
+  const defaultTarget = o.prefs.defaultTargetPct;
+  const targets = courses
+    .map((c) => {
+      const target = c.targetPct ?? defaultTarget;
+      const current = c.standing.weightedPctSoFar ?? (c.categories?.qalamPoints != null && c.categories.gradedWeight > 0 ? (c.categories.qalamPoints / c.categories.gradedWeight) * 100 : null);
+      return { id: c.id, label: courseLabel(c), target, current, classPct: c.vsClass?.classPct ?? null };
+    })
+    .filter((t) => t.target != null);
   const gmail = o.connections.find((c) => c.provider === "gmail");
   const sky: SkyItem[] = o.agenda.map((a) => ({
     id: a.id,
@@ -70,6 +85,8 @@ export default async function OverviewPage() {
         }
       />
       <p className="-mt-3 px-2 text-[11px] text-muted-foreground">Class times come from your timetable, not confirmed attendance.</p>
+
+      <StreakStrip p={progress} />
 
       <WhatsNew events={activity} tz={o.tz} connected={uniConnections > 0} autoSync={<AutoSync enabled={uniConnections > 0} />} />
 
@@ -127,17 +144,42 @@ export default async function OverviewPage() {
         {/* Exams */}
         <SectionCard title="Exams & quizzes" icon={GraduationCap} href="/calendar">
           {o.exams.length === 0 ? (
-            <Muted>No exams or quizzes in the next 14 days.</Muted>
+            <Muted>No exams or quizzes on your calendar in the next 60 days.</Muted>
           ) : (
             <ul className="space-y-2">
               {o.exams.map((e) => (
                 <li key={e.id} className="text-sm">
                   <div className="flex items-center gap-2">
+                    <DaysBadge days={daysUntil(e.startsAt, now, o.tz)} />
                     <span className="min-w-0 flex-1 truncate font-medium">{e.title}</span>
                     <SourceBadge source={e.source} />
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {fmtDateTime(e.startsAt, o.tz)}, <Countdown to={e.startsAt.toISOString()} />
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SectionCard>
+
+        {/* Targets */}
+        <SectionCard title="Your targets" icon={Target} href="/marks">
+          {targets.length === 0 ? (
+            <Muted>Set a target per course on the Marks page, or a default one in Settings, to track it here.</Muted>
+          ) : (
+            <ul className="space-y-2">
+              {targets.map((t) => (
+                <li key={t.id} className="text-sm">
+                  <div className="flex items-baseline gap-2">
+                    <span className="min-w-0 flex-1 truncate font-medium">{t.label}</span>
+                    <span className="tabular-nums">
+                      {t.current != null ? `${t.current.toFixed(1)}%` : "—"} <span className="text-muted-foreground">/ {t.target}%</span>
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {t.current == null ? "No marks yet" : t.current >= t.target! ? "On track for your target" : `${(t.target! - t.current).toFixed(1)} points below your target so far`}
+                    {t.classPct != null ? `, class average ${t.classPct.toFixed(1)}%` : ""}
                   </p>
                 </li>
               ))}
@@ -262,6 +304,15 @@ export default async function OverviewPage() {
 
       <SourcesStrip connections={o.connections} />
     </div>
+  );
+}
+
+function DaysBadge({ days }: { days: number }) {
+  const label = days <= 0 ? "today" : days === 1 ? "tomorrow" : `${days} days`;
+  return (
+    <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums", days <= 2 ? "bg-destructive/15 text-destructive" : days <= 7 ? "bg-warning/15 text-warning" : "bg-muted text-muted-foreground")}>
+      {label}
+    </span>
   );
 }
 

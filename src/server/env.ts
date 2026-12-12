@@ -13,7 +13,7 @@ const schema = z.object({
   SESSION_IDLE_DAYS: z.coerce.number().positive().default(14),
   SESSION_ABSOLUTE_DAYS: z.coerce.number().positive().default(60),
   LMS_LEGACY_TLS: z.enum(["0", "1"]).optional(),
-  ORBIT_NUST_LOGINS: z.string().optional(),
+  ORBIT_NUST_SIGNIN: z.string().optional(),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   FIREBASE_SERVICE_ACCOUNT: z.string().optional(),
