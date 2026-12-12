@@ -49,6 +49,8 @@ export default async function SettingsPage() {
             defaultReminderMinutes: prefs.defaultReminderMinutes,
             notifyPush: prefs.notifyPush,
             notifyEmail: prefs.notifyEmail,
+            weeklyDigest: prefs.weeklyDigest,
+            classReflection: prefs.classReflection,
             gradeScale: prefs.gradeScale,
             gradeScaleNote: prefs.gradeScaleNote,
             gradeRepeatPolicy: prefs.gradeRepeatPolicy,
@@ -72,7 +74,7 @@ export default async function SettingsPage() {
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{a.name}</span>
                   <span className="block text-xs text-muted-foreground">
-                    Can read your Orbit data, allowed {day(a.createdAt)}
+                    Can use your Orbit data, allowed {day(a.createdAt)}
                     {a.lastUsedAt ? `, last used ${day(a.lastUsedAt)}` : ""}
                   </span>
                 </span>
@@ -92,6 +94,28 @@ export default async function SettingsPage() {
             ))}
           </ul>
         )}
+      </SectionCard>
+      <SectionCard title="Reminders from Claude (iPhone, Android and web)">
+        <div className="space-y-2 text-sm">
+          <p className="text-muted-foreground">
+            No Android app needed: Claude can check Orbit for you and message you. Add Orbit as a connector in Claude (Settings → Connectors → Add custom connector, address{" "}
+            <code className="text-xs">{"https://nustorbit.vercel.app/api/mcp"}</code>), choose Allow, then either:
+          </p>
+          <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+            <li>
+              <span className="text-foreground">Claude scheduled task (free):</span> create a scheduled task that runs every day, with the prompt below.
+            </li>
+            <li>
+              <span className="text-foreground">Claude Duet:</span> connect Orbit there and paste the same prompt; Duet checks it on its regular rounds.
+            </li>
+          </ul>
+          <pre className="select-all whitespace-pre-wrap rounded-xl border bg-muted/40 p-3 text-xs">
+            {
+              "Every day at 8 AM and 8 PM, use the Orbit connector's get_alerts tool. If it lists anything, send me a short message with each quiz, exam, deadline, reminder and task, soonest first. If it says nothing needs attention, don't message me."
+            }
+          </pre>
+          <p className="text-[11px] text-muted-foreground">Claude can also add tasks and reminders for you (&ldquo;remind me Sunday at 9 PM to start the lab report&rdquo;). Everything it reads is your own Orbit data; it can&apos;t change marks or anything on Qalam or the LMS.</p>
+        </div>
       </SectionCard>
       <SectionCard title="Your data">
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border p-3">

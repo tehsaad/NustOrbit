@@ -21,8 +21,9 @@ import { cleanPersonName, nameFromLogin } from "@/domain/names";
  *  2. keeps the login encrypted for background Qalam sync (explicit consent),
  *  3. tries the same credentials on the LMS (token only, password not kept for LMS),
  *  4. opens a normal Orbit session.
- * Only logins listed in ORBIT_NUST_LOGINS may sign in: Orbit is private and
- * never acts as a password checker for arbitrary NUST accounts.
+ * Any NUST student can sign in. Logins that don't look like NUST logins are
+ * rejected before Qalam is contacted, and wrong passwords lock that login out
+ * for 15 minutes, so Orbit can't be used to test passwords in bulk.
  */
 
 export type NustSignInResult = { ok: true; twoFactor?: boolean; notice?: string } | { ok: false; error: string };
@@ -30,22 +31,25 @@ export type NustSignInResult = { ok: true; twoFactor?: boolean; notice?: string 
 const GENERIC = "Incorrect NUST email or password.";
 const WINDOW_MS = 15 * 60_000;
 
-export function allowedNustLogins(): string[] {
-  return (process.env.ORBIT_NUST_LOGINS ?? "")
-    .split(/[,\s]+/)
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-}
-
+/**
+ * Sign in with NUST is open to every NUST student: Qalam decides whether the
+ * email and password are right. The owner can switch it off with
+ * ORBIT_NUST_SIGNIN=off.
+ */
 export function nustSignInEnabled(): boolean {
-  return allowedNustLogins().length > 0;
+  return (process.env.ORBIT_NUST_SIGNIN ?? "on").trim().toLowerCase() !== "off";
 }
 
-/** Same login written as "name@seecs.edu.pk" or "name" matches either form in the allowlist. */
-export function isAllowedNustLogin(login: string, allowed = allowedNustLogins()): boolean {
+/**
+ * Only things shaped like a NUST login are sent to Qalam: an email at a
+ * Pakistani university domain (seecs.edu.pk, student.nust.edu.pk, ...) or a bare
+ * username / CMS id. Anything else is rejected before Qalam is contacted.
+ */
+export function looksLikeNustLogin(login: string): boolean {
   const l = login.trim().toLowerCase();
-  const local = l.split("@")[0];
-  return allowed.some((a) => a === l || (!a.includes("@") && a === local) || (!l.includes("@") && a.split("@")[0] === l));
+  if (l.length < 3 || l.length > 120) return false;
+  if (!l.includes("@")) return /^[a-z0-9][a-z0-9._-]*$/.test(l);
+  return /^[a-z0-9][a-z0-9._%+-]*@([a-z0-9-]+\.)*edu\.pk$/.test(l);
 }
 
 /** Orbit's account email for a NUST login (logins without "@" get an internal address). */
@@ -102,10 +106,10 @@ export async function signInWithNust(input: { login: string; password: string; r
     return { ok: false, error };
   };
 
-  if (!nustSignInEnabled()) return { ok: false, error: "NUST sign-in isn't switched on for this Orbit yet (its owner sets ORBIT_NUST_LOGINS)." };
+  if (!nustSignInEnabled()) return { ok: false, error: "Sign in with NUST is switched off on this Orbit right now." };
   if (await lockedOut(login, ip)) return { ok: false, error: "Too many wrong passwords for this login. Wait 15 minutes, or check your password on qalam.nust.edu.pk." };
-  // Never contact Qalam for logins this Orbit doesn't belong to.
-  if (!isAllowedNustLogin(login)) return fail("not_allowed");
+  // Never contact Qalam with something that isn't a NUST login.
+  if (!looksLikeNustLogin(login)) return fail("not_nust_login", "Use your NUST email (for example name.bscs26seecs@seecs.edu.pk) and your Qalam password.");
 
   const email = orbitEmailFor(login);
   const qalam = new QalamClient(deps.fetcher);

@@ -13,6 +13,7 @@ import { Countdown } from "@/components/live-clock";
 import { courseLabel, fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { LmsStatusBanner } from "@/components/lms-status";
+import { MilestonesDialog } from "./milestones-dialog";
 
 export const metadata: Metadata = { title: "Assignments" };
 
@@ -107,6 +108,7 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
                 </div>
                 {a.feedback ? <p className="mt-2 text-sm">Feedback: {a.feedback}</p> : null}
                 <div className="mt-2 flex flex-wrap items-center justify-end gap-1">
+                  {!confirmed && a.dueAt && a.dueAt > now ? <MilestonesDialog id={a.id} title={a.title} /> : null}
                   {a.url ? (
                     <Button asChild size="xs" variant="ghost">
                       <a href={a.url} target="_blank" rel="noreferrer noopener">

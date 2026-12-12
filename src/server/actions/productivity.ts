@@ -6,7 +6,10 @@ import { db } from "@/server/db";
 import { requireUser } from "@/server/auth/session";
 import { getTimezone } from "@/server/prefs";
 import type { ActionResult } from "@/lib/action-result";
-import { localToUtc, notFound, optId, optStr, ownedCourseId, parseForm, reqStr } from "./util";
+import { checkbox, localToUtc, notFound, optId, optStr, ownedCourseId, parseForm, reqStr } from "./util";
+import { MILESTONE_PRESETS, milestoneDates } from "@/domain/alerts";
+
+const MILESTONE_NOTE = "Milestone planned by Orbit from the deadline.";
 
 const done = (message?: string): ActionResult => {
   revalidatePath("/", "layout");
@@ -188,4 +191,61 @@ export async function deleteReminder(_: ActionResult, fd: FormData): Promise<Act
   const r = await db.reminder.deleteMany({ where: { id: String(fd.get("id") ?? ""), userId: user.id } });
   if (!r.count) return notFound;
   return done("Reminder deleted");
+}
+
+// ── Milestones ───────────────────────────────────────────
+
+/** Splits an assignment's remaining time into 2–4 dated tasks linked to it. */
+export async function splitIntoMilestones(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const n = z.coerce.number().int().min(2).max(4).safeParse(fd.get("count"));
+  if (!n.success) return { ok: false, error: "Pick 2, 3 or 4 milestones" };
+  const a = await db.assignment.findFirst({ where: { id: String(fd.get("id") ?? ""), userId: user.id }, select: { id: true, title: true, dueAt: true, courseId: true } });
+  if (!a) return notFound;
+  if (!a.dueAt) return { ok: false, error: "This assignment has no deadline to plan back from." };
+  const tz = await getTimezone(user.id);
+  const dates = milestoneDates(new Date(), a.dueAt, n.data, tz);
+  if (dates.length === 0) return { ok: false, error: "There isn't enough time left before the deadline for that many milestones." };
+  const names = MILESTONE_PRESETS[n.data];
+  await db.$transaction([
+    // Re-planning replaces milestones that aren't done yet.
+    db.task.deleteMany({ where: { userId: user.id, assignmentId: a.id, kind: "COURSEWORK", status: { not: "DONE" }, notes: MILESTONE_NOTE } }),
+    ...dates.map((dueAt, i) =>
+      db.task.create({ data: { userId: user.id, assignmentId: a.id, courseId: a.courseId, kind: "COURSEWORK", priority: i === dates.length - 1 ? 1 : 2, title: `${i + 1}/${dates.length} ${names[i]}: ${a.title}`.slice(0, 200), dueAt, notes: MILESTONE_NOTE } }),
+    ),
+  ]);
+  return done(`${dates.length} milestones added to Tasks`);
+}
+
+// ── Focus sessions ───────────────────────────────────────
+
+const startSchema = z.object({ minutes: z.coerce.number().int().min(1).max(240), taskId: optId, lockIn: checkbox });
+
+export async function startFocus(input: { minutes: number; taskId?: string; lockIn: boolean }): Promise<ActionResult<{ id: string }>> {
+  const user = await requireUser();
+  const p = startSchema.safeParse({ ...input, lockIn: input.lockIn ? "on" : undefined });
+  if (!p.success) return { ok: false, error: "Pick a time between 1 and 240 minutes" };
+  let taskId: string | null = null;
+  let courseId: string | null = null;
+  if (p.data.taskId) {
+    const t = await db.task.findFirst({ where: { id: p.data.taskId, userId: user.id }, select: { id: true, courseId: true } });
+    if (!t) return notFound;
+    taskId = t.id;
+    courseId = t.courseId;
+  }
+  const s = await db.focusSession.create({ data: { userId: user.id, taskId, courseId, plannedMin: p.data.minutes, lockIn: p.data.lockIn, startedAt: new Date() } });
+  return { ok: true, data: { id: s.id } };
+}
+
+export async function finishFocus(input: { id: string; focusedMin: number; leftCount: number; completed: boolean; markTaskDone?: boolean }): Promise<ActionResult> {
+  const user = await requireUser();
+  const s = await db.focusSession.findFirst({ where: { id: String(input.id), userId: user.id, endedAt: null } });
+  if (!s) return notFound;
+  // Never more focused time than has actually passed since the session started.
+  const elapsed = Math.ceil((Date.now() - s.startedAt.getTime()) / 60_000);
+  const focusedMin = Math.max(0, Math.min(Math.round(Number(input.focusedMin) || 0), elapsed, s.plannedMin));
+  const completed = Boolean(input.completed) && focusedMin >= s.plannedMin - 1;
+  await db.focusSession.update({ where: { id: s.id }, data: { endedAt: new Date(), focusedMin, leftCount: Math.max(0, Math.min(999, Math.round(Number(input.leftCount) || 0))), completed } });
+  if (completed && input.markTaskDone && s.taskId) await db.task.updateMany({ where: { id: s.taskId, userId: user.id }, data: { status: "DONE", completedAt: new Date() } });
+  return done(completed ? "Session complete. Streak kept alive." : "Session saved");
 }

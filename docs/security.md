@@ -51,9 +51,11 @@
 
 ## Sign in with NUST
 
-- Enabled only for logins in `ORBIT_NUST_LOGINS`. Other logins are rejected **before** anything is sent to Qalam, so Orbit can't be used to test passwords for arbitrary NUST accounts.
+- Open to any NUST student (switch off with `ORBIT_NUST_SIGNIN=off`). Only logins shaped like a NUST login (an `*.edu.pk` email, or a bare username/CMS id) are sent to Qalam; anything else is rejected first.
+- Each student gets their own account and their own encrypted Qalam login. Because Orbit now holds many students' NUST passwords (encrypted), the vault key (`ORBIT_VAULT_KEY`) and database access are the most sensitive secrets of the deployment.
+- Brute force: a login is locked for 15 minutes after `AUTH_SIGNIN_RATE_MAX` (5) wrong passwords; a looser per-network cap (30) still stops someone trying many logins. Failures are logged with a hash of the login, never the typed email.
 - The password is verified by Qalam's own login. On success Orbit stores an Argon2id hash as the account password (so sign-in still works while Qalam is down) and, with the consent checkbox, the encrypted login for background sync (see the vault section).
-- Failed attempts are audited (`auth.nust.failed`) and limited to `AUTH_SIGNIN_RATE_MAX` per IP per 15 minutes. TOTP 2FA still applies after NUST verification.
+- Failed attempts are audited (`auth.nust.failed`). TOTP 2FA still applies after NUST verification.
 
 ## Logging and audit
 
