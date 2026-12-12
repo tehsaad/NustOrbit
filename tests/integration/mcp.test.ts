@@ -84,14 +84,14 @@ describe("MCP endpoint", () => {
     expect((await OPTIONS()).status).toBe(204);
   });
 
-  it("lists ten read-only tools and three planning tools", async () => {
+  it("lists thirteen read-only tools and three planning tools", async () => {
     const token = await tokenFor(await makeUser("mcp-list"));
     const { res, json } = await rpc(token, "tools/list");
     expect(res.status).toBe(200);
     const tools = json.result.tools as { name: string; annotations?: { readOnlyHint?: boolean } }[];
     const read = tools.filter((t) => t.annotations?.readOnlyHint === true).map((t) => t.name).sort();
     const plan = tools.filter((t) => t.annotations?.readOnlyHint === false).map((t) => t.name).sort();
-    expect(read).toEqual(["get_alerts", "get_attendance", "get_exams", "get_gpa", "get_marks", "get_overview", "get_timetable", "list_assignments", "list_tasks", "whats_new"]);
+    expect(read).toEqual(["get_alerts", "get_attendance", "get_course_info", "get_exams", "get_fees", "get_gpa", "get_marks", "get_notices", "get_overview", "get_timetable", "list_assignments", "list_tasks", "whats_new"]);
     expect(plan).toEqual(["add_reminder", "add_task", "complete_task"]);
   });
 
