@@ -12,7 +12,7 @@ import { putCredential, deleteCredentials } from "@/server/integrations/credenti
 import { runSync } from "@/server/integrations/sync";
 import { SYNC_HANDLERS } from "@/server/integrations/handlers";
 import { getProvider } from "@/server/integrations/registry";
-import { exchangeMoodleToken, lmsAllowedHosts, lmsBaseUrl } from "@/server/integrations/providers/lms";
+import { EXTENSION_SYNC_HINT, exchangeMoodleToken, extensionOnly, lmsAllowedHosts, lmsBaseUrl } from "@/server/integrations/providers/lms";
 import { QalamClient } from "@/server/integrations/providers/qalam-client";
 import { beginGoogleAuth, pushDeadlinesToGoogle, pushEventToGoogle, revokeGoogle } from "@/server/integrations/providers/google";
 import { describeError } from "@/server/integrations/errors";
@@ -196,6 +196,7 @@ export async function syncNow(_: ActionResult, fd: FormData): Promise<ActionResu
   const conn = await db.integrationConnection.findUnique({ where: { userId_provider: { userId: user.id, provider } } });
   if (!conn) return { ok: false, error: "Not connected." };
   if (conn.status === "NEEDS_REAUTH") return { ok: false, error: "Reconnect this integration first." };
+  if (extensionOnly(conn)) return { ok: false, error: EXTENSION_SYNC_HINT };
   const r = await runSync(conn, "manual", handler);
   revalidatePath("/", "layout");
   if (r.status === "SKIPPED" || r.status === "FAILED") return { ok: false, error: r.error };

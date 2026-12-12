@@ -12,6 +12,8 @@ All integrations are managed at **/integrations**. Each card shows capabilities,
 
 ## NUST LMS
 
+**Recommended — the Orbit browser extension.** NUST signs in to the LMS only through ams.nust.edu.pk with a human check, so Orbit can't sign in for you. Instead, install the extension (Integrations → NUST LMS → **Browser extension**, or see `extension/README.md`), pair it with your account, and sign in to the LMS in your browser as usual. While an LMS tab is open the extension reads your own grades overview, each course's assignment list and grade report, recent assignment pages and your calendar export, then posts them to `/api/extension/sync` with its pairing token. Orbit validates the data (`src/server/integrations/providers/lms-extension.ts`) and imports it like any other LMS sync, so "What's new", reminders and submission status all work. Calendar "… is due" events are merged with the matching assignment, and courses already known from a calendar link keep their key. Syncs run at most every 3 hours (or on **Sync now** in the extension); the server allows 12 per hour per student. An LMS connection fed only by the extension isn't polled by cron.
+
 **Recommended — sign in with your LMS account.** Integrations → NUST LMS → **Connect NUST account**. Enter your LMS username and password. Orbit exchanges them once with the LMS via Moodle's official mobile login (`login/token.php`) for an access token, then discards the password; only the encrypted token is kept. This brings in courses, assignments, grades, submission status and deadlines. It needs `LMS_LEGACY_TLS=1` set on the server (NUST's TLS is outdated). Disconnect any time to delete the token.
 
 Password-free alternatives (deadlines only, no grades):

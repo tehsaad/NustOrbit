@@ -1,0 +1,235 @@
+/*
+ * Orbit LMS Sync: readers for the NUST LMS (Moodle) pages a signed-in student sees.
+ * Pure functions over a parsed document, so they run in the extension (DOMParser)
+ * and in Orbit's tests (node-html-parser). Nothing here makes a request.
+ */
+(function (root) {
+  "use strict";
+
+  const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+
+  const clean = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
+  const textOf = (el) => (el ? clean(el.textContent) : "");
+  const all = (rootEl, sel) => Array.from(rootEl.querySelectorAll(sel));
+  const idParam = (href, name) => {
+    const m = new RegExp("[?&](?:amp;)?" + name + "=(\\d+)").exec(href || "");
+    return m ? m[1] : null;
+  };
+
+  /**
+   * "Friday, 12 December 2026, 11:59 PM" (Moodle's default English format) as an ISO
+   * time. Moodle shows times in the student's LMS timezone; NUST uses Asia/Karachi
+   * (UTC+5, no daylight saving), so offsetMinutes defaults to 300.
+   */
+  function parseMoodleDate(text, offsetMinutes) {
+    const off = offsetMinutes == null ? 300 : offsetMinutes;
+    const m = /(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4}),?\s+(\d{1,2}):(\d{2})\s*([AaPp][Mm])?/.exec(clean(text));
+    if (!m) return null;
+    const month = MONTHS[m[2].slice(0, 3).toLowerCase()];
+    if (month == null) return null;
+    let hour = Number(m[4]);
+    const ampm = m[6] ? m[6].toLowerCase() : null;
+    if (ampm === "pm" && hour < 12) hour += 12;
+    if (ampm === "am" && hour === 12) hour = 0;
+    const utc = Date.UTC(Number(m[3]), month, Number(m[1]), hour, Number(m[5])) - off * 60000;
+    return new Date(utc).toISOString();
+  }
+
+  /** "8.00 / 10.00" → { grade: 8, max: 10 }; "-" or "" → nulls. */
+  function parseGrade(text) {
+    const t = clean(text).replace(/,/g, "");
+    const m = /(-?\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/.exec(t);
+    if (m) return { grade: Number(m[1]), max: Number(m[2]) };
+    return { grade: null, max: null };
+  }
+
+  function submissionStatus(text) {
+    const t = clean(text).toLowerCase();
+    if (!t || t === "-") return "UNKNOWN";
+    if (/not submitted|no submission|no attempt|draft|new submission|not yet/.test(t)) return "NOT_SUBMITTED";
+    if (/submitted/.test(t)) return "SUBMITTED";
+    return "UNKNOWN";
+  }
+
+  /** The signed-in session key (from the logout link), or null when the page isn't signed in. */
+  function sesskey(doc) {
+    for (const a of all(doc, 'a[href*="logout.php"]')) {
+      const m = /sesskey=([A-Za-z0-9]+)/.exec(a.getAttribute("href") || "");
+      if (m) return m[1];
+    }
+    const input = doc.querySelector('input[name="sesskey"]');
+    return input ? input.getAttribute("value") : null;
+  }
+
+  /** Courses from the grades overview (/grade/report/overview/index.php): every course the student is enrolled in. */
+  function overviewCourses(doc) {
+    const out = new Map();
+    const table = doc.querySelector("#overview-grade") || doc.querySelector("table.generaltable") || doc;
+    for (const a of all(table, "a[href]")) {
+      const href = a.getAttribute("href") || "";
+      if (!/grade\/report\/user\/index\.php|course\/user\.php|course\/view\.php/.test(href)) continue;
+      const id = idParam(href, "id");
+      const name = textOf(a);
+      if (id && name && id !== "1" && !out.has(id)) out.set(id, { id, name });
+    }
+    return [...out.values()];
+  }
+
+  /** Courses listed on the student's own profile (/user/profile.php → Course profiles). */
+  function profileCourses(doc) {
+    const out = new Map();
+    for (const a of all(doc, "a[href]")) {
+      const href = a.getAttribute("href") || "";
+      if (!/user\/view\.php/.test(href)) continue;
+      const id = idParam(href, "course");
+      const name = textOf(a);
+      if (id && name && id !== "1" && !out.has(id)) out.set(id, { id, name });
+    }
+    return [...out.values()];
+  }
+
+  /** The course shortname from a course page's breadcrumb or title (e.g. "CS-212"). */
+  function courseShortname(doc, courseId) {
+    for (const a of all(doc, '.breadcrumb a[href*="course/view.php"], nav a[href*="course/view.php"]')) {
+      if (idParam(a.getAttribute("href"), "id") === String(courseId)) {
+        const t = textOf(a);
+        if (t) return t;
+      }
+    }
+    const title = textOf(doc.querySelector("title"));
+    const parts = title.split(" | ");
+    if (parts.length >= 3) return clean(parts[1]);
+    const colon = title.indexOf(":");
+    return colon > 0 ? clean(title.slice(0, colon)) : null;
+  }
+
+  function headerIndex(table) {
+    const head = all(table, "thead th, thead td");
+    const cells = head.length ? head : all(table.querySelector("tr") || table, "th");
+    return cells.map((c) => textOf(c).toLowerCase());
+  }
+
+  /** Assignments from a course's list (/mod/assign/index.php?id=COURSE): name, due date, submission, grade. */
+  function assignIndex(doc, courseId, offsetMinutes) {
+    const out = [];
+    for (const table of all(doc, "table")) {
+      if (!table.querySelector('a[href*="mod/assign/view.php"]')) continue;
+      const heads = headerIndex(table);
+      const col = (re) => heads.findIndex((h) => re.test(h));
+      const dueCol = col(/due/);
+      const subCol = col(/submi/);
+      const gradeCol = col(/grade/);
+      for (const row of all(table, "tbody tr")) {
+        const link = row.querySelector('a[href*="mod/assign/view.php"]');
+        if (!link) continue;
+        const cmid = idParam(link.getAttribute("href"), "id");
+        const cells = all(row, "th, td");
+        const cell = (i) => (i >= 0 && i < cells.length ? textOf(cells[i]) : "");
+        const g = parseGrade(cell(gradeCol));
+        out.push({
+          cmid,
+          courseId: String(courseId),
+          title: textOf(link),
+          dueAt: parseMoodleDate(cell(dueCol), offsetMinutes),
+          status: g.grade != null ? "GRADED" : submissionStatus(cell(subCol)),
+          grade: g.grade,
+          maxMarks: g.max,
+        });
+      }
+    }
+    return out.filter((a) => a.cmid && a.title);
+  }
+
+  /** The submission status table on an assignment's own page (/mod/assign/view.php?id=CMID). */
+  function assignView(doc, offsetMinutes) {
+    const rows = {};
+    for (const tr of all(doc, ".submissionstatustable tr, .feedback tr, table.generaltable tr")) {
+      const th = tr.querySelector("th");
+      const td = tr.querySelector("td");
+      if (th && td) rows[textOf(th).toLowerCase()] = textOf(td);
+    }
+    let dueAt = rows["due date"] ? parseMoodleDate(rows["due date"], offsetMinutes) : null;
+    if (!dueAt) {
+      for (const el of all(doc, '[data-region="activity-dates"] div, .activity-dates div')) {
+        const t = textOf(el);
+        if (/^due:?/i.test(t)) dueAt = parseMoodleDate(t, offsetMinutes);
+      }
+    }
+    const g = parseGrade(rows["grade"] || "");
+    let status = submissionStatus(rows["submission status"] || "");
+    if (g.grade != null) status = "GRADED";
+    const lastModified = rows["last modified"] ? parseMoodleDate(rows["last modified"], offsetMinutes) : null;
+    return { status, dueAt, submittedAt: status === "SUBMITTED" || status === "GRADED" ? lastModified : null, grade: g.grade, maxMarks: g.max };
+  }
+
+  /** Grade items from a course's user report (/grade/report/user/index.php?id=COURSE). */
+  function userGrades(doc, courseId) {
+    const out = [];
+    const table = doc.querySelector("table.user-grade") || doc.querySelector("table.generaltable");
+    if (!table) return out;
+    const num = (t) => {
+      const m = /-?\d+(?:\.\d+)?/.exec(clean(t).replace(/,/g, ""));
+      return m ? Number(m[0]) : null;
+    };
+    for (const tr of all(table, "tr")) {
+      const th = tr.querySelector("th.column-itemname") || tr.querySelector("th");
+      const gradeCell = tr.querySelector("td.column-grade");
+      const rangeCell = tr.querySelector("td.column-range");
+      if (!th || !gradeCell || !rangeCell) continue;
+      const cls = (th.getAttribute("class") || "") + " " + (tr.getAttribute("class") || "");
+      if (/courseitem|categoryitem|baggb|baggt/.test(cls)) continue;
+      const link = th.querySelector("a");
+      const title = textOf(link) || textOf(th.querySelector(".gradeitemheader")) || textOf(th);
+      if (!title || /total$/i.test(title)) continue;
+      const range = clean(rangeCell.textContent).split(/[–—-]/);
+      const max = num(range[range.length - 1]);
+      if (!(max > 0)) continue;
+      const gradeText = textOf(gradeCell);
+      const obtained = /^-$|^$/.test(gradeText) ? null : num(gradeText);
+      const weightCell = tr.querySelector("td.column-weight");
+      const weight = weightCell ? num(textOf(weightCell)) : null;
+      const idm = /row_(\d+)/.exec(th.getAttribute("id") || "");
+      const itemId = idm ? idm[1] : "n" + hashString(title);
+      out.push({ itemId, courseId: String(courseId), title, obtained, max, weightPct: weight != null && weight >= 0 && weight <= 100 ? weight : null });
+    }
+    return out;
+  }
+
+  function hashString(s) {
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+
+  /**
+   * The fields to post to /calendar/export.php so the LMS returns the student's
+   * own calendar as .ics (All events, recent and next 60 days), exactly what the
+   * Export button on that page sends.
+   */
+  function calendarExportForm(doc) {
+    const form = all(doc, "form").find((f) => f.querySelector('[name*="exportevents"]'));
+    if (!form) return null;
+    const fields = [];
+    for (const input of all(form, "input")) {
+      const name = input.getAttribute("name");
+      const type = (input.getAttribute("type") || "text").toLowerCase();
+      if (!name || type === "radio" || type === "checkbox" || type === "submit" || type === "button") continue;
+      fields.push([name, input.getAttribute("value") || ""]);
+    }
+    const radio = (part, want) => {
+      const inputs = all(form, 'input[type="radio"]').filter((i) => (i.getAttribute("name") || "").includes(part));
+      if (!inputs.length) return;
+      const pick = inputs.find((i) => i.getAttribute("value") === want) || inputs[0];
+      fields.push([pick.getAttribute("name"), pick.getAttribute("value") || ""]);
+    };
+    radio("exportevents", "all");
+    radio("timeperiod", "recentupcoming");
+    const exportBtn = all(form, 'input[type="submit"], button[type="submit"]').find((b) => /^export$/i.test(b.getAttribute("name") || ""));
+    fields.push(["export", exportBtn ? exportBtn.getAttribute("value") || "Export" : "Export"]);
+    return { action: form.getAttribute("action") || "", fields };
+  }
+
+  const api = { parseMoodleDate, parseGrade, submissionStatus, sesskey, overviewCourses, profileCourses, courseShortname, assignIndex, assignView, userGrades, calendarExportForm };
+  root.OrbitLmsParse = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(typeof globalThis !== "undefined" ? globalThis : this);

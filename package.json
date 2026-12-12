@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
-    "vercel-build": "prisma generate && node scripts/migrate-if-production.mjs && next build",
+    "build": "prisma generate && node scripts/pack-extension.mjs && next build",
+    "vercel-build": "prisma generate && node scripts/migrate-if-production.mjs && node scripts/pack-extension.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
@@ -15,7 +15,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
     "postinstall": "prisma generate",
-    "admin:invite": "tsx scripts/admin-invite.mts"
+    "admin:invite": "tsx scripts/admin-invite.mts",
+    "extension:pack": "node scripts/pack-extension.mjs"
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",

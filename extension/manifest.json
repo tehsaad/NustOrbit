@@ -1,0 +1,66 @@
+{
+  "manifest_version": 3,
+  "name": "Orbit LMS Sync",
+  "short_name": "Orbit",
+  "version": "1.0.0",
+  "description": "Sends your own NUST LMS assignments, quizzes, submission status and grades to your Orbit account while you're signed in to the LMS.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://lms.nust.edu.pk/*",
+    "https://nustorbit.vercel.app/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "config.js",
+      "background.js"
+    ]
+  },
+  "action": {
+    "default_title": "Orbit LMS Sync",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://lms.nust.edu.pk/*"
+      ],
+      "js": [
+        "lms-parse.js",
+        "lms-content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://nustorbit.vercel.app/*"
+      ],
+      "js": [
+        "pair-content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "lms-sync@nustorbit",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": [
+          "websiteContent"
+        ]
+      }
+    }
+  }
+}

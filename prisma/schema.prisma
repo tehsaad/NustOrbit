@@ -31,6 +31,7 @@ model User {
   preference    UserPreference?
   oauthCodes    OAuthAuthCode[]
   oauthGrants   OAuthGrant[]
+  extensionTokens ExtensionToken[]
   courses       Course[]
   assessments   Assessment[]
   grades        Grade[]
@@ -863,4 +864,18 @@ model FocusSession {
   createdAt     DateTime  @default(now())
 
   @@index([userId, startedAt])
+}
+
+/// A paired Orbit browser extension. It may only send the student's own LMS data to /api/extension/*.
+/// The token is random and stored only as a SHA-256 hash. Revoking deletes the row.
+model ExtensionToken {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  tokenHash  String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([userId])
 }

@@ -463,6 +463,13 @@ export async function importLmsData(userId: string, provider: LmsProvider): Prom
   return { created, updated, warnings: warnings.length ? warnings : undefined };
 }
 
+/** Set up through the browser extension only: the extension sends the data, the server fetches nothing. */
+export function extensionOnly(connection: Pick<IntegrationConnection, "provider" | "config">): boolean {
+  return connection.provider === "lms" && (connection.config as { method?: string } | null)?.method === "extension";
+}
+
+export const EXTENSION_SYNC_HINT = "The Orbit browser extension syncs the LMS whenever you have it open. To sync now, open the LMS and click Sync now in the extension.";
+
 export async function lmsProviderFor(connection: IntegrationConnection): Promise<LmsProvider> {
   const token = await getCredential(connection.id, "api_token");
   if (token) return new MoodleWebServiceProvider(lmsBaseUrl(), token.value);
@@ -472,6 +479,7 @@ export async function lmsProviderFor(connection: IntegrationConnection): Promise
 }
 
 export async function syncLms(connection: IntegrationConnection): Promise<SyncCounts> {
+  if (extensionOnly(connection)) throw new ProviderConfigError(EXTENSION_SYNC_HINT);
   const provider = await lmsProviderFor(connection);
   const counts = await importLmsData(connection.userId, provider);
   const name = await provider.accountName?.().catch(() => null);
