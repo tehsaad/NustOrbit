@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
-import { buildShapes, rng, SHAPES } from "./shapes";
+import { buildShapes, IS_BUILDING, rng, SHAPES } from "./shapes";
 
 /**
  * The landing page's scroll story. A dune of sand at the bottom of the night
@@ -27,13 +27,13 @@ const MORPH = 0.68; // share of each step spent moving; the rest holds the shape
 
 type Panel = { key: string; rail: string; title: string; body: string; note?: string; cta?: boolean };
 const PANELS: Panel[] = [
-  { key: "nust", rail: "NUST", title: "Every grain, gathered.", body: "Qalam, the LMS and your own plans, together in one place. Built by NUST students, for NUST students." },
+  { key: "building", rail: "Campus", title: "Every grain, gathered.", body: "Qalam, the LMS and your own plans, together in one place. Built by NUST students, for the semester you're living now." },
   { key: "orbit", rail: "Your day", title: "Your day, in orbit", body: "Today's classes, labs and deadlines on one screen, each course keeping its own colour everywhere you see it." },
   { key: "bars", rail: "Marks", title: "Marks, weighed the way Qalam weighs them", body: "Every quiz, assignment and exam next to the class average, and what you need on the rest to reach your target." },
   { key: "bell", rail: "Alerts", title: "Two days' warning", body: "A reminder on your phone two days before each quiz and exam, with a countdown to the day itself." },
   { key: "focus", rail: "Focus", title: "Lock in", body: "A focus timer that keeps your study streak going, with a short quote to start each session." },
   { key: "chat", rail: "Claude", title: "Ask Claude about your semester", body: "Connect Orbit to Claude and ask what's due this week, how your marks compare with the class, or how many classes you can still miss." },
-  { key: "word", rail: "Start", title: "Your semester, in one orbit.", body: "Sign in with the NUST email and password you use for Qalam.", cta: true },
+  { key: "lit", rail: "Start", title: "Your semester, in one orbit.", body: "Sign in with the NUST email and password you use for Qalam.", cta: true },
 ];
 
 const VERT = /* glsl */ `
@@ -45,6 +45,14 @@ uniform float uDist;
 uniform float uWind;
 uniform vec3 uMouse;
 uniform vec3 uHighlight;
+uniform float uRotFrom;
+uniform float uRotTo;
+uniform float uBuildFrom;
+uniform float uBuildTo;
+uniform float uYMin;
+uniform float uYRange;
+uniform float uTilt;
+uniform float uPivotY;
 attribute vec4 aFrom;
 attribute vec4 aTo;
 attribute vec4 aRand;
@@ -52,15 +60,39 @@ attribute vec3 aColor;
 varying vec3 vColor;
 varying float vGlint;
 varying float vAir;
+varying float vBack;
 
 float easeInOut(float t) { return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0; }
+// Turn about the vertical axis, then tip the top towards the camera a little
+// so the round roof reads as an ellipse.
+vec3 spin(vec3 p, float a, float tilt) {
+  float c = cos(a), s = sin(a);
+  vec3 q = vec3(p.x * c + p.z * s, p.y - uPivotY, -p.x * s + p.z * c);
+  float ct = cos(tilt), st = sin(tilt);
+  return vec3(q.x, q.y * ct - q.z * st + uPivotY, q.y * st + q.z * ct);
+}
 
 void main() {
-  float t = clamp((uMix - aRand.x) / 0.42, 0.0, 1.0);
+  // The building rises floor by floor: its grains leave in order of height.
+  float floorDelay = clamp((aTo.y - uYMin) / uYRange, 0.0, 1.0) * 0.5 + aRand.w * 0.07;
+  float delay = mix(aRand.x, floorDelay, uBuildTo);
+  float t = clamp((uMix - delay) / 0.42, 0.0, 1.0);
   float e = easeInOut(t);
   float air = sin(3.14159265 * t);
   float ph = aRand.y;
-  vec3 p = mix(aFrom.xyz, aTo.xyz, e);
+  vec3 from = spin(aFrom.xyz, uRotFrom, uTilt * uBuildFrom);
+  vec3 to = spin(aTo.xyz, uRotTo, uTilt * uBuildTo);
+  // w = highlight + 2 × "round surface"; the far side of round surfaces fades.
+  float radialFrom = step(1.5, aFrom.w), radialTo = step(1.5, aTo.w);
+  float hiFrom = aFrom.w - 2.0 * radialFrom, hiTo = aTo.w - 2.0 * radialTo;
+  vec3 p = mix(from, to, e);
+  float building = mix(uBuildFrom, uBuildTo, e);
+  // Facing: the unrotated radial direction, turned by the same angle.
+  float aRot = mix(uRotFrom, uRotTo, e);
+  vec3 base = mix(aFrom.xyz * uBuildFrom, aTo.xyz * uBuildTo, e);
+  float facing = cos(aRot) * base.z - sin(aRot) * base.x;
+  float radial = mix(radialFrom, radialTo, e);
+  float back = radial * (1.0 - smoothstep(-0.15, 0.25, facing / (length(base.xz) + 0.001)));
   // Wind: drift downwind, lift, and a slow curl while airborne.
   p.x += air * (uWind * (0.35 + aRand.w * 0.65) + 46.0 * cos(ph + t * 6.0));
   p.y += air * (aRand.z * 0.55 + 34.0 * sin(ph * 1.3 + t * 5.0));
@@ -78,12 +110,21 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
 
-  float hi = mix(aFrom.w, aTo.w, e);
-  vec3 col = mix(aColor, uHighlight, hi * 0.9);
-  float glint = pow(max(0.0, sin(uTime * (0.8 + aRand.w * 2.2) + ph * 11.0)), 40.0);
+  float hi = mix(hiFrom, hiTo, e);
+  // Evening light from the front left on the building; far side in shadow.
+  vec2 nrm = normalize(p.xz + vec2(0.0001));
+  float lambert = max(0.0, dot(nrm, normalize(vec2(-0.75, 0.66))));
+  float shade = mix(1.0, 0.38 + 0.85 * lambert + 0.1 * clamp(p.z / 200.0, -1.0, 1.0), building * (1.0 - hi));
+  // Lit windows flicker very slightly, like lamps behind glass.
+  float flicker = 0.9 + 0.1 * sin(uTime * 3.0 + ph * 20.0);
+  vec3 col = mix(aColor * shade, uHighlight * mix(1.0, flicker * 1.15, building), hi * 0.92);
+  float glint = pow(max(0.0, sin(uTime * (0.8 + aRand.w * 2.2) + ph * 11.0)), 40.0) * (1.0 - building * 0.6);
   vGlint = glint;
   vAir = air;
-  vColor = col * (0.82 + 0.38 * air);
+  // Far side of the tower and the set-back wings sit in shadow.
+  float depthShade = mix(1.0, 0.55 + 0.45 * smoothstep(-260.0, 120.0, to.z), building);
+  vBack = back * building;
+  vColor = col * (0.82 + 0.38 * air) * depthShade * (1.0 - 0.75 * vBack);
   gl_PointSize = uSize * (0.65 + aRand.w * 0.8) * (1.0 + glint * 0.9 + hi * 0.25) * uPR * (uDist / -mv.z);
 }
 `;
@@ -92,6 +133,7 @@ const FRAG = /* glsl */ `
 varying vec3 vColor;
 varying float vGlint;
 varying float vAir;
+varying float vBack;
 void main() {
   vec2 c = gl_PointCoord - 0.5;
   float r = length(c);
@@ -100,7 +142,7 @@ void main() {
   float light = 0.75 + 0.5 * clamp(dot(normalize(vec2(-0.6, 0.8)), -c * 2.0) , -0.4, 1.0);
   float a = smoothstep(0.5, 0.18, r);
   vec3 col = vColor * light + vGlint * vec3(1.0, 0.94, 0.8) * 0.9;
-  gl_FragColor = vec4(col, a * (0.92 - vAir * 0.15));
+  gl_FragColor = vec4(col, a * (0.92 - vAir * 0.15) * (1.0 - 0.7 * vBack));
 }
 `;
 
@@ -122,6 +164,32 @@ void main() {
   float r = length(gl_PointCoord - 0.5);
   if (r > 0.5) discard;
   gl_FragColor = vec4(0.86, 0.9, 1.0, vA * smoothstep(0.5, 0.0, r));
+}
+`;
+
+// Loose sand blowing across the sky the whole time, thicker near the ground.
+const DUST_VERT = /* glsl */ `
+uniform float uTime;
+uniform float uPR;
+uniform vec2 uView;
+attribute vec4 aSeed;
+varying float vA;
+void main() {
+  float span = uView.x * 1.4;
+  float x = mod(aSeed.x * span + uTime * (30.0 + aSeed.z * 110.0), span) - span * 0.5;
+  float y = -uView.y * 0.5 + aSeed.y * aSeed.y * uView.y * 0.85 + sin(uTime * 0.7 + aSeed.x * 40.0) * 14.0;
+  vec4 mv = modelViewMatrix * vec4(x, y, (aSeed.w - 0.5) * 400.0, 1.0);
+  gl_Position = projectionMatrix * mv;
+  vA = 0.12 + 0.35 * aSeed.w;
+  gl_PointSize = (0.8 + aSeed.w * 1.8) * uPR;
+}
+`;
+const DUST_FRAG = /* glsl */ `
+varying float vA;
+void main() {
+  float r = length(gl_PointCoord - 0.5);
+  if (r > 0.5) discard;
+  gl_FragColor = vec4(0.95, 0.82, 0.6, vA * smoothstep(0.5, 0.0, r));
 }
 `;
 
@@ -170,6 +238,14 @@ export function SandStage() {
           uWind: { value: 200 },
           uMouse: { value: new THREE.Vector3(0, 0, 0) },
           uHighlight: { value: new THREE.Color("#ffb627") },
+          uRotFrom: { value: 0 },
+          uRotTo: { value: 0 },
+          uBuildFrom: { value: 0 },
+          uBuildTo: { value: 0 },
+          uYMin: { value: 0 },
+          uYRange: { value: 1 },
+          uTilt: { value: 0.22 },
+          uPivotY: { value: 0 },
         },
       });
       const points = new THREE.Points(geometry, material);
@@ -189,11 +265,23 @@ export function SandStage() {
       stars.frustumCulled = false;
       scene.add(stars);
 
+      const dustGeo = new THREE.BufferGeometry();
+      const dustMat = new THREE.ShaderMaterial({
+        vertexShader: DUST_VERT,
+        fragmentShader: DUST_FRAG,
+        transparent: true,
+        depthWrite: false,
+        uniforms: { uTime: { value: 0 }, uPR: { value: 1 }, uView: { value: new THREE.Vector2(1, 1) } },
+      });
+      const dust = new THREE.Points(dustGeo, dustMat);
+      dust.frustumCulled = false;
+      scene.add(dust);
+
       let targets: THREE.BufferAttribute[] = [];
       let w = 0, h = 0;
       let step = -1;
-      // Progress in steps, 0…STEPS. A still frame holds the finished word NUST.
-      let target = still ? MORPH : 0;
+      // Progress in steps, 0…STEPS. A still frame shows the lit building.
+      let target = still ? STEPS : 0;
       let p = target;
       const mouse = { x: 0, y: 0, nx: 0, ny: 0, on: false, r: 0 };
 
@@ -232,6 +320,9 @@ export function SandStage() {
         u.uDist.value = dist;
         u.uSize.value = wide ? 2.3 : 2.1;
         u.uWind.value = w * 0.14;
+        u.uYMin.value = built.pivot.cy - 46 * built.pivot.u;
+        u.uYRange.value = 86 * built.pivot.u;
+        u.uPivotY.value = built.pivot.cy;
         starMat.uniforms.uPR.value = pr;
         const r = rng(7);
         const sn = wide ? 700 : 260;
@@ -243,6 +334,13 @@ export function SandStage() {
         }
         starGeo.setAttribute("position", new THREE.BufferAttribute(sp, 3));
         starGeo.setAttribute("aSeed", new THREE.BufferAttribute(ss, 1));
+        const dn = wide ? 900 : 300;
+        const ds = new Float32Array(dn * 4);
+        for (let i = 0; i < dn * 4; i++) ds[i] = r();
+        dustGeo.setAttribute("aSeed", new THREE.BufferAttribute(ds, 4));
+        dustGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(dn * 3), 3));
+        dustMat.uniforms.uPR.value = pr;
+        (dustMat.uniforms.uView.value as THREE.Vector2).set(w, h);
       };
 
       layout();
@@ -256,9 +354,21 @@ export function SandStage() {
       const render = () => {
         const s = Math.min(STEPS - 1, Math.floor(p));
         setStep(s);
-        material.uniforms.uMix.value = Math.min(1, (p - s) / MORPH);
+        const u = material.uniforms;
+        u.uMix.value = Math.min(1, (p - s) / MORPH);
         const t = clock.getElapsedTime();
-        material.uniforms.uTime.value = t;
+        // The building turns as you scroll past it, and sways a little at rest.
+        const angle = (k: number) => {
+          if (!IS_BUILDING[k]) return 0;
+          const hold = Math.max(-1, Math.min(1.2, p - (k - 1) - MORPH));
+          return (k === 1 ? -0.5 : -0.15) + hold * (k === 1 ? 0.85 : 0.45) + Math.sin(t * 0.25) * 0.1;
+        };
+        u.uRotFrom.value = angle(s);
+        u.uRotTo.value = angle(s + 1);
+        u.uBuildFrom.value = IS_BUILDING[s] ? 1 : 0;
+        u.uBuildTo.value = IS_BUILDING[s + 1] ? 1 : 0;
+        dustMat.uniforms.uTime.value = t;
+        u.uTime.value = t;
         starMat.uniforms.uTime.value = t;
         // Pointer: a little parallax and a soft parting of the sand.
         mouse.nx += ((mouse.on ? mouse.x : 0) - mouse.nx) * 0.06;
@@ -375,6 +485,8 @@ export function SandStage() {
         material.dispose();
         starGeo.dispose();
         starMat.dispose();
+        dustGeo.dispose();
+        dustMat.dispose();
         renderer.dispose();
       });
     };

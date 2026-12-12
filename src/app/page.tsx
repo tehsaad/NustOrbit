@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { OrbitMark } from "@/components/shell/orbit-mark";
 import { SandStage } from "@/components/landing/sand-stage";
+import { LandingMotion } from "@/components/landing/landing-motion";
 
 export const metadata: Metadata = {
   title: { absolute: "Orbit for NUST students" },
@@ -38,6 +39,7 @@ export default function LandingPage() {
       </header>
 
       <SandStage />
+      <LandingMotion />
 
       <section id="sources" className="landing-sources relative px-5 py-24 sm:px-10 sm:py-32">
         <div className="mx-auto max-w-6xl">

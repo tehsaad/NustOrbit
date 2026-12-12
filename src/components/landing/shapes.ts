@@ -8,8 +8,10 @@
  */
 
 export type Layout = { w: number; h: number; wide: boolean; family: string };
-export type ShapeName = "dune" | "nust" | "orbit" | "bars" | "bell" | "focus" | "chat" | "word";
-export const SHAPES: ShapeName[] = ["dune", "nust", "orbit", "bars", "bell", "focus", "chat", "word"];
+export type ShapeName = "dune" | "building" | "orbit" | "bars" | "bell" | "focus" | "chat" | "lit";
+/** Story order. "building" and "lit" are the Main Office (3D); "lit" has every window glowing. */
+export const SHAPES: ShapeName[] = ["dune", "building", "orbit", "bars", "bell", "focus", "chat", "lit"];
+export const IS_BUILDING = SHAPES.map((s) => s === "building" || s === "lit");
 
 export function rng(seed: number) {
   let s = seed >>> 0;
@@ -32,27 +34,8 @@ function featureBox(l: Layout) {
   return { cx: l.w / 2, cy: l.h * 0.33, s: Math.min(l.w * 0.74, l.h * 0.36) };
 }
 
-function word(ctx: Ctx, l: Layout, text: string, cy: number, maxFrac: number) {
-  let size = Math.min(l.h * 0.36, l.w * 0.34);
-  const font = () => (ctx.font = `800 ${size}px ${l.family}`);
-  font();
-  const maxW = l.w * maxFrac;
-  const mw = ctx.measureText(text).width;
-  if (mw > maxW) {
-    size *= maxW / mw;
-    font();
-  }
-  const m = ctx.measureText(text);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = WHITE;
-  ctx.fillText(text, l.w / 2, cy + m.actualBoundingBoxAscent / 2);
-}
-
-const DRAW: Record<Exclude<ShapeName, "dune">, (ctx: Ctx, l: Layout) => void> = {
-  nust(ctx, l) {
-    word(ctx, l, "NUST", l.wide ? l.h * 0.44 : l.h * 0.36, l.wide ? 0.72 : 0.9);
-  },
+type Drawn = Exclude<ShapeName, "dune" | "building" | "lit">;
+const DRAW: Record<Drawn, (ctx: Ctx, l: Layout) => void> = {
   orbit(ctx, l) {
     const { cx, cy, s } = featureBox(l);
     ctx.save();
@@ -190,9 +173,6 @@ const DRAW: Record<Exclude<ShapeName, "dune">, (ctx: Ctx, l: Layout) => void> = 
       ctx.fill();
     }
   },
-  word(ctx, l) {
-    word(ctx, l, "Orbit", l.wide ? l.h * 0.4 : l.h * 0.32, l.wide ? 0.62 : 0.86);
-  },
 };
 
 function sample(l: Layout, n: number, draw: (ctx: Ctx, l: Layout) => void, r: () => number, depth: number) {
@@ -257,8 +237,14 @@ export function buildShapes(l: Layout, n: number) {
     return a;
   };
   targets.push(toArray(d));
-  for (const name of SHAPES.slice(1) as Exclude<ShapeName, "dune">[]) {
-    targets.push(toArray(sorted(sample(l, n, DRAW[name], r, name === "bars" || name === "orbit" ? 90 : 40))));
+  // The same grains in the same places twice: dark, then with the windows lit.
+  const lit = toArray(sorted(mainOffice(l, n, r)));
+  const officeDark = new Float32Array(lit);
+  for (let i = 3; i < officeDark.length; i += 4) officeDark[i] = officeDark[i] >= 2 ? 2 : 0;
+  for (const name of SHAPES.slice(1)) {
+    if (name === "building") targets.push(officeDark);
+    else if (name === "lit") targets.push(lit);
+    else targets.push(toArray(sorted(sample(l, n, DRAW[name as Drawn], r, name === "bars" || name === "orbit" ? 90 : 40))));
   }
 
   // Per grain: colour (by dune depth), delay, swirl phase, lift, size.
@@ -271,5 +257,180 @@ export function buildShapes(l: Layout, n: number) {
     color.set(palette[c], i * 3);
     rand.set([Math.min(0.58, (i / n) * 0.4 + r() * 0.18), r() * Math.PI * 2, l.h * (0.08 + r() * 0.3), r()], i * 4);
   });
-  return { targets, color, rand };
+  return { targets, color, rand, pivot: officeBox(l) };
+}
+
+/** Where the Main Office stands: centred, a little above the middle. */
+export function officeBox(l: Layout) {
+  const u = l.wide ? Math.min(l.h * 0.0058, l.w * 0.005) : Math.min(l.w * 0.0075, l.h * 0.006);
+  return { cx: 0, cy: l.wide ? l.h * 0.13 : l.h * 0.15, u };
+}
+
+// w channel: hi (0/1) + 2 × radial (points on round surfaces, which the shader
+// fades on the side facing away from the camera so the tower reads as solid).
+type P = { x: number; y: number; z: number; hi: number };
+
+/**
+ * The NUST Main Office as a point cloud, modelled from its shape (not from any
+ * photo or logo): a round brick drum on a ring of columns, a row of windows and
+ * a glazed clerestory, a cornice with a railing, a ribbed shallow dome, flat
+ * roofed wings either side, and steps in front. Units: u (scaled to screen).
+ * Window glass carries hi = 1 so the last scene can light it.
+ */
+function mainOffice(l: Layout, n: number, r: () => number): P[] {
+  // Build once to measure, then again at the density that gives about n grains.
+  const first = officeAt(l, r, 0.5);
+  const pts = officeAt(l, r, (0.5 * n) / first.length);
+  const { u } = officeBox(l);
+  for (let i = pts.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [pts[i], pts[j]] = [pts[j], pts[i]];
+  }
+  const out: P[] = [];
+  for (let i = 0; i < n; i++) out.push(pts[i % pts.length]);
+  return out.map((p) => ({ ...p, x: p.x + (r() - 0.5) * 0.3 * u, y: p.y + (r() - 0.5) * 0.3 * u }));
+}
+
+function officeAt(l: Layout, r: () => number, dens: number): P[] {
+  const { cx, cy, u } = officeBox(l);
+  const pts: P[] = [];
+  const R = 22 * u;
+  const g = cy - 40 * u; // ground line
+  const TAU = Math.PI * 2;
+  let radial = 0;
+  const add = (x: number, y: number, z: number, hi = 0) => pts.push({ x: cx + x, y, z, hi: hi + radial * 2 });
+  const count = (area: number) => Math.max(1, Math.round((area / (u * u)) * dens));
+
+  // Drum wall from y0 to y1, with optional window cut-outs.
+  const drum = (y0: number, y1: number, rad: number, windows?: { a: number; b: number; n: number; w: number; glass: boolean }) => {
+    const k = count(TAU * rad * (y1 - y0));
+    for (let i = 0; i < k; i++) {
+      const th = r() * TAU;
+      const y = y0 + r() * (y1 - y0);
+      if (windows && y > windows.a && y < windows.b) {
+        const cell = ((th / TAU) * windows.n) % 1;
+        if (Math.abs(cell - 0.5) < windows.w / 2) {
+          if (windows.glass && r() < 0.6) add(Math.sin(th) * (rad - 0.8 * u), y, Math.cos(th) * (rad - 0.8 * u), 1);
+          continue;
+        }
+      }
+      add(Math.sin(th) * rad, y, Math.cos(th) * rad);
+    }
+  };
+  const ring = (y: number, rad: number, h: number) => drum(y, y + h, rad);
+  const disc = (y: number, r0: number, r1: number, frac = 1) => {
+    const k = count(Math.PI * (r1 * r1 - r0 * r0)) * frac;
+    for (let i = 0; i < k; i++) {
+      const rr = Math.sqrt(r0 * r0 + r() * (r1 * r1 - r0 * r0));
+      const th = r() * TAU;
+      add(Math.sin(th) * rr, y, Math.cos(th) * rr);
+    }
+  };
+
+  radial = 1;
+  // Colonnade: columns around the front of the drum, a recessed inner wall.
+  const colH = 30 * u;
+  for (let c = 0; c < 8; c++) {
+    const th = -1.35 + (c / 7) * 2.7;
+    const px = Math.sin(th) * (R - 1.5 * u), pz = Math.cos(th) * (R - 1.5 * u);
+    const cr = 1.7 * u;
+    const k = count(TAU * cr * colH) * 1.4;
+    for (let i = 0; i < k; i++) {
+      const a = r() * TAU;
+      const y = g + r() * colH;
+      const bulge = y < g + 3 * u || y > g + colH - 2.5 * u ? 1.35 : 1;
+      add(px + Math.sin(a) * cr * bulge, y, pz + Math.cos(a) * cr * bulge);
+    }
+  }
+  // Inner wall in shadow: sparse, with a tall doorway.
+  {
+    const rad = R * 0.58;
+    const k = count(TAU * rad * colH) * 0.35;
+    for (let i = 0; i < k; i++) {
+      const th = r() * TAU;
+      const y = g + r() * colH;
+      if (Math.abs(th - TAU) < 0.35 || th < 0.35) {
+        if (y < g + colH * 0.7) {
+          if (r() < 0.3) add(Math.sin(th) * rad, y, Math.cos(th) * rad, 1);
+          continue;
+        }
+      }
+      add(Math.sin(th) * rad, y, Math.cos(th) * rad);
+    }
+  }
+  // Lintel band (where the building's name sits) and the brick drum above.
+  ring(g + colH, R + 0.6 * u, 4 * u);
+  disc(g + colH, R * 0.58, R + 0.6 * u, 0.5);
+  drum(g + colH + 4 * u, g + 62 * u, R, { a: g + 39 * u, b: g + 47 * u, n: 16, w: 0.42, glass: true });
+  // Clerestory: a band of tall panes with thin mullions.
+  {
+    const y0 = g + 51 * u, y1 = g + 59 * u;
+    const k = count(TAU * R * (y1 - y0));
+    for (let i = 0; i < k; i++) {
+      const th = r() * TAU;
+      const y = y0 + r() * (y1 - y0);
+      const cell = ((th / TAU) * 28) % 1;
+      if (cell > 0.16) {
+        if (r() < 0.5) add(Math.sin(th) * (R - 0.6 * u), y, Math.cos(th) * (R - 0.6 * u), 1);
+      } else add(Math.sin(th) * R, y, Math.cos(th) * R);
+    }
+  }
+  // Cornice, roof ring and railing.
+  ring(g + 62 * u, R + 1.6 * u, 2.4 * u);
+  disc(g + 64.4 * u, R * 0.9, R + 1.6 * u, 0.6);
+  ring(g + 68 * u, R + 1 * u, 0.5 * u);
+  for (let i = 0; i < 48; i++) {
+    const th = (i / 48) * TAU;
+    for (let j = 0; j < 4; j++) add(Math.sin(th) * (R + u), g + 64.4 * u + r() * 3.6 * u, Math.cos(th) * (R + u));
+  }
+  // Shallow dome with ribs.
+  {
+    const base = g + 64.4 * u, dr = R * 0.9, dh = 15 * u;
+    const k = count(TAU * dr * dr * 0.75);
+    for (let i = 0; i < k; i++) {
+      const th = r() * TAU;
+      const v = Math.sqrt(r());
+      const rib = ((th / TAU) * 16) % 1 < 0.08;
+      if (!rib && r() < 0.35) continue;
+      const rr = dr * v;
+      add(Math.sin(th) * rr, base + dh * Math.sqrt(Math.max(0, 1 - v * v)), Math.cos(th) * rr);
+    }
+    for (let i = 0; i < 40; i++) {
+      const th = r() * TAU;
+      add(Math.sin(th) * 2 * u * r(), base + dh + u * 0.6, Math.cos(th) * 2 * u * r());
+    }
+  }
+  radial = 0;
+  // Wings: flat-roofed blocks either side, set back, with a window band.
+  for (const side of [-1, 1]) {
+    const x0 = side * R * 0.55, x1 = side * (R + 40 * u);
+    const z0 = -R * 1.1, z1 = -R * 0.05;
+    const h = 42 * u;
+    const lo = Math.min(x0, x1), hi = Math.max(x0, x1);
+    const front = count((hi - lo) * h) * 0.7;
+    for (let i = 0; i < front; i++) {
+      const x = lo + r() * (hi - lo);
+      const y = g + r() * h;
+      if (Math.abs(x) < R * 0.98 && Math.hypot(x, z1) < R) continue;
+      const band = (y > g + 26 * u && y < g + 32 * u) || (y > g + 12 * u && y < g + 18 * u);
+      if (band && ((x / u) % 7 + 7) % 7 > 1.2) {
+        if (r() < 0.4) add(x, y, z1 - 0.6 * u, 1);
+        continue;
+      }
+      add(x, y, z1);
+    }
+    // Roof slab with an overhang, and the outer end wall.
+    const roof = count((hi - lo) * (z1 - z0)) * 0.6;
+    for (let i = 0; i < roof; i++) add(lo + r() * (hi - lo) + side * u, g + h + r() * 2 * u, z0 + r() * (z1 - z0 + 3 * u));
+    const end = count((z1 - z0) * h) * 0.7;
+    for (let i = 0; i < end; i++) add(x1, g + r() * h, z0 + r() * (z1 - z0));
+  }
+  // Steps and a little of the plaza.
+  for (let s = 0; s < 4; s++) {
+    const y = g - s * 1.3 * u, zf = R + 4 * u + s * 3 * u, w = R + 16 * u + s * 4 * u;
+    const k = count(2 * w * 3 * u) * 0.8;
+    for (let i = 0; i < k; i++) add(-w + r() * 2 * w, y, zf - r() * 3 * u);
+  }
+
+  return pts;
 }
