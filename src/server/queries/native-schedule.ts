@@ -59,5 +59,5 @@ export async function nativeSchedule(userId: string, now = new Date(), days = 14
   });
   const soon = new Date(now.getTime() + 5_000).toISOString();
   const list = out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 180);
-  return [...updates.map((u) => ({ key: `update:${u.id}`, kind: "update" as const, title: u.title, body: u.detail ?? "Open Orbit for details", at: soon, url: u.url ?? "/" })), ...list];
+  return [...updates.map((u) => ({ key: `update:${u.id}`, kind: "update" as const, title: u.title, body: u.detail ?? "Open Orbit for details", at: soon, url: u.url ?? "/dashboard" })), ...list];
 }

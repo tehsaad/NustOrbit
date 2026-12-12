@@ -6,11 +6,11 @@
  */
 export function afterSignInPath(search: string = typeof window === "undefined" ? "" : window.location.search): string {
   const next = new URLSearchParams(search).get("next");
-  return next && next.startsWith("/oauth/authorize?") && !next.startsWith("//") ? next : "/";
+  return next && next.startsWith("/oauth/authorize?") && !next.startsWith("//") ? next : "/dashboard";
 }
 
 /** The two-factor step keeps the same return address. */
 export function twoFactorPath(search: string = typeof window === "undefined" ? "" : window.location.search): string {
   const next = afterSignInPath(search);
-  return next === "/" ? "/sign-in/two-factor" : `/sign-in/two-factor?next=${encodeURIComponent(next)}`;
+  return next === "/dashboard" ? "/sign-in/two-factor" : `/sign-in/two-factor?next=${encodeURIComponent(next)}`;
 }

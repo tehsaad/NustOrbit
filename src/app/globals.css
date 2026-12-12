@@ -258,3 +258,48 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ── Landing (/) ────────────────────────────────────────
+   Always night, whatever the app theme: the sand needs a dark sky. --p is the
+   hero's scroll progress (0 → 1), written by the sand canvas. */
+.landing {
+  --l-night: #0e1538;
+  --l-deep: #060a1f;
+  --l-star: #eef1ff;
+  --l-haze: #b3bce6;
+  --l-sand: #e8c48a;
+  --l-marigold: #ffb627;
+  color: var(--l-star);
+  background: var(--l-deep);
+  color-scheme: dark;
+}
+.sand-hero { --p: 0; height: 320svh; }
+.sand-hero > div {
+  background:
+    radial-gradient(120% 70% at 70% 105%, #3a2c3f 0%, transparent 55%),
+    linear-gradient(180deg, var(--l-deep) 0%, var(--l-night) 62%, #1c2150 100%);
+}
+.sand-intro { opacity: clamp(0, calc(1 - var(--p) * 5), 1); transform: translateY(calc(var(--p) * -60px)); }
+.sand-cue { opacity: clamp(0, calc(0.8 - var(--p) * 12), 0.8); }
+.sand-outro { opacity: clamp(0, calc((var(--p) - 0.8) * 7), 1); transform: translateY(calc((1 - clamp(0, calc((var(--p) - 0.8) * 7), 1)) * 24px)); }
+.sand-outro { pointer-events: none; }
+.sand-hero[data-formed] .sand-outro { pointer-events: auto; }
+.sand-canvas { opacity: 0; transition: opacity 0.8s ease; }
+.sand-canvas[data-ready] { opacity: 1; }
+.landing-cta { background: var(--l-marigold); color: #18204a; transition: background-color 0.15s ease; }
+.landing-cta:hover { background: #ffc85a; }
+.landing-link { color: var(--l-star); box-shadow: inset 0 0 0 1px rgb(238 241 255 / 0.28); transition: box-shadow 0.15s ease; }
+.landing-link:hover { box-shadow: inset 0 0 0 1px rgb(238 241 255 / 0.7); }
+.landing a:focus-visible { outline: 2px solid var(--l-marigold); outline-offset: 3px; }
+.landing-sources { background: linear-gradient(180deg, #1c2150 0%, var(--l-deep) 22rem); }
+.source-col { border-top: 2px solid var(--l-sand); }
+.landing-footer { border-top: 1px solid rgb(238 241 255 / 0.12); }
+@media (prefers-reduced-motion: reduce) {
+  .sand-hero { height: 100svh; }
+  .sand-intro, .sand-outro, .sand-cue { transform: none; }
+  /* The finished word sits where the intro would be; keep the heading for screen readers only. */
+  .sand-intro { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; }
+  .sand-cue { display: none; }
+  .sand-outro { opacity: 1; pointer-events: auto; }
+  .sand-canvas { transition: none; }
+}

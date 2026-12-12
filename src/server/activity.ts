@@ -35,7 +35,7 @@ export async function recordActivity(userId: string, before: Snapshot, after: Sn
   const s = summarize(drafts);
   if (s) {
     try {
-      const r = await sendPush(userId, { title: s.title, body: s.body, url: "/" });
+      const r = await sendPush(userId, { title: s.title, body: s.body, url: "/dashboard" });
       if (r.delivered > 0) await db.activityEvent.updateMany({ where: { userId, notifiedAt: null, kind: { in: [...NOTIFY_KINDS] } }, data: { notifiedAt: new Date() } });
     } catch (error) {
       log.warn("activity.push_failed", { error });

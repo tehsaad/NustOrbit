@@ -23,10 +23,19 @@ test("mobile bottom navigation and drawer", async ({ page }) => {
 
 test("no page scrolls horizontally at phone width", async ({ page }) => {
   await signIn(page);
-  for (const path of ["/", "/academics", "/courses", "/marks", "/assignments", "/attendance", "/timetable", "/calendar", "/calendar?view=month", "/tasks", "/notes", "/integrations", "/settings", "/settings/security"]) {
+  for (const path of ["/dashboard", "/academics", "/courses", "/marks", "/assignments", "/attendance", "/timetable", "/calendar", "/calendar?view=month", "/tasks", "/notes", "/integrations", "/settings", "/settings/security"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `${path} overflows horizontally`).toBeLessThanOrEqual(1);
   }
+});
+
+test("landing page fits a phone and reaches sign-in", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("canvas.sand-canvas")).toHaveAttribute("data-ready", "true");
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
 });

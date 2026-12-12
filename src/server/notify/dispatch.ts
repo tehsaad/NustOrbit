@@ -14,7 +14,7 @@ async function deliver(channel: string, userId: string, payload: Payload): Promi
 }
 
 async function attempt(deliveryId: string, channel: string, reminder: Pick<Reminder, "userId" | "title" | "body" | "targetType" | "targetId">) {
-  const url = reminder.targetType === "assignment" ? "/assignments" : reminder.targetType === "event" ? "/calendar" : "/";
+  const url = reminder.targetType === "assignment" ? "/assignments" : reminder.targetType === "event" ? "/calendar" : "/dashboard";
   const r = await deliver(channel, reminder.userId, { title: reminder.title, body: reminder.body, url });
   const current = await db.notificationDelivery.update({ where: { id: deliveryId }, data: { attempts: { increment: 1 } } });
   if (r.delivered > 0) {
