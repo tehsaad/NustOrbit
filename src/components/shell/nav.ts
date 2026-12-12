@@ -10,6 +10,7 @@ import {
   NotebookPen,
   PlugZap,
   Settings,
+  Timer,
   UserCheck,
   type LucideIcon,
 } from "lucide-react";
@@ -26,6 +27,7 @@ export const NAV: NavItem[] = [
   { href: "/timetable", label: "Timetable", icon: Clock, mobile: true },
   { href: "/calendar", label: "Calendar", icon: CalendarDays, mobile: true },
   { href: "/tasks", label: "Tasks", icon: CheckSquare },
+  { href: "/focus", label: "Focus", icon: Timer },
   { href: "/notes", label: "Notes", icon: NotebookPen },
   { href: "/integrations", label: "Integrations", icon: PlugZap },
   { href: "/settings", label: "Settings", icon: Settings },

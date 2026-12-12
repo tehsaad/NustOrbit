@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/server/auth/session";
 import { getPrefs } from "@/server/prefs";
 import { validateAuthorizeRequest, type AuthorizeParams } from "@/server/oauth/core";
+import { MCP_PLAN_SCOPE } from "@/server/oauth/config";
 import { OrbitMark } from "@/components/shell/orbit-mark";
 import { Button } from "@/components/ui/button";
 import { decideAuthorization } from "./actions";
@@ -48,7 +49,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
             </>
           ) : (
             <>
-              <h1 className="font-display text-xl font-semibold">Allow {check.value.client.name} to read your Orbit data?</h1>
+              <h1 className="font-display text-xl font-semibold">Allow {check.value.client.name} to use your Orbit data?</h1>
               <p className="mt-2 text-sm text-muted-foreground">
                 Signed in as <span className="text-foreground">{session.user.email}</span>.
               </p>
@@ -59,8 +60,16 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
                   <li>your marks, class averages and GPA</li>
                   <li>your assignments, deadlines and recent updates</li>
                 </ul>
+                {check.value.scope.includes(MCP_PLAN_SCOPE) ? (
+                  <>
+                    <p className="mt-3 font-semibold">It will also be able to</p>
+                    <ul className="mt-1.5 list-disc space-y-1 pl-4 text-muted-foreground">
+                      <li>add tasks and reminders to your Orbit, and tick off tasks</li>
+                    </ul>
+                  </>
+                ) : null}
                 <p className="mt-3 text-muted-foreground">
-                  It can&apos;t change anything in Orbit, Qalam or the LMS, and never sees your NUST password. Disconnect it any time in Settings, under Connected apps.
+                  It can&apos;t change your marks, attendance or assignments, can&apos;t change anything in Qalam or the LMS, and never sees your NUST password. Disconnect it any time in Settings, under Connected apps.
                 </p>
                 {!prefs.dataConsentAt ? (
                   <p className="mt-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs">

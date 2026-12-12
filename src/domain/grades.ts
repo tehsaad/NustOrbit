@@ -194,3 +194,70 @@ export function classComparison(items: MarkItem[]): ClassComparison | null {
   if (youPct == null || classPct == null) return null;
   return { classPct, youPct, count: same.length };
 }
+
+// ── Qalam gradebook categories ─────────────────────────
+
+export type CategoryItem = MarkItem & { categoryName?: string | null; categoryWeightPct?: number | null; categoryShownPct?: number | null };
+
+export type CategoryRow = {
+  name: string;
+  /** Weight of the course as Qalam shows it ("Quizzes 10%"). */
+  weightPct: number | null;
+  /** Qalam's own total for the category, in course percentage points. */
+  shownPct: number | null;
+  graded: number;
+  total: number;
+  /** Your raw percentage on the graded items of this category. */
+  youPct: number | null;
+  /** Class average as a percentage, on the same graded items that have one. */
+  classPct: number | null;
+};
+
+export type CategoryBreakdown = {
+  rows: CategoryRow[];
+  /** Σ of Qalam's category totals: course points earned so far, as Qalam shows them. */
+  qalamPoints: number | null;
+  /** Σ weight of categories that have at least one graded item. */
+  gradedWeight: number;
+  /** Σ of every category weight Qalam lists. */
+  totalWeight: number;
+};
+
+/**
+ * Groups a course's assessments by their Qalam category. Only numbers Qalam
+ * published are used: category weights and totals are copied, and the two
+ * percentages are plain averages of marks that were actually given.
+ */
+export function categoryBreakdown(items: CategoryItem[]): CategoryBreakdown | null {
+  const groups = new Map<string, CategoryItem[]>();
+  for (const i of items) {
+    if (!i.categoryName) continue;
+    const list = groups.get(i.categoryName) ?? [];
+    list.push(i);
+    groups.set(i.categoryName, list);
+  }
+  if (groups.size === 0) return null;
+  const rows: CategoryRow[] = [];
+  let qalamPoints = 0;
+  let anyShown = false;
+  let gradedWeight = 0;
+  let totalWeight = 0;
+  for (const [name, list] of groups) {
+    const weightPct = list.find((i) => i.categoryWeightPct != null)?.categoryWeightPct ?? null;
+    const shownPct = list.find((i) => i.categoryShownPct != null)?.categoryShownPct ?? null;
+    const graded = list.filter((i) => isGraded(i) && i.maxMarks > 0);
+    const you = graded.length ? graded.reduce((s, i) => s + (i.obtainedMarks as number), 0) / graded.reduce((s, i) => s + i.maxMarks, 0) : null;
+    const withAvg = graded.filter((i) => typeof i.classAverage === "number");
+    const cls = withAvg.length ? withAvg.reduce((s, i) => s + (i.classAverage as number), 0) / withAvg.reduce((s, i) => s + i.maxMarks, 0) : null;
+    if (weightPct != null) {
+      totalWeight += weightPct;
+      if (graded.length) gradedWeight += weightPct;
+    }
+    if (shownPct != null && graded.length) {
+      qalamPoints += shownPct;
+      anyShown = true;
+    }
+    rows.push({ name, weightPct, shownPct, graded: graded.length, total: list.length, youPct: you != null ? round(you * 100) : null, classPct: cls != null ? round(cls * 100) : null });
+  }
+  return { rows, qalamPoints: anyShown ? round(qalamPoints) : null, gradedWeight: round(gradedWeight), totalWeight: round(totalWeight) };
+}

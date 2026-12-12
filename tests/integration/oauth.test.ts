@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { db } from "@/server/db";
-import { beginGoogleAuth, completeGoogleAuth, consumeOAuthState, googleAccessToken, pushEventToGoogle, syncGoogleCalendar } from "@/server/integrations/providers/google";
+import { beginGoogleAuth, completeGoogleAuth, consumeOAuthState, googleAccessToken, pushDeadlinesToGoogle, pushEventToGoogle, syncGoogleCalendar } from "@/server/integrations/providers/google";
 import { getCredential, putCredential } from "@/server/integrations/credentials";
 import { ProviderAuthError, ProviderConfigError } from "@/server/integrations/errors";
 import { makeUser } from "./helpers";
@@ -131,5 +131,64 @@ describe("Google Calendar sync", () => {
     // Externally owned events can't be pushed/overwritten.
     const ext = await db.calendarEvent.create({ data: { userId, title: "LMS", startsAt: new Date(), endsAt: new Date(), source: "LMS", readOnly: true } });
     await expect(pushEventToGoogle(conn, ext.id)).rejects.toThrow(/Only events created in Orbit/);
+  });
+});
+
+describe("Deadlines in Google Calendar", () => {
+  it("adds deadlines and quizzes with 2-day and 1-hour reminders, updates changes and removes finished ones", async () => {
+    const userId = await makeUser("gcal-deadlines");
+    const conn = await db.integrationConnection.create({ data: { userId, provider: "google-calendar", status: "CONNECTED" } });
+    await putCredential(conn.id, "oauth_access", "tok", new Date(Date.now() + 3600_000));
+    const course = await db.course.create({ data: { userId, name: "Data Structures", code: "CS-212" } });
+    const due = new Date(Date.now() + 3 * 86400_000);
+    const a = await db.assignment.create({ data: { userId, courseId: course.id, title: "Lab 9", dueAt: due, universityStatus: "NOT_SUBMITTED", source: "LMS" } });
+    await db.calendarEvent.create({ data: { userId, courseId: course.id, title: "Quiz 3", kind: "QUIZ", startsAt: due, endsAt: due, source: "LMS" } });
+    await db.assignment.create({ data: { userId, title: "Done one", dueAt: due, universityStatus: "SUBMITTED", source: "LMS" } });
+
+    const google: { id: string; summary: string; start: { dateTime: string }; end: { dateTime: string }; extendedProperties: { private: Record<string, string> }; reminders?: unknown }[] = [];
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL, init?: RequestInit) => {
+        const url = new URL(String(input));
+        const method = init?.method ?? "GET";
+        calls.push(method);
+        if (method === "GET") {
+          expect(url.searchParams.get("privateExtendedProperty")).toBe("orbitSource=deadlines");
+          return Response.json({ items: google.map((g) => ({ ...g, etag: '"1"', status: "confirmed" })) });
+        }
+        if (method === "POST") {
+          const body = JSON.parse(String(init!.body));
+          google.push({ ...body, id: `g${google.length + 1}` });
+          return Response.json({ ...body, id: `g${google.length}`, etag: '"1"' });
+        }
+        const id = decodeURIComponent(url.pathname.split("/").at(-1)!);
+        const i = google.findIndex((g) => g.id === id);
+        if (method === "DELETE") {
+          google.splice(i, 1);
+          return new Response(null, { status: 204 });
+        }
+        Object.assign(google[i], JSON.parse(String(init!.body)));
+        return Response.json({ ...google[i], etag: '"2"' });
+      }),
+    );
+
+    expect(await pushDeadlinesToGoogle(conn)).toEqual({ created: 2, updated: 0, removed: 0 });
+    expect(google.map((g) => g.summary).sort()).toEqual(["Due: CS-212: Lab 9", "Quiz: CS-212: Quiz 3"]);
+    expect(google[0].reminders).toEqual({ useDefault: false, overrides: [{ method: "popup", minutes: 2880 }, { method: "popup", minutes: 60 }] });
+
+    // Running again changes nothing; a moved deadline is updated; a submitted one is removed.
+    expect(await pushDeadlinesToGoogle(conn)).toEqual({ created: 0, updated: 0, removed: 0 });
+    await db.calendarEvent.updateMany({ where: { userId, title: "Quiz 3" }, data: { startsAt: new Date(due.getTime() + 86400_000), endsAt: new Date(due.getTime() + 86400_000 + 3600_000) } });
+    await db.assignment.update({ where: { id: a.id }, data: { universityStatus: "SUBMITTED" } });
+    expect(await pushDeadlinesToGoogle(conn)).toEqual({ created: 0, updated: 1, removed: 1 });
+    expect(google.map((g) => g.summary)).toEqual(["Quiz: CS-212: Quiz 3"]);
+
+    // Orbit's own copies are never imported back as Google events.
+    google[0] = { ...google[0] };
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ items: google.map((g) => ({ ...g, etag: '"3"', status: "confirmed" })) })));
+    await syncGoogleCalendar(conn);
+    expect(await db.calendarEvent.count({ where: { userId, source: "GOOGLE_CALENDAR" } })).toBe(0);
+    vi.unstubAllGlobals();
   });
 });

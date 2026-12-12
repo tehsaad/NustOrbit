@@ -50,6 +50,8 @@ model User {
   oauthStates   OAuthState[]
   syncRuns      SyncRun[]
   activity      ActivityEvent[]
+  alertLog      AlertLog[]
+  focusSessions FocusSession[]
   auditEvents   AuditEvent[]
 
   @@map("user")
@@ -168,6 +170,10 @@ model UserPreference {
   notifyPush             Boolean  @default(true)
   notifyEmail            Boolean  @default(false)
   defaultReminderMinutes Int      @default(60)
+  /// Sunday-evening summary of the week's pending work.
+  weeklyDigest           Boolean  @default(true)
+  /// "What did you learn today?" prompt after each class (opt-in).
+  classReflection        Boolean  @default(false)
   updatedAt              DateTime @updatedAt
 }
 
@@ -203,6 +209,7 @@ model Course {
   events      CalendarEvent[]
   tasks       Task[]
   notes       Note[]
+  focusSessions FocusSession[]
 
   @@unique([userId, source, externalId])
   @@index([userId, archived])
@@ -235,6 +242,11 @@ model Assessment {
   classAverage    Float?
   classAverageSrc DataSource?
   classHigh       Float?
+  /// The Qalam gradebook category this item sits in ("Quizzes"), its weight of the course and the
+  /// contribution Qalam itself shows for the whole category. Copied as shown; never computed.
+  categoryName      String?
+  categoryWeightPct Float?
+  categoryShownPct  Float?
   heldAt          DateTime?
   source          DataSource         @default(MANUAL)
   externalId      String?
@@ -510,6 +522,8 @@ model Task {
   syncedAt     DateTime?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
+
+  focusSessions FocusSession[]
 
   @@unique([userId, source, externalId])
   @@index([userId, status, dueAt])
@@ -813,4 +827,40 @@ model OAuthGrant {
   lastUsedAt       DateTime?
 
   @@index([userId])
+}
+
+// ───────────────────────── Alerts & focus ─────────────────────────
+
+/// One row per alert Orbit has sent to the browser (exam/quiz 2-day alerts, weekly digest,
+/// post-class prompt), so overlapping cron runs never send the same one twice.
+model AlertLog {
+  id     String   @id @default(cuid())
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key    String
+  sentAt DateTime @default(now())
+
+  @@unique([userId, key])
+}
+
+/// A timed study session (focus timer / lock-in mode). Counts towards the streak when completed.
+model FocusSession {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taskId        String?
+  task          Task?     @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  courseId      String?
+  course        Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  plannedMin    Int
+  focusedMin    Int       @default(0)
+  lockIn        Boolean   @default(false)
+  /// Times the student left the tab or window during lock-in.
+  leftCount     Int       @default(0)
+  completed     Boolean   @default(false)
+  startedAt     DateTime
+  endedAt       DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([userId, startedAt])
 }

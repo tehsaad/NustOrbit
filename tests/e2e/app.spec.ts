@@ -237,6 +237,37 @@ test("timetable and assignments are read-only; tasks and notes stay personal", a
   await expect(page.getByLabel("Title").filter({ visible: true })).toHaveValue("Untitled");
 });
 
+test("streak, milestones and a focus session with lock-in", async ({ page }) => {
+  await seed(async (q, userId) => {
+    await q(`INSERT INTO "Assignment" (id, "userId", "courseId", title, "dueAt", source, "universityStatus", "updatedAt") VALUES ('e2e-lab2', $1, 'e2e-dsa', 'Lab report 2', '2030-01-20T18:59:00Z', 'LMS', 'NOT_SUBMITTED', now())`, [userId]);
+  });
+  await signIn(page);
+  const main = page.locator("#main");
+  // The streak counts the task finished in the earlier test.
+  await page.goto("/tasks");
+  await expect(main.getByText("Study streak")).toBeVisible();
+  await expect(main.getByText(/^1 day/)).toBeVisible();
+
+  await page.goto("/assignments?filter=all");
+  await main.getByRole("button", { name: "Split into milestones" }).first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Add to Tasks" }).click();
+  await expect(page.getByText("3 milestones added to Tasks")).toBeVisible();
+  await page.goto("/tasks");
+  await expect(main.getByText(/^3\/3 Review, polish and submit: Lab report \d$/)).toBeVisible();
+
+  await page.goto("/focus");
+  await main.getByRole("button", { name: "15 min" }).click();
+  await main.getByLabel("Working on").selectOption({ index: 1 });
+  await main.getByRole("button", { name: /Start 15-minute lock-in/ }).click();
+  await expect(main.getByText(/^1[45]:\d\d$/)).toBeVisible();
+  // Leaving the tab (here: the window losing focus) stops the timer and shows a line to come back.
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await expect(main.getByText("You left the tab, so the timer stopped.")).toBeVisible();
+  await expect(main.getByText(/lock-in · left 1×/)).toBeVisible();
+  await main.getByRole("button", { name: "End early" }).click();
+  await expect(main.getByText("ended early")).toBeVisible();
+});
+
 test("calendar event, reminder and conflict-free views render", async ({ page }) => {
   await signIn(page);
   await page.goto("/calendar?view=month");
@@ -282,7 +313,7 @@ test("Claude connector: discovery, sign-in consent, token, a read-only tool call
   await page.getByLabel("Email").fill(ADMIN.email);
   await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Allow Claude test to read your Orbit data?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Allow Claude test to use your Orbit data?" })).toBeVisible();
   await page.getByRole("button", { name: "Allow" }).click();
   await page.waitForURL(/\/connector-callback\?/);
   const back = new URL(page.url());

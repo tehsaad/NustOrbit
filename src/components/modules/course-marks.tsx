@@ -1,4 +1,4 @@
-import { classComparison, computeStanding, gapToClassAverage } from "@/domain/grades";
+import { categoryBreakdown, classComparison, computeStanding, gapToClassAverage } from "@/domain/grades";
 import { SourceBadge } from "@/components/source-badge";
 import { MarksChart } from "./marks-chart";
 import { TargetPlanner } from "./target-planner";
@@ -10,6 +10,7 @@ import type { Assessment, Course } from "@/generated/prisma/client";
 export function CourseMarks({ course, assessments, defaultTarget }: { course: Course; assessments: Assessment[]; defaultTarget: number | null }) {
   const standing = computeStanding(assessments);
   const vsClass = classComparison(assessments);
+  const cats = categoryBreakdown(assessments);
   const graded = assessments.filter((a) => a.obtainedMarks != null).sort((a, b) => (a.heldAt?.getTime() ?? a.createdAt.getTime()) - (b.heldAt?.getTime() ?? b.createdAt.getTime()));
   const chart = graded.map((a) => ({ label: a.title.slice(0, 14), you: (a.obtainedMarks! / a.maxMarks) * 100, avg: a.classAverage != null ? (a.classAverage / a.maxMarks) * 100 : null }));
 
@@ -31,6 +32,41 @@ export function CourseMarks({ course, assessments, defaultTarget }: { course: Co
         <Metric label="Earned contribution" value={`${standing.earnedPoints} pts`} hint="of the 100-point course total" />
         <Metric label="Remaining weight" value={`${standing.remainingWeight}%`} hint={standing.maxAttainablePct != null ? `max attainable ${standing.maxAttainablePct}%` : "add weights to plan"} />
       </dl>
+
+      {cats ? (
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[560px] text-sm">
+            <thead>
+              <tr className="border-b text-left text-xs text-muted-foreground">
+                <th className="py-2 font-normal">Qalam category</th>
+                <th className="py-2 font-normal">Weight</th>
+                <th className="py-2 font-normal">Qalam total</th>
+                <th className="py-2 font-normal">Graded</th>
+                <th className="py-2 font-normal">You</th>
+                <th className="py-2 font-normal">Class avg</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cats.rows.map((r) => (
+                <tr key={r.name} className="border-b last:border-0">
+                  <td className="py-1.5 font-medium">{r.name}</td>
+                  <td className="py-1.5 tabular-nums">{r.weightPct != null ? `${r.weightPct}%` : "—"}</td>
+                  <td className="py-1.5 tabular-nums">{r.shownPct != null && r.graded ? `${r.shownPct} pts` : "—"}</td>
+                  <td className="py-1.5 tabular-nums text-muted-foreground">
+                    {r.graded}/{r.total}
+                  </td>
+                  <td className="py-1.5 tabular-nums">{pct(r.youPct)}</td>
+                  <td className={cn("py-1.5 tabular-nums", r.youPct != null && r.classPct != null && (r.youPct >= r.classPct ? "text-success" : "text-destructive"))}>{r.classPct != null ? pct(r.classPct) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Weights and totals exactly as Qalam shows them.
+            {cats.qalamPoints != null ? ` Qalam total so far: ${cats.qalamPoints} of ${cats.gradedWeight} graded points (${cats.totalWeight}% of the course listed).` : ""}
+          </p>
+        </div>
+      ) : null}
 
       {standing.warnings.length ? (
         <ul className="mt-3 space-y-1 text-xs text-warning">
@@ -81,7 +117,7 @@ export function CourseMarks({ course, assessments, defaultTarget }: { course: Co
                     </td>
                     <td className="py-2 tabular-nums">{a.obtainedMarks != null ? `${a.obtainedMarks}/${a.maxMarks}` : <span className="text-muted-foreground">pending/{a.maxMarks}</span>}</td>
                     <td className="py-2 tabular-nums">{pct(p)}</td>
-                    <td className="py-2 tabular-nums">{a.weightPct != null ? `${a.weightPct}%` : "—"}</td>
+                    <td className="py-2 tabular-nums">{a.weightPct != null ? `${a.weightPct}%` : a.categoryName && a.categoryWeightPct != null ? <span className="text-muted-foreground" title={`${a.categoryName} is ${a.categoryWeightPct}% of the course on Qalam`}>{a.categoryName} {a.categoryWeightPct}%</span> : "—"}</td>
                     <td className="py-2 tabular-nums">{contrib != null ? `${contrib.toFixed(2)} pts` : "—"}</td>
                     <td className="py-2 tabular-nums">
                       {a.classAverage != null ? a.classAverage : "—"}
