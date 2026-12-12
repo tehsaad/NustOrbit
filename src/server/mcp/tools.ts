@@ -13,6 +13,8 @@ import { daysUntil } from "@/domain/alerts";
 import { progressFor } from "@/server/queries/productivity";
 import { NOTIFY_KINDS } from "@/domain/activity";
 import { pct } from "@/lib/format";
+import { upcomingClassPosts } from "@/server/class-hub";
+import { KIND_LABEL, courseText, postWhen, type PostKind } from "@/domain/class-hub";
 
 /**
  * The connector's answers, as short plain text. Each function takes the user
@@ -212,7 +214,7 @@ export async function alertsText(userId: string, args: { hours?: number }, now =
   const hours = Math.min(Math.max(args.hours ?? 48, 1), 168);
   const until = new Date(now.getTime() + hours * 3600_000);
   const today = dayBounds(now, tz);
-  const [exams, due, overdue, reminders, tasks, overdueTasks, unseen, progress, classChanges, unpaid] = await Promise.all([
+  const [exams, due, overdue, reminders, tasks, overdueTasks, unseen, progress, classChanges, unpaid, crNotices] = await Promise.all([
     db.calendarEvent.findMany({ where: { userId, kind: { in: ["QUIZ", "EXAM"] }, startsAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { startsAt: "asc" }, take: 20 }),
     db.assignment.findMany({ where: { userId, universityStatus: { notIn: ["SUBMITTED", "GRADED"] }, dueAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { dueAt: "asc" }, take: 20 }),
     db.assignment.count({ where: { userId, universityStatus: { notIn: ["SUBMITTED", "GRADED"] }, dueAt: { lt: now }, personalStatus: { not: "DONE" } } }),
@@ -221,20 +223,22 @@ export async function alertsText(userId: string, args: { hours?: number }, now =
     db.task.count({ where: { userId, status: { not: "DONE" }, dueAt: { lt: now } } }),
     db.activityEvent.count({ where: { userId, seenAt: null, kind: { in: [...NOTIFY_KINDS] } } }),
     progressFor(userId, tz, now),
-    db.classSession.findMany({ where: { userId, source: "QALAM", startsAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { startsAt: "asc" }, take: 20 }),
+    db.classSession.findMany({ where: { userId, source: { in: ["QALAM", "CLASS_HUB"] }, startsAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { startsAt: "asc" }, take: 20 }),
     db.invoice.findMany({ where: { userId, state: "UNPAID", OR: [{ dueDate: null }, { dueDate: { lte: until } }] }, orderBy: { dueDate: "asc" }, take: 10 }),
+    db.classPost.findMany({ where: { kind: "NOTICE", hiddenAt: null, createdAt: { gte: new Date(now.getTime() - 48 * 3600_000) }, hub: { members: { some: { userId } } } }, include: { hub: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 5 }),
   ]);
   const lines = [`Alerts for the next ${hours} hours (now ${when(now, tz)}, ${tz}). Only dates Orbit actually has; nothing is predicted.`];
   for (const e of exams) lines.push(`- ${e.kind === "QUIZ" ? "Quiz" : "Exam"}: ${e.title} (${short(e.course)}) ${when(e.startsAt, tz)}, ${daysLabel(daysUntil(e.startsAt, now, tz))}.`);
   for (const c of classChanges)
-    lines.push(`- ${c.status === "CANCELLED" ? "Cancelled class" : "Make-up/rescheduled class"}: ${c.title ?? short(c.course)} (${short(c.course)}) ${when(c.startsAt, tz)}${c.room ? `, ${c.room}` : ""}, as a Qalam notice said.`);
+    lines.push(`- ${c.status === "CANCELLED" ? "Cancelled class" : "Make-up/rescheduled class"}: ${c.title ?? short(c.course)} (${short(c.course)}) ${when(c.startsAt, tz)}${c.room ? `, ${c.room}` : ""}, ${c.source === "CLASS_HUB" ? "as the class representative posted" : "as a Qalam notice said"}.`);
+  for (const n of crNotices) lines.push(`- Class representative notice in ${n.hub.name}: ${n.title}${n.body ? `. ${n.body.slice(0, 200)}` : ""} (posted ${when(n.createdAt, tz)}).`);
   for (const i of unpaid) lines.push(`- Unpaid ${i.category === "MESS" ? "mess" : "fee"} invoice ${i.challanId}${i.amount != null ? ` (Rs ${i.amount.toLocaleString("en-PK")})` : ""}${i.dueDate ? `, due ${fmt(i.dueDate, tz, { weekday: "short", day: "numeric", month: "short" })}${i.dueDate < now ? " (past due)" : ""}` : ""}.`);
   for (const a of due) lines.push(`- Deadline: ${a.title} (${short(a.course)}) due ${when(a.dueAt!, tz)}, not submitted yet.`);
   for (const r of reminders) lines.push(`- Reminder${r.remindAt < now ? " (due now)" : ""}: ${r.title}${r.body ? `. ${r.body}` : ""}, ${when(r.remindAt < now ? now : r.remindAt, tz)}.`);
   for (const t of tasks) lines.push(`- Task: ${t.title}${t.course ? ` (${short(t.course)})` : ""} due ${when(t.dueAt!, tz)}.`);
   if (overdue) lines.push(`- ${overdue} assignment${overdue === 1 ? " is" : "s are"} overdue and not submitted.`);
   if (overdueTasks) lines.push(`- ${overdueTasks} task${overdueTasks === 1 ? " is" : "s are"} past due.`);
-  if (unseen) lines.push(`- ${unseen} new update${unseen === 1 ? "" : "s"} (marks, assignments, Qalam notices or class changes) the student hasn't seen (ask whats_new).`);
+  if (unseen) lines.push(`- ${unseen} new update${unseen === 1 ? "" : "s"} (marks, assignments, Qalam notices, class changes or class representative posts) the student hasn't seen (ask whats_new).`);
   const s = progress.streak;
   if (s.current && !s.today && now >= new Date(today.start.getTime() + 18 * 3600_000)) lines.push(`- Study streak of ${s.current} day${s.current === 1 ? "" : "s"} ends at midnight unless they finish a task or focus session today.`);
   if (lines.length === 1) lines.push("Nothing needs the student's attention in this window. Don't send a message.");
@@ -390,6 +394,28 @@ export async function feesText(userId: string): Promise<string> {
         (i) =>
           `- ${i.category === "MESS" ? "Mess" : "Fee"} ${i.challanId}${i.type ? ` (${i.type})` : ""}${i.term ? `, ${i.term}` : ""}: ${i.amount != null ? `Rs ${i.amount.toLocaleString("en-PK")}` : "amount not shown"}, due ${day(i.dueDate)}, ${i.statusText ?? i.state.toLowerCase()}${i.paidDate ? `, paid ${day(i.paidDate)}` : ""}${i.scholarshipPct ? `, scholarship ${i.scholarshipPct}%` : ""}`,
       ),
+    ],
+    DEFAULT_CHARS,
+  );
+}
+
+// 17. get_class_posts — what class representatives posted in the student's class hubs
+export async function classPostsText(userId: string, args: { days?: number }, now = new Date()): Promise<string> {
+  const tz = (await getPrefs(userId)).timezone;
+  const days = Math.min(Math.max(args.days ?? 14, 1), 60);
+  const hubs = await db.classMember.count({ where: { userId } });
+  if (hubs === 0) return "The student isn't in any class hub. Their class representative can share a join code; they join at /class in Orbit.";
+  const posts = await upcomingClassPosts(userId, now, new Date(now.getTime() + days * 86400_000));
+  if (posts.length === 0) return `No class representative posts for the next ${days} days.`;
+  return fit(
+    [
+      `Class representative posts (real dates the CR announced, not predictions), next ${days} days:`,
+      ...posts.map((p) => {
+        const kind = p.kind as PostKind;
+        const course = courseText(p);
+        const whenLine = postWhen({ ...p, kind }, tz);
+        return `- [${p.hub.name}] ${KIND_LABEL[kind]}${course ? ` (${course})` : ""}: ${p.title}${whenLine ? `, ${whenLine}` : ""}${p.body ? `. ${p.body.slice(0, 300)}` : ""}`;
+      }),
     ],
     DEFAULT_CHARS,
   );

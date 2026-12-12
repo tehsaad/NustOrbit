@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { log } from "@/server/log";
 import { MCP_PLAN_SCOPE } from "@/server/oauth/config";
-import { addReminder, addTask, alertsText, assignmentsText, attendanceText, completeTask, consentBlock, courseInfoText, examsText, feesText, gpaText, marksText, noticesText, overviewText, tasksText, timetableText, whatsNewText } from "./tools";
+import { addReminder, addTask, alertsText, classPostsText, assignmentsText, attendanceText, completeTask, consentBlock, courseInfoText, examsText, feesText, gpaText, marksText, noticesText, overviewText, tasksText, timetableText, whatsNewText } from "./tools";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 const PLANNING = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
@@ -147,6 +147,17 @@ export function createOrbitMcpServer(userId: string, scopes: string[] = []): Mcp
       annotations: READ_ONLY,
     },
     async (a) => answer("get_notices", userId, () => noticesText(userId, a)),
+  );
+
+  server.registerTool(
+    "get_class_posts",
+    {
+      title: "Class representative posts",
+      description: "What the student's class representatives posted in their Orbit class hubs: makeup classes, cancelled classes, quiz and test dates, and notices, soonest first. These are dates the CR announced. Use for \"did the CR post anything?\" or \"is there a makeup class this week?\".",
+      inputSchema: z.object({ days: z.number().int().min(1).max(60).optional().describe("How many days ahead. Default 14.") }),
+      annotations: READ_ONLY,
+    },
+    async (a) => answer("get_class_posts", userId, () => classPostsText(userId, a)),
   );
 
   server.registerTool(

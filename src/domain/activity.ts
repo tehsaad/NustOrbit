@@ -38,7 +38,7 @@ export type InvoiceSnap = { key: string; source: Source; challanId: string; cate
 
 export type Snapshot = { marks: MarkSnap[]; assignments: AssignmentSnap[]; grades: GradeSnap[]; notices?: NoticeSnap[]; sessions?: SessionSnap[]; invoices?: InvoiceSnap[] };
 
-export type ActivityKind = "NEW_MARK" | "MARK_CHANGED" | "NEW_ASSIGNMENT" | "SUBMISSION_CHANGED" | "GRADE_POSTED" | "NEW_NOTICE" | "CLASS_CHANGED" | "INVOICE_POSTED";
+export type ActivityKind = "NEW_MARK" | "MARK_CHANGED" | "NEW_ASSIGNMENT" | "SUBMISSION_CHANGED" | "GRADE_POSTED" | "NEW_NOTICE" | "CLASS_CHANGED" | "INVOICE_POSTED" | "CLASS_POST";
 
 export type ActivityDraft = { kind: ActivityKind; source: Source; courseId: string | null; entityKey: string; title: string; detail: string | null; url: string };
 
@@ -184,7 +184,7 @@ export function diffSnapshots(before: Snapshot, after: Snapshot, tz = "Asia/Kara
 
 /** One push/notification line summarising a batch. */
 /** Only these reach the phone: marks uploaded or changed, official grades, and new assignments. Submission updates stay in the feed. */
-export const NOTIFY_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED", "NEW_ASSIGNMENT", "NEW_NOTICE", "CLASS_CHANGED", "INVOICE_POSTED"]);
+export const NOTIFY_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED", "NEW_ASSIGNMENT", "NEW_NOTICE", "CLASS_CHANGED", "INVOICE_POSTED", "CLASS_POST"]);
 const MARK_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED"]);
 
 /** One notification for a sync's notifiable updates, or null when there are none. */
