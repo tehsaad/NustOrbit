@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, CircleDashed, Download, KeyRound, Link2, LogIn, RefreshCw, ShieldAlert, Unplug } from "lucide-react";
+import { CheckCircle2, CircleDashed, Download, KeyRound, Link2, LogIn, Puzzle, RefreshCw, ShieldAlert, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { FormDialog, SubmitButton, TextField, useFormAction } from "@/components/forms";
@@ -161,9 +161,14 @@ export function IntegrationCard({
         <div className="mt-3 flex flex-wrap gap-2">
           {def.id === "lms" ? (
             <>
+              <Button asChild size="sm" variant={connected ? "outline" : "default"}>
+                <Link href="/integrations/extension">
+                  <Puzzle /> Browser extension
+                </Link>
+              </Button>
               <FormDialog
                 trigger={
-                  <Button size="sm" variant={connected ? "outline" : "default"}>
+                  <Button size="sm" variant="ghost">
                     <LogIn /> {connected ? "Reconnect account" : "Connect NUST account"}
                   </Button>
                 }

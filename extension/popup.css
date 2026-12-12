@@ -1,0 +1,24 @@
+body { width: 300px; margin: 0; padding: 12px 14px; font: 13px/1.45 system-ui, sans-serif; color: #111827; }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; }
+p { margin: 6px 0; }
+button { width: 100%; margin-top: 6px; padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; font: inherit; cursor: pointer; }
+button.primary { background: #111827; border-color: #111827; color: #fff; }
+button:disabled { opacity: .6; cursor: default; }
+input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
+details { margin-top: 10px; }
+summary { cursor: pointer; color: #4b5563; }
+.muted { color: #4b5563; }
+.small { font-size: 12px; }
+.row { margin-top: 8px; font-size: 12px; }
+a { color: #1d4ed8; }
+.warn { margin: 6px 0; padding-left: 16px; color: #92400e; font-size: 12px; }
+#message { min-height: 1em; color: #b42318; }
+@media (prefers-color-scheme: dark) {
+  body { background: #111827; color: #f3f4f6; }
+  .muted, summary { color: #9ca3af; }
+  button { background: #1f2937; border-color: #374151; color: #f3f4f6; }
+  button.primary { background: #f3f4f6; border-color: #f3f4f6; color: #111827; }
+  input { background: #1f2937; border-color: #374151; color: #f3f4f6; }
+  a { color: #93c5fd; }
+  .warn { color: #fcd34d; }
+}

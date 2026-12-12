@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orbit LMS Sync</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header><img src="icons/icon48.png" alt="" width="22" height="22" /> <strong>Orbit LMS Sync</strong></header>
+
+    <section id="unpaired" hidden>
+      <p>Pair this browser with your Orbit account. Orbit then gets your LMS assignments, quizzes, submission status and grades whenever you have the LMS open.</p>
+      <button id="open-pair" class="primary">Pair with Orbit</button>
+      <details>
+        <summary>Paste a code instead</summary>
+        <input id="code" type="password" placeholder="orbx_…" autocomplete="off" />
+        <button id="paste">Pair</button>
+      </details>
+    </section>
+
+    <section id="paired" hidden>
+      <p class="muted">Paired with <span id="account"></span></p>
+      <p id="last" class="muted"></p>
+      <ul id="warnings" class="warn" hidden></ul>
+      <button id="sync" class="primary">Sync now</button>
+      <p class="muted small">Syncs by itself at most every few hours while an LMS tab is open. Nothing runs when the LMS is closed.</p>
+      <div class="row"><a id="open-orbit" href="#">Open Orbit</a> · <a id="unpair" href="#">Unpair</a></div>
+    </section>
+
+    <p id="message" role="status"></p>
+    <script src="popup.js"></script>
+  </body>
+</html>

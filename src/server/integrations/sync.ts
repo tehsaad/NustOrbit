@@ -20,7 +20,7 @@ const RUN_TIMEOUT_MS = 90_000;
  * - status bookkeeping (SyncRun + connection.lastSyncAt/lastSuccessAt/lastError),
  * - auth failures moving the connection to NEEDS_REAUTH (pausing future syncs).
  */
-export async function runSync(connection: IntegrationConnection, trigger: "manual" | "cron" | "connect", handler: SyncHandler) {
+export async function runSync(connection: IntegrationConnection, trigger: "manual" | "cron" | "connect" | "extension", handler: SyncHandler) {
   const now = new Date();
   // University records are copied into Orbit only once the student has allowed it.
   if (CONSENT_PROVIDERS.has(connection.provider) && !(await hasDataConsent(connection.userId))) {

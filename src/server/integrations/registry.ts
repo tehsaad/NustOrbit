@@ -52,7 +52,7 @@ export const PROVIDERS: ProviderDefinition[] = [
     capabilities: ["courses", "deadlines", "assignments", "quizzes", "grades", "submissions", "events.read"],
     availability: "available",
     note:
-      "Sign in with your NUST LMS username and password: Orbit exchanges them once for an access token via Moodle's official mobile login (login/token.php) and stores only the encrypted token. Brings in courses, assignments, grades, submission status and deadlines. Needs LMS_LEGACY_TLS=1 (NUST's server uses outdated TLS). Alternatives that need no password: paste a calendar export link or upload an .ics file (deadlines only).",
+      "Recommended: the Orbit browser extension. Sign in to the LMS in your browser as usual and the extension sends your own assignments, submission status, quizzes, grades and calendar to Orbit (no LMS password is stored). Alternatives: paste a calendar export link or upload an .ics file (deadlines only). NUST has switched off Moodle app sign-in, so the username/password option only works if that changes.",
     docs: "https://docs.moodle.org/en/Calendar_export",
   },
   {

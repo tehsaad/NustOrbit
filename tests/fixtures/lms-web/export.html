@@ -1,0 +1,11 @@
+<!DOCTYPE html><html><head><title>Export calendar | LMS</title></head><body>
+<form autocomplete="off" action="https://lms.example.edu/calendar/export.php" method="post" accept-charset="utf-8" id="mform1" class="mform">
+<input name="sesskey" type="hidden" value="AbC123xyz" />
+<input name="_qf__core_calendar_export_form" type="hidden" value="1" />
+<input type="radio" name="events[exportevents]" id="id_events_exportevents_all" value="all" />
+<input type="radio" name="events[exportevents]" id="id_events_exportevents_courses" value="courses" checked="checked" />
+<input type="radio" name="period[timeperiod]" id="id_period_timeperiod_weeknow" value="weeknow" checked="checked" />
+<input type="radio" name="period[timeperiod]" id="id_period_timeperiod_recentupcoming" value="recentupcoming" />
+<input type="submit" class="btn btn-primary" name="export" id="id_export" value="Export" />
+<input type="submit" class="btn btn-secondary" name="generateurl" id="id_generateurl" value="Get calendar URL" />
+</form></body></html>
