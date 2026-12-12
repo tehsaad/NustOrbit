@@ -6,6 +6,7 @@ import { db } from "@/server/db";
 import { getAttendancePolicy, getPrefs } from "@/server/prefs";
 import { attendanceOutlook, summarizeAttendance } from "@/domain/attendance";
 import { PageHeader } from "@/components/page-header";
+import { QalamDownNote } from "@/components/qalam-status";
 import { EmptyState } from "@/components/empty-state";
 import { SourceBadge } from "@/components/source-badge";
 import { Progress } from "@/components/ui/progress";
@@ -40,6 +41,7 @@ export default async function AttendancePage() {
           )
         }
       />
+      <QalamDownNote userId={user.id} />
       {courses.length === 0 ? (
         <EmptyState icon={UserCheck} title="No courses yet" description="Attendance appears here once Orbit has synced it from Qalam." />
       ) : (

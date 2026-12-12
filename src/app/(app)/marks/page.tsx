@@ -5,11 +5,13 @@ import { db } from "@/server/db";
 import { getPrefs } from "@/server/prefs";
 import { gpaCourseKey, loadGpa } from "@/server/queries/gpa";
 import { PageHeader } from "@/components/page-header";
+import { QalamDownNote } from "@/components/qalam-status";
 import { EmptyState } from "@/components/empty-state";
 import { SectionCard } from "@/components/section-card";
 import { SourceBadge } from "@/components/source-badge";
 import { CourseMarks } from "@/components/modules/course-marks";
 import { GpaPlanner } from "@/components/modules/gpa-planner";
+import { GpaGate } from "@/components/privacy/gpa-lock";
 import { Badge } from "@/components/ui/badge";
 import { courseLabel } from "@/lib/format";
 
@@ -35,6 +37,7 @@ export default async function MarksPage() {
         title="Marks"
         description="Marks and grades exactly as your teachers publish them on Qalam and the LMS. Orbit can't change them."
       />
+      <QalamDownNote userId={user.id} />
       {courses.length === 0 ? (
         <EmptyState icon={BookOpen} title="No marks yet" description="Marks appear here once your teachers publish them on Qalam or the LMS." />
       ) : (
@@ -42,6 +45,7 @@ export default async function MarksPage() {
       )}
 
       <SectionCard title="Official grades, semester GPA & CGPA">
+        <GpaGate>
         {grades.length === 0 ? (
           <p className="text-sm text-muted-foreground">Official grades and your GPA appear here once results are published on Qalam.</p>
         ) : (
@@ -101,10 +105,13 @@ export default async function MarksPage() {
             </div>
           </div>
         )}
+        </GpaGate>
       </SectionCard>
 
       <SectionCard title="GPA planner">
-        <GpaPlanner recorded={gpaInputs} planned={planned} scaleText={gpa.scaleText} repeatPolicy={repeatPolicy} />
+        <GpaGate>
+          <GpaPlanner recorded={gpaInputs} planned={planned} scaleText={gpa.scaleText} repeatPolicy={repeatPolicy} />
+        </GpaGate>
       </SectionCard>
     </div>
   );

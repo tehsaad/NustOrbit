@@ -12,6 +12,7 @@ import { SectionCard, Muted } from "@/components/section-card";
 import { ConnectPrompt } from "@/components/connect-prompt";
 import { SourceBadge, SuggestedBadge } from "@/components/source-badge";
 import { FreshnessBadge } from "@/components/freshness-badge";
+import { QalamDownNote } from "@/components/qalam-status";
 import { Countdown } from "@/components/live-clock";
 import { Skeleton } from "@/components/ui/skeleton";
 import { courseLabel, fmtDateTime } from "@/lib/format";
@@ -99,6 +100,7 @@ export default async function OverviewPage() {
         </div>
       ) : null}
 
+      {uniConnections > 0 ? <QalamDownNote userId={user.id} /> : null}
       {uniConnections > 0 ? <LmsStatusBanner userId={user.id} /> : null}
 
       {!hasAcademicData ? (

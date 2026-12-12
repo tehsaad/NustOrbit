@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Orbit · saved copy</title>
+<link rel="icon" href="/icon.svg">
+<!--
+  Orbit's offline view. The service worker keeps this file on the device and
+  shows it when a page can't load (no internet, Orbit or Qalam down). It reads
+  only the copy saved on this device (localStorage "orbit-offline-v1", written
+  by src/lib/offline-copy.ts) and never sends anything anywhere. The CGPA lock
+  matches src/lib/gpa-lock.ts.
+-->
+<style>
+  :root{--bg:#0e1538;--card:#17205a;--line:#2a356f;--fg:#eef1ff;--muted:#aab3dd;--accent:#ffb020;--ok:#3ccf91;--warn:#ffb020;--bad:#ff6b6b;color-scheme:dark}
+  @media (prefers-color-scheme:light){:root{--bg:#f6f1e7;--card:#fffdf8;--line:#e6dccb;--fg:#18204a;--muted:#5d6488;--accent:#c97c00;--ok:#13824f;--warn:#a96500;--bad:#c62828;color-scheme:light}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);line-height:1.45;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  main{max-width:760px;margin:0 auto;padding:16px}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px}
+  h1{font-size:1.35rem;margin:0;flex:1}
+  h2{font-size:1rem;margin:0 0 8px}
+  .banner{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 14px;margin-bottom:12px;font-size:.9rem}
+  .banner strong{color:var(--accent)}
+  .card{border:1px solid var(--line);background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px}
+  .muted{color:var(--muted);font-size:.85rem}
+  ul{list-style:none;margin:0;padding:0}
+  li{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line)}
+  li:first-child{border-top:0}
+  .grow{flex:1;min-width:0}
+  .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+  button,.btn{font:inherit;font-weight:600;border:0;border-radius:999px;padding:.5rem 1rem;background:var(--accent);color:#18204a;cursor:pointer;text-decoration:none;display:inline-block}
+  .ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+  details{border-top:1px solid var(--line);padding:6px 0}
+  details:first-of-type{border-top:0}
+  summary{cursor:pointer;font-weight:600}
+  .day{font-weight:600;margin-top:8px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .empty{text-align:center;padding:40px 16px}
+  .lock{text-align:center;padding:12px;border:1px dashed var(--line);border-radius:12px}
+</style>
+</head>
+<body>
+<main id="app"><div class="empty"><h1>Orbit</h1><p class="muted">Loading your saved copy…</p></div></main>
+<script>
+(function () {
+  "use strict";
+  var KEY = "orbit-offline-v1", LOCK_KEY = "orbit-gpa-lock", UNLOCK_KEY = "orbit-gpa-unlocked-until", UNLOCK_MS = 5 * 60000;
+  var app = document.getElementById("app");
+  var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === "class") n.className = attrs[k];
+      else if (k === "onclick") n.addEventListener("click", attrs[k]);
+      else n.setAttribute(k, attrs[k]);
+    }
+    (kids || []).forEach(function (c) { if (c != null) n.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c); });
+    return n;
+  }
+  function read(store, key) { try { return store.getItem(key); } catch (e) { return null; } }
+
+  var saved = null;
+  try { saved = JSON.parse(read(localStorage, KEY) || "null"); } catch (e) { saved = null; }
+  var d = saved && saved.data && saved.data.v === 1 ? saved.data : null;
+  var tz = (d && d.tz) || "Asia/Karachi";
+
+  function fmt(iso, opts) {
+    if (!iso) return "—";
+    try { return new Date(iso).toLocaleString("en-GB", Object.assign({ timeZone: tz }, opts)); } catch (e) { return new Date(iso).toLocaleString(); }
+  }
+  var dateTime = function (iso) { return fmt(iso, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); };
+  function ago(iso) {
+    if (!iso) return "never";
+    var m = Math.floor((Date.now() - Date.parse(iso)) / 60000);
+    if (m < 1) return "just now";
+    if (m < 60) return m + " min ago";
+    if (m < 1440) return Math.floor(m / 60) + " h ago";
+    return Math.floor(m / 1440) + " days ago";
+  }
+  function todayIndex() {
+    try { return DAYS.indexOf(new Date().toLocaleDateString("en-US", { weekday: "long", timeZone: tz })); } catch (e) { return new Date().getDay(); }
+  }
+
+  /* ---------- CGPA lock (same keys as src/lib/gpa-lock.ts) ---------- */
+  function lockSettings() { try { return JSON.parse(read(localStorage, LOCK_KEY) || "null"); } catch (e) { return null; } }
+  function unlocked() { return Number(read(sessionStorage, UNLOCK_KEY) || 0) > Date.now(); }
+  function fromB64u(s) { var b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)); var a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  function unlock() {
+    var s = lockSettings();
+    var done = function (ok) { if (ok) { try { sessionStorage.setItem(UNLOCK_KEY, String(Date.now() + UNLOCK_MS)); } catch (e) {} render(); } };
+    if (!s || s.method === "tap") return done(true);
+    if (s.method === "native") {
+      var p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.OrbitBiometric;
+      if (!p) return;
+      p.verify({ title: "Show your CGPA", subtitle: "Use your fingerprint or screen lock" }).then(function (r) { done(r && r.verified); }, function () {});
+      return;
+    }
+    if (s.method === "webauthn" && s.credentialId && navigator.credentials) {
+      navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: "public-key", id: fromB64u(s.credentialId) }], userVerification: "required", timeout: 60000 } })
+        .then(function (c) { done(Boolean(c)); }, function () {});
+    }
+  }
+
+  /* ---------- sections ---------- */
+  function section(title, kids, note) { return el("section", { class: "card" }, [el("h2", null, [title])].concat(kids, note ? [el("p", { class: "muted" }, [note])] : [])); }
+
+  function timetable() {
+    if (!d.timetable.length) return section("Timetable", [el("p", { class: "muted" }, ["No classes saved."])]);
+    var t = todayIndex(), order = [];
+    for (var i = 0; i < 7; i++) order.push((t + i) % 7);
+    var kids = [];
+    order.forEach(function (day, i) {
+      var slots = d.timetable.filter(function (s) { return s.day === day; });
+      if (!slots.length) return;
+      kids.push(el("div", { class: "day" }, [i === 0 ? "Today · " + DAYS[day] : i === 1 ? "Tomorrow · " + DAYS[day] : DAYS[day]]));
+      kids.push(el("ul", null, slots.map(function (s) {
+        return el("li", null, [el("span", { class: "num" }, [s.start + "–" + s.end]), el("span", { class: "grow" }, [s.title]), s.room ? el("span", { class: "muted" }, [s.room]) : null]);
+      })));
+    });
+    return section("Timetable", kids, "Your weekly timetable as last synced. Makeup or cancelled classes after that aren't shown.");
+  }
+
+  function exams() {
+    if (!d.exams.length) return null;
+    return section("Upcoming exams and quizzes", [el("ul", null, d.exams.map(function (e) {
+      return el("li", null, [el("span", { class: "grow" }, [e.title, e.course ? el("span", { class: "muted" }, [" · " + e.course]) : null]), el("span", { class: "num muted" }, [dateTime(e.startsAt)])]);
+    }))]);
+  }
+
+  function assignments() {
+    var now = Date.now();
+    var list = d.assignments.filter(function (a) { return a.status !== "SUBMITTED" && a.status !== "GRADED"; });
+    if (!list.length) return section("Assignments", [el("p", { class: "muted" }, ["Nothing pending in the saved copy."])]);
+    return section("Assignments not submitted", [el("ul", null, list.map(function (a) {
+      var late = a.dueAt && Date.parse(a.dueAt) < now;
+      return el("li", null, [el("span", { class: "grow" }, [a.title, a.course ? el("span", { class: "muted" }, [" · " + a.course]) : null]), el("span", { class: "num " + (late ? "bad" : "muted") }, [a.dueAt ? (late ? "was due " : "due ") + dateTime(a.dueAt) : "no due date"])]);
+    }))], "Submission status as last synced. Check the LMS before assuming something is still open.");
+  }
+
+  function attendance() {
+    if (!d.attendance.length) return null;
+    return section("Attendance", [el("ul", null, d.attendance.map(function (a) {
+      var cls = a.pct == null || a.thresholdPct == null ? "" : a.pct >= a.thresholdPct ? "ok" : "bad";
+      return el("li", null, [el("span", { class: "grow" }, [a.course]), el("span", { class: "num muted" }, [a.attended + "/" + a.total]), el("span", { class: "num " + cls }, [a.pct == null ? "—" : a.pct + "%"])]);
+    }))]);
+  }
+
+  function marks() {
+    if (!d.marks.length) return null;
+    return section("Marks", d.marks.map(function (c) {
+      return el("details", null, [el("summary", null, [c.course + " (" + c.items.length + ")"]), el("ul", null, c.items.map(function (m) {
+        return el("li", null, [el("span", { class: "grow" }, [m.title, el("span", { class: "muted" }, [" · " + String(m.category).toLowerCase()])]), el("span", { class: "num" }, [(m.obtained == null ? "—" : m.obtained) + " / " + m.max]), m.average != null ? el("span", { class: "num muted" }, ["avg " + m.average]) : null]);
+      }))]);
+    }));
+  }
+
+  function gpa() {
+    var g = d.gpa;
+    if (!g || (g.cgpa == null && !g.terms.length)) return null;
+    var s = lockSettings();
+    if (s && !unlocked()) {
+      return section("CGPA and GPA", [el("div", { class: "lock" }, [el("p", { class: "muted" }, ["Hidden on this device."]), el("button", { class: "ghost", onclick: unlock }, [s.method === "tap" ? "Show" : "Unlock with fingerprint"])])]);
+    }
+    var kids = [el("p", null, ["CGPA ", el("strong", null, [g.cgpa == null ? "—" : g.cgpa.toFixed(2)]), g.credits ? el("span", { class: "muted" }, [" over " + g.credits + " credit hours"]) : null])];
+    if (g.terms.length) kids.push(el("ul", null, g.terms.map(function (t) { return el("li", null, [el("span", { class: "grow" }, [t.term]), el("span", { class: "num" }, ["SGPA " + (t.sgpa == null ? "—" : t.sgpa.toFixed(2))])]); })));
+    return section("CGPA and GPA", kids, "From recorded grades. Your official CGPA is the one on your transcript.");
+  }
+
+  function render() {
+    app.textContent = "";
+    var online = navigator.onLine !== false;
+    if (!d) {
+      app.appendChild(el("div", { class: "empty" }, [
+        el("h1", null, [online ? "Orbit can't be reached" : "You're offline"]),
+        el("p", { class: "muted" }, ["There's no saved copy on this device yet. Open Orbit once while online and your timetable, attendance, marks and assignments will be saved here for next time."]),
+        el("p", null, [el("button", { onclick: function () { location.href = "/dashboard"; } }, ["Try again"])]),
+      ]));
+      return;
+    }
+    var qalam = (d.sources || []).filter(function (s) { return s.provider === "qalam"; })[0];
+    var lms = (d.sources || []).filter(function (s) { return s.provider === "lms"; })[0];
+    app.appendChild(el("header", null, [
+      el("h1", null, ["Saved copy"]),
+      el("button", { onclick: function () { location.href = "/dashboard"; } }, [online ? "Open Orbit" : "Try again"]),
+    ]));
+    app.appendChild(el("div", { class: "banner" }, [
+      el("strong", null, [online ? "Orbit couldn't load, so this is your saved copy." : "You're offline, so this is your saved copy."]),
+      el("br"),
+      "Saved on this device " + ago(saved.savedAt) + " (" + dateTime(saved.savedAt) + ").",
+      qalam ? " Qalam last synced " + ago(qalam.lastSuccessAt) + "." : "",
+      lms ? " LMS last synced " + ago(lms.lastSuccessAt) + "." : "",
+      " Anything changed after that isn't shown.",
+    ]));
+    [timetable(), exams(), assignments(), attendance(), marks(), gpa()].forEach(function (s) { if (s) app.appendChild(s); });
+    app.appendChild(el("p", { class: "muted", style: "text-align:center" }, ["Read-only. Saved only on this device and removed when you sign out of Orbit."]));
+  }
+
+  window.addEventListener("online", render);
+  window.addEventListener("offline", render);
+  render();
+})();
+</script>
+</body>
+</html>

@@ -13,6 +13,7 @@ import { UserMenu } from "./user-menu";
 import { NativeBridge } from "@/components/native/native-bridge";
 import { AppUpdateBanner } from "@/components/native/app-update-banner";
 import { PerfWarmup } from "./perf-warmup";
+import { OfflineSaver } from "@/components/offline/offline-saver";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
@@ -51,6 +52,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
     <div className="flex min-h-dvh">
       <NativeBridge />
       <PerfWarmup />
+      <OfflineSaver />
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground">
         Skip to content
       </a>
