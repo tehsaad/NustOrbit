@@ -7,6 +7,7 @@ import { db } from "@/server/db";
 import { getAttendancePolicy, getPrefs } from "@/server/prefs";
 import { summarizeAttendance, attendanceOutlook } from "@/domain/attendance";
 import { CourseMarks } from "@/components/modules/course-marks";
+import { CourseQalam } from "@/components/modules/course-qalam";
 import { SectionCard } from "@/components/section-card";
 import { SourceBadge } from "@/components/source-badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export default async function CoursePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   const { id } = await params;
+  const now = new Date();
   const course = await db.course.findFirst({
     where: { id, userId: user.id },
     include: {
@@ -26,6 +28,9 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
       timetable: { orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }] },
       attendance: { orderBy: { date: "desc" } },
       notes: { where: { archived: false }, orderBy: { updatedAt: "desc" }, take: 10, select: { id: true, title: true } },
+      weightages: { orderBy: [{ component: "asc" }, { weightPct: "desc" }] },
+      events: { where: { source: "QALAM", kind: { in: ["QUIZ", "EXAM"] }, startsAt: { gte: new Date(now.getTime() - 86400_000) } }, orderBy: { startsAt: "asc" }, take: 12, select: { id: true, title: true, kind: true, startsAt: true, allDay: true } },
+      notices: { orderBy: [{ postedAt: { sort: "desc", nulls: "last" } }], take: 8, select: { id: true, title: true, body: true, postedAt: true, attachmentUrl: true } },
     },
   });
   if (!course) notFound();
@@ -34,6 +39,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
   const att = summarizeAttendance(course.attendance, policy);
   const threshold = course.attendanceThresholdPct ?? policy.thresholdPct;
   const outlook = attendanceOutlook(att, threshold);
+  const fines = course.attendance.reduce((s, a) => s + (a.fine ?? 0), 0);
 
   return (
     <div className="space-y-6">
@@ -57,6 +63,8 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
 
       <CourseMarks course={course} assessments={course.assessments} defaultTarget={prefs.defaultTargetPct} />
 
+      <CourseQalam weightages={course.weightages} outline={course.outline} dates={course.events} notices={course.notices} tz={tz} />
+
       <div className="grid gap-4 lg:grid-cols-3">
         <SectionCard title="Assignments" href="/assignments">
           {course.assignments.length === 0 ? (
@@ -77,6 +85,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
           <p className="text-xs text-muted-foreground">
             {att.attended} attended · {att.missed} missed · {att.total} recorded
           </p>
+          {fines > 0 ? <p className="mt-1 text-xs font-medium text-destructive">Attendance fines on Qalam: Rs {fines.toLocaleString("en-PK")}</p> : null}
           <p className="mt-2 text-sm">{"message" in outlook ? outlook.message : outlook.kind === "no-threshold" ? "Set your attendance minimum in Settings to see allowances." : "No records yet."}</p>
         </SectionCard>
         <SectionCard title="Weekly classes" href="/timetable">

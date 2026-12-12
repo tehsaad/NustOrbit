@@ -42,7 +42,7 @@ export default async function TimetablePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Timetable" description="Your weekly classes as Qalam lists them. Orbit doesn't send class alerts; tap the alarm icon on a class if you want one." />
+      <PageHeader title="Timetable" description="Your weekly classes as Qalam lists them, with make-up and cancelled classes that Qalam notices announce. Orbit doesn't send class alerts; tap the alarm icon on a class if you want one." />
 
       {conflicts.length ? (
         <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm" role="status">
@@ -80,6 +80,7 @@ export default async function TimetablePage() {
                     {d.items.map((o) => (
                       <li key={`${o.slotId}-${o.startsAt.getTime()}`} className={cn("rounded-lg border-l-2 bg-muted/40 p-2 text-xs", conflictIds.has(o.slotId) ? "border-warning" : "border-primary", o.status !== "SCHEDULED" && "opacity-60")}>
                         <p className={cn("font-medium", o.status !== "SCHEDULED" && "line-through")}>{o.title}</p>
+                        {o.extra ? <p className="font-medium text-primary">extra / make-up</p> : null}
                         <p className="text-muted-foreground">
                           {fmtTime(o.startsAt, tz)}–{fmtTime(o.endsAt, tz)}
                           {o.room ? `, ${o.room}` : ""}
@@ -126,9 +127,15 @@ export default async function TimetablePage() {
             <ul className="space-y-1.5 text-sm">
               {overrides.map((o) => (
                 <li key={o.id} className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-muted-foreground">{o.status.toLowerCase()}</span>
-                  <span className="min-w-0 flex-1 truncate">{o.timetableEntry?.title ?? "Session"}</span>
+                  <span className={cn("text-xs font-medium", o.status === "CANCELLED" ? "text-destructive" : o.status === "SCHEDULED" ? "text-primary" : "text-muted-foreground")}>
+                    {o.status === "SCHEDULED" ? "make-up" : o.status.toLowerCase()}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate" title={o.note ?? undefined}>
+                    {o.title ?? o.timetableEntry?.title ?? "Session"}
+                    {o.room ? <span className="text-muted-foreground">, {o.room}</span> : null}
+                  </span>
                   <span className="text-xs text-muted-foreground">{fmtDateTime(o.startsAt, tz)}</span>
+                  <SourceBadge source={o.source} />
                 </li>
               ))}
               {exams.map((e) => (

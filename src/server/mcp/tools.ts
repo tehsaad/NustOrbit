@@ -169,7 +169,7 @@ export async function timetableText(userId: string, args: { day?: TimetableDay }
       lines.push(d);
       lastDay = d;
     }
-    lines.push(`- ${hm(c.startsAt, tz)}–${hm(c.endsAt, tz)} ${c.title}${c.room ? `, ${c.room}` : ""}${c.status !== "SCHEDULED" ? ` (${c.status.toLowerCase()})` : ""}`);
+    lines.push(`- ${hm(c.startsAt, tz)}–${hm(c.endsAt, tz)} ${c.title}${c.room ? `, ${c.room}` : ""}${c.status !== "SCHEDULED" ? ` (${c.status.toLowerCase()})` : c.extra ? " (extra/make-up)" : ""}`);
   }
   return fit(lines, DEFAULT_CHARS);
 }
@@ -212,7 +212,7 @@ export async function alertsText(userId: string, args: { hours?: number }, now =
   const hours = Math.min(Math.max(args.hours ?? 48, 1), 168);
   const until = new Date(now.getTime() + hours * 3600_000);
   const today = dayBounds(now, tz);
-  const [exams, due, overdue, reminders, tasks, overdueTasks, unseen, progress] = await Promise.all([
+  const [exams, due, overdue, reminders, tasks, overdueTasks, unseen, progress, classChanges, unpaid] = await Promise.all([
     db.calendarEvent.findMany({ where: { userId, kind: { in: ["QUIZ", "EXAM"] }, startsAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { startsAt: "asc" }, take: 20 }),
     db.assignment.findMany({ where: { userId, universityStatus: { notIn: ["SUBMITTED", "GRADED"] }, dueAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { dueAt: "asc" }, take: 20 }),
     db.assignment.count({ where: { userId, universityStatus: { notIn: ["SUBMITTED", "GRADED"] }, dueAt: { lt: now }, personalStatus: { not: "DONE" } } }),
@@ -221,15 +221,20 @@ export async function alertsText(userId: string, args: { hours?: number }, now =
     db.task.count({ where: { userId, status: { not: "DONE" }, dueAt: { lt: now } } }),
     db.activityEvent.count({ where: { userId, seenAt: null, kind: { in: [...NOTIFY_KINDS] } } }),
     progressFor(userId, tz, now),
+    db.classSession.findMany({ where: { userId, source: "QALAM", startsAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { startsAt: "asc" }, take: 20 }),
+    db.invoice.findMany({ where: { userId, state: "UNPAID", OR: [{ dueDate: null }, { dueDate: { lte: until } }] }, orderBy: { dueDate: "asc" }, take: 10 }),
   ]);
   const lines = [`Alerts for the next ${hours} hours (now ${when(now, tz)}, ${tz}). Only dates Orbit actually has; nothing is predicted.`];
   for (const e of exams) lines.push(`- ${e.kind === "QUIZ" ? "Quiz" : "Exam"}: ${e.title} (${short(e.course)}) ${when(e.startsAt, tz)}, ${daysLabel(daysUntil(e.startsAt, now, tz))}.`);
+  for (const c of classChanges)
+    lines.push(`- ${c.status === "CANCELLED" ? "Cancelled class" : "Make-up/rescheduled class"}: ${c.title ?? short(c.course)} (${short(c.course)}) ${when(c.startsAt, tz)}${c.room ? `, ${c.room}` : ""}, as a Qalam notice said.`);
+  for (const i of unpaid) lines.push(`- Unpaid ${i.category === "MESS" ? "mess" : "fee"} invoice ${i.challanId}${i.amount != null ? ` (Rs ${i.amount.toLocaleString("en-PK")})` : ""}${i.dueDate ? `, due ${fmt(i.dueDate, tz, { weekday: "short", day: "numeric", month: "short" })}${i.dueDate < now ? " (past due)" : ""}` : ""}.`);
   for (const a of due) lines.push(`- Deadline: ${a.title} (${short(a.course)}) due ${when(a.dueAt!, tz)}, not submitted yet.`);
   for (const r of reminders) lines.push(`- Reminder${r.remindAt < now ? " (due now)" : ""}: ${r.title}${r.body ? `. ${r.body}` : ""}, ${when(r.remindAt < now ? now : r.remindAt, tz)}.`);
   for (const t of tasks) lines.push(`- Task: ${t.title}${t.course ? ` (${short(t.course)})` : ""} due ${when(t.dueAt!, tz)}.`);
   if (overdue) lines.push(`- ${overdue} assignment${overdue === 1 ? " is" : "s are"} overdue and not submitted.`);
   if (overdueTasks) lines.push(`- ${overdueTasks} task${overdueTasks === 1 ? " is" : "s are"} past due.`);
-  if (unseen) lines.push(`- ${unseen} new mark${unseen === 1 ? "" : "s"} or assignment${unseen === 1 ? "" : "s"} the student hasn't seen (ask whats_new).`);
+  if (unseen) lines.push(`- ${unseen} new update${unseen === 1 ? "" : "s"} (marks, assignments, Qalam notices or class changes) the student hasn't seen (ask whats_new).`);
   const s = progress.streak;
   if (s.current && !s.today && now >= new Date(today.start.getTime() + 18 * 3600_000)) lines.push(`- Study streak of ${s.current} day${s.current === 1 ? "" : "s"} ends at midnight unless they finish a task or focus session today.`);
   if (lines.length === 1) lines.push("Nothing needs the student's attention in this window. Don't send a message.");
@@ -243,7 +248,7 @@ export async function examsText(userId: string, args: { days?: number }, now = n
   const tz = (await getPrefs(userId)).timezone;
   const days = Math.min(Math.max(args.days ?? 60, 1), 180);
   const list = await db.calendarEvent.findMany({ where: { userId, kind: { in: ["QUIZ", "EXAM"] }, startsAt: { gte: now, lte: new Date(now.getTime() + days * 86400_000) } }, include: { course: { select: { code: true, name: true } } }, orderBy: { startsAt: "asc" }, take: 40 });
-  if (list.length === 0) return `No quizzes or exams on the student's calendar in the next ${days} days. Orbit only knows dates the LMS calendar or the student added; it doesn't guess.`;
+  if (list.length === 0) return `No quizzes or exams on the student's calendar in the next ${days} days. Orbit only knows dates the LMS calendar, Qalam (assessment list and datesheet) or the student added; it doesn't guess.`;
   return fit([`${list.length} quiz/exam date${list.length === 1 ? "" : "s"} in the next ${days} days:`, ...list.map((e) => `- ${daysLabel(daysUntil(e.startsAt, now, tz))}: ${e.title} (${short(e.course)}), ${when(e.startsAt, tz)}${e.location ? `, ${e.location}` : ""}`)], DEFAULT_CHARS);
 }
 
@@ -312,4 +317,80 @@ export async function addReminder(userId: string, args: { title: string; at: str
   if (recurrence === "NONE" && at <= now) return "That time has already passed. Pick a future time.";
   await db.reminder.create({ data: { userId, title: args.title.trim().slice(0, 200), body: args.note?.slice(0, 1000) ?? null, remindAt: at, recurrence, timezone: tz, channels: ["PUSH", "IN_APP"] } });
   return `Reminder set in Orbit for ${when(at, tz)}${recurrence !== "NONE" ? `, repeating ${recurrence.toLowerCase()}` : ""}: ${args.title.trim()}. It arrives as an Orbit notification on devices where notifications are on, and shows in get_alerts.`;
+}
+
+// 14. get_course_info — official weightages, outline and Qalam quiz/exam dates
+type OutlineJson = { component: string; books?: { kind: string; title: string; authors: string | null; edition: string | null; year: string | null }[]; clos?: { code: string; description: string | null }[]; weeks?: { week: string; contents: string | null }[] }[];
+
+export async function courseInfoText(userId: string, args: { course?: string; detail?: Detail }, now = new Date()): Promise<string> {
+  const tz = (await getPrefs(userId)).timezone;
+  const courses = await db.course.findMany({
+    where: { userId, archived: false, ...courseFilter(args.course) },
+    include: {
+      weightages: { orderBy: [{ component: "asc" }, { weightPct: "desc" }] },
+      events: { where: { source: "QALAM", kind: { in: ["QUIZ", "EXAM"] }, startsAt: { gte: now } }, orderBy: { startsAt: "asc" }, take: 6 },
+    },
+    orderBy: [{ code: "asc" }, { name: "asc" }],
+  });
+  if (courses.length === 0) return args.course ? `No course matches "${args.course}".` : "No courses yet.";
+  const lines: string[] = [];
+  for (const c of courses) {
+    lines.push(`${c.code ? `${c.code} ` : ""}${c.name}${c.creditHours != null ? `, ${c.creditHours} credit hours` : ""}${c.instructor ? `, ${c.instructor}` : ""}`);
+    const byComp = new Map<string, typeof c.weightages>();
+    for (const w of c.weightages) byComp.set(w.component, [...(byComp.get(w.component) ?? []), w]);
+    if (byComp.size === 0) lines.push("  Official weightages: not synced from Qalam yet.");
+    for (const [comp, ws] of byComp) {
+      lines.push(
+        `  ${comp} weightages (Qalam): ${ws
+          .map((w) => `${w.type} ${w.weightPct != null ? `${w.weightPct}%` : "?"}${w.rangeMinPct != null && w.rangeMaxPct != null ? ` (allowed ${w.rangeMinPct}–${w.rangeMaxPct}%)` : ""}${w.considerTop ? `, best ${w.considerTop} count` : ""}`)
+          .join("; ")}`,
+      );
+    }
+    for (const e of c.events) lines.push(`  - ${e.kind === "QUIZ" ? "Quiz" : "Exam"} on Qalam: ${e.title}, ${e.allDay ? fmt(e.startsAt, tz, { weekday: "short", day: "numeric", month: "short" }) : when(e.startsAt, tz)}`);
+    if (args.detail === "full" && c.outline) {
+      for (const o of c.outline as OutlineJson) {
+        const books = (o.books ?? []).map((b) => `${b.title}${b.authors ? ` by ${b.authors}` : ""}${b.edition ? `, ${b.edition} ed.` : ""}${b.kind === "REFERENCE" ? " (reference)" : ""}`);
+        if (books.length) lines.push(`  ${o.component} books: ${books.join("; ")}`);
+        if (o.clos?.length) lines.push(`  ${o.component} learning outcomes: ${o.clos.map((x) => `${x.code}${x.description ? ` ${x.description}` : ""}`).join("; ")}`);
+        if (o.weeks?.length) lines.push(`  ${o.component} weekly plan: ${o.weeks.map((w) => `wk ${w.week}: ${w.contents ?? "-"}`).join("; ")}`);
+      }
+    }
+  }
+  return fit(lines, budget(args.detail), 'Pass a course code, or detail: "full" for one course at a time.');
+}
+
+// 15. get_notices — Qalam notifications and course announcements
+export async function noticesText(userId: string, args: { course?: string; limit?: number }): Promise<string> {
+  const tz = (await getPrefs(userId)).timezone;
+  const limit = Math.min(Math.max(args.limit ?? 10, 1), 50);
+  const list = await db.notice.findMany({
+    where: { userId, ...(args.course ? { course: courseFilter(args.course) } : {}) },
+    include: { course: { select: { code: true, name: true } } },
+    orderBy: [{ postedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+    take: limit,
+  });
+  if (list.length === 0) return args.course ? `No Qalam announcements for "${args.course}".` : "No Qalam notifications or course announcements.";
+  return fit(
+    list.map((n) => `- ${n.postedAt ? when(n.postedAt, tz) : "undated"} ${n.kind === "COURSE_ANNOUNCEMENT" ? `[${short(n.course)}]` : "[Qalam]"} ${n.title}${n.body ? `: ${n.body}` : ""}`),
+    DEFAULT_CHARS,
+  );
+}
+
+// 16. get_fees — Qalam fee and mess invoices
+export async function feesText(userId: string): Promise<string> {
+  const tz = (await getPrefs(userId)).timezone;
+  const list = await db.invoice.findMany({ where: { userId }, orderBy: [{ dueDate: { sort: "desc", nulls: "last" } }], take: 30 });
+  if (list.length === 0) return "No fee or mess invoices on Qalam.";
+  const day = (d: Date | null) => (d ? fmt(d, tz, { day: "numeric", month: "short", year: "numeric" }) : "-");
+  const unpaid = list.filter((i) => i.state === "UNPAID");
+  return fit(
+    [
+      unpaid.length ? `${unpaid.length} unpaid invoice${unpaid.length === 1 ? "" : "s"}.` : "No unpaid invoices.",
+      ...list.map(
+        (i) =>
+          `- ${i.category === "MESS" ? "Mess" : "Fee"} ${i.challanId}${i.type ? ` (${i.type})` : ""}${i.term ? `, ${i.term}` : ""}: ${i.amount != null ? `Rs ${i.amount.toLocaleString("en-PK")}` : "amount not shown"}, due ${day(i.dueDate)}, ${i.statusText ?? i.state.toLowerCase()}${i.paidDate ? `, paid ${day(i.paidDate)}` : ""}${i.scholarshipPct ? `, scholarship ${i.scholarshipPct}%` : ""}`,
+      ),
+    ],
+    DEFAULT_CHARS,
+  );
 }

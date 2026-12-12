@@ -50,6 +50,7 @@ export default async function AttendancePage() {
             const o = attendanceOutlook(s, threshold);
             const risk = o.kind === "at-risk" || o.kind === "term-unreachable";
             const sources = [...new Set(c.attendance.map((r) => r.source))];
+            const fines = c.attendance.reduce((sum, r) => sum + (r.fine ?? 0), 0);
             return (
               <section key={c.id} className="rounded-2xl border bg-card p-4">
                 <header className="flex items-center gap-2">
@@ -75,6 +76,7 @@ export default async function AttendancePage() {
                 <p className={cn("mt-3 text-sm", risk ? "text-destructive" : "text-muted-foreground")}>
                   {"message" in o ? o.message : o.kind === "no-threshold" ? "Set a minimum to see remaining allowable absences." : "No records yet."}
                 </p>
+                {fines > 0 ? <p className="mt-1 text-xs font-medium text-destructive">Attendance fines on Qalam: Rs {fines.toLocaleString("en-PK")}</p> : null}
                 {c.attendance.length ? (
                   <details className="mt-3">
                     <summary className="cursor-pointer text-xs text-muted-foreground">History ({c.attendance.length})</summary>
@@ -84,7 +86,10 @@ export default async function AttendancePage() {
                           <span className="w-28 text-xs text-muted-foreground">{fmtDate(r.date, tz)}</span>
                           <span className={cn("w-16 text-xs font-medium", r.status === "ABSENT" ? "text-destructive" : r.status === "PRESENT" ? "text-success" : "text-warning")}>{r.status.toLowerCase()}</span>
                           <span className="text-xs text-muted-foreground">×{r.sessions}</span>
-                          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{r.note}</span>
+                          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                            {r.note}
+                            {r.fine ? <span className="text-destructive"> fine Rs {r.fine.toLocaleString("en-PK")}</span> : null}
+                          </span>
                           <SourceBadge source={r.source} />
                         </li>
                       ))}

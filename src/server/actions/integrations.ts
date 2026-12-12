@@ -224,6 +224,10 @@ export async function disconnectIntegration(_: ActionResult, fd: FormData): Prom
         db.attendanceRecord.deleteMany({ where: { userId: user.id, source } }),
         db.timetableEntry.deleteMany({ where: { userId: user.id, source } }),
         db.grade.deleteMany({ where: { userId: user.id, source } }),
+        db.classSession.deleteMany({ where: { userId: user.id, source } }),
+        db.notice.deleteMany({ where: { userId: user.id, source } }),
+        db.invoice.deleteMany({ where: { userId: user.id, source } }),
+        db.courseWeightage.deleteMany({ where: { userId: user.id, source } }),
         ...(provider === "qalam" ? [db.course.deleteMany({ where: { userId: user.id, source: "QALAM" } })] : []),
       ]);
     }

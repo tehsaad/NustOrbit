@@ -6,6 +6,8 @@ import { EXAM_ALERT_MS, digestText, examAlertFor, lastDigestTime, reflectionFor 
 import { sendPush, sendReminderEmail, type Payload } from "./channels";
 
 const STALE_MS = 24 * 3600_000;
+/** The reminders cron runs once a day, so a make-up class in the coming day is announced on that run. Phones also get one an hour before. */
+const MAKEUP_ALERT_MS = 24 * 3600_000;
 
 /** Claims an alert key for a user; false if another run already sent it. */
 async function claim(userId: string, key: string): Promise<boolean> {
@@ -53,6 +55,20 @@ export async function dispatchAlerts(now = new Date(), limit = 200) {
   let exams = 0;
   let digests = 0;
   let reflections = 0;
+  let makeups = 0;
+
+  // Make-up and rescheduled classes Qalam announced are off the usual timetable, so they get a heads-up.
+  const extra = await db.classSession.findMany({
+    where: { source: "QALAM", status: "SCHEDULED", startsAt: { gt: now, lte: new Date(now.getTime() + MAKEUP_ALERT_MS) }, user: { preference: { dataConsentAt: { not: null } } } },
+    include: { course: { select: { code: true, name: true } }, user: { select: { preference: { select: { timezone: true, notifyEmail: true } } } } },
+    take: limit,
+  });
+  for (const c of extra) {
+    const tz = c.user.preference?.timezone ?? "Asia/Karachi";
+    const time = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(c.startsAt);
+    const name = c.course ? (c.course.code ?? c.course.name) : (c.title ?? "Class");
+    if (await send(c.userId, `makeup:${c.id}:${c.startsAt.getTime()}`, { title: `Make-up class ${time}: ${name}`, body: `${c.title ?? name}${c.room ? `, ${c.room}` : ""}. Announced on Qalam.`, url: "/timetable" }, c.user.preference?.notifyEmail)) makeups++;
+  }
 
   const upcoming = await db.calendarEvent.findMany({
     where: { kind: { in: ["QUIZ", "EXAM"] }, startsAt: { gt: now, lte: new Date(now.getTime() + EXAM_ALERT_MS) }, user: { preference: { dataConsentAt: { not: null } } } },
@@ -89,5 +105,5 @@ export async function dispatchAlerts(now = new Date(), limit = 200) {
       log.warn("alert.user_failed", { error });
     }
   }
-  return { exams, digests, reflections };
+  return { exams, digests, reflections, makeups };
 }
