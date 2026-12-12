@@ -14,7 +14,7 @@ import { SYNC_HANDLERS } from "@/server/integrations/handlers";
 import { getProvider } from "@/server/integrations/registry";
 import { exchangeMoodleToken, lmsAllowedHosts, lmsBaseUrl } from "@/server/integrations/providers/lms";
 import { QalamClient } from "@/server/integrations/providers/qalam-client";
-import { beginGoogleAuth, pushEventToGoogle, revokeGoogle } from "@/server/integrations/providers/google";
+import { beginGoogleAuth, pushDeadlinesToGoogle, pushEventToGoogle, revokeGoogle } from "@/server/integrations/providers/google";
 import { describeError } from "@/server/integrations/errors";
 import { sendPush } from "@/server/notify/channels";
 import { setDataConsent } from "@/server/consent";
@@ -163,6 +163,24 @@ export async function pushEventToGoogleAction(_: ActionResult, fd: FormData): Pr
     await pushEventToGoogle(conn, String(fd.get("id") ?? ""));
     await recordAudit({ userId: user.id, action: "calendar.pushed_to_google", targetType: "event", targetId: String(fd.get("id")) });
     return finish("Event saved to Google Calendar");
+  } catch (e) {
+    return { ok: false, error: describeError(e) };
+  }
+}
+
+/** Turns on (and runs now) or off copying deadlines, quizzes and tasks into Google Calendar with reminders. */
+export async function setGoogleDeadlines(_: ActionResult, fd: FormData): Promise<ActionResult> {
+  const user = await requireUser();
+  const on = fd.get("on") === "true";
+  const conn = await db.integrationConnection.findUnique({ where: { userId_provider: { userId: user.id, provider: "google-calendar" } } });
+  if (!conn || conn.status !== "CONNECTED") return { ok: false, error: "Connect Google Calendar first." };
+  const config = { ...((conn.config as Record<string, unknown> | null) ?? {}), pushDeadlines: on };
+  const updated = await db.integrationConnection.update({ where: { id: conn.id }, data: { config } });
+  await recordAudit({ userId: user.id, action: on ? "calendar.deadlines_on" : "calendar.deadlines_off", targetType: "integration", targetId: "google-calendar" });
+  if (!on) return finish("Orbit will stop adding deadlines to Google Calendar. Events already there stay.");
+  try {
+    const r = await pushDeadlinesToGoogle(updated);
+    return finish(`Google Calendar updated: ${r.created} added, ${r.updated} changed, ${r.removed} removed. Google will remind you 2 days and 1 hour before each.`);
   } catch (e) {
     return { ok: false, error: describeError(e) };
   }

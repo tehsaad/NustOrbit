@@ -1,6 +1,6 @@
 # Orbit connector for Claude (MCP)
 
-Orbit runs a remote [MCP](https://modelcontextprotocol.io) server so you can ask Claude about your own academic records: "what's due this week?", "how am I doing in CS-212 compared with the class?", "how many more OS lectures can I miss?". It is **read-only**: Claude can read what Orbit has, and can't change anything in Orbit, Qalam or the LMS.
+Orbit runs a remote [MCP](https://modelcontextprotocol.io) server so you can ask Claude about your own academic records: "what's due this week?", "how am I doing in CS-212 compared with the class?", "how many more OS lectures can I miss?". Claude can read what Orbit has and, if you allow it, add tasks and reminders and tick tasks off. It can't change marks, attendance or assignments, and can't change anything in Qalam or the LMS.
 
 ## Add it to Claude
 
@@ -12,7 +12,7 @@ Orbit runs a remote [MCP](https://modelcontextprotocol.io) server so you can ask
    ```
 
 3. Click **Connect**. Claude opens Orbit's sign-in page. Sign in the way you normally do (Sign in with NUST, or your Orbit password, plus the two-step code if you turned it on).
-4. Orbit asks: **Allow Claude to read your Orbit data?** Choose **Allow**.
+4. Orbit asks: **Allow Claude to use your Orbit data?** It lists what Claude can read and that it can add tasks and reminders. Choose **Allow**.
 5. In a chat, turn the Orbit connector on from the tools menu and ask away.
 
 If Orbit isn't storing your records yet (you chose **Not now** on the storage prompt), every tool answers with a short note asking you to allow it in Orbit (Settings → Your data). No data is returned until you do.
@@ -30,6 +30,27 @@ All answers are short plain text in your timezone. Sizes below were measured on 
 | `get_timetable` | "What classes do I have tomorrow?" | `day`: `today` (default), `tomorrow`, `week`. Times, titles, rooms, cancellations | ~25 tokens a day, ~165 a week |
 | `whats_new` | "Any new marks?" | Latest new or changed marks (with weightage and class average), official grades and new assignments, newest first, marking unseen ones. `limit` default 10 | ~330 tokens for 10 |
 | `get_gpa` | "What's my CGPA?" | SGPA per term and CGPA from the grades Orbit has, with caveats. The transcript is official. `detail: "full"` lists each course's grade | ~55 tokens |
+| `get_alerts` | Scheduled check-ins, "anything I should know?" | Quizzes, exams, unsubmitted deadlines, reminders and tasks in the next `hours` (default 48), overdue work, unseen updates, a streak about to break. Says "Don't send a message" when there's nothing | ~60–300 tokens |
+| `get_exams` | "How many days till my midterm?" | Days until each quiz and exam on the calendar, `days` ahead (default 60). Never guessed | ~25 tokens each |
+| `list_tasks` | "What's on my to-do list?" | Streak, today's done/planned tasks and focus minutes, open tasks soonest first | ~150 tokens |
+| `add_task` | "Add revise trees for Friday 6 PM" | Adds a task (`title`, optional `due` "YYYY-MM-DD HH:mm", `course`, `priority`, `notes`). Needs `orbit:plan` | one line |
+| `complete_task` | "I finished the lab prep" | Ticks off the open task whose title matches; asks which if several do. Needs `orbit:plan` | one line |
+| `add_reminder` | "Remind me Sunday 9 PM to start the report" | Orbit reminder (`title`, `at`, optional `repeat`, `note`), delivered as an Orbit notification and listed by `get_alerts`. Needs `orbit:plan` | one line |
+
+`get_marks` also lists each course's Qalam category weights with your average and the class average per category.
+
+## Reminders from Claude: scheduled tasks or Claude Duet
+
+An MCP server can't push messages into Claude by itself, so reminders work the other way round: Claude checks Orbit on a schedule and messages the student. This works the same on iPhone, Android and the web, without Orbit's Android app.
+
+- **Claude scheduled task** (no extra subscription): create a daily scheduled task with the prompt below.
+- **Claude Duet**: connect Orbit in Duet and give it the same prompt; it checks connected apps on its regular rounds.
+
+```
+Every day at 8 AM and 8 PM, use the Orbit connector's get_alerts tool. If it lists anything, send me a short message with each quiz, exam, deadline, reminder and task, soonest first. If it says nothing needs attention, don't message me.
+```
+
+The same prompt is on Orbit's Settings page under **Reminders from Claude**.
 
 Every answer is capped at about 1,500 tokens (about 6,000 with `detail: "full"`). Longer lists end with "…and N more lines not shown". Claude also reads the tool list (~1,100 tokens) once per conversation when the connector is on.
 
@@ -42,7 +63,7 @@ Every answer is capped at about 1,500 tokens (about 6,000 with `detail: "full"`)
   - Authorization code with PKCE S256: `/oauth/authorize`.
   - Tokens: `/api/oauth/token`, with rotating refresh tokens. Revocation: `/api/oauth/revoke`.
 - **Who it reads for:** each access token belongs to the one Orbit user who approved it while signed in. The tools take that user from the token; tool arguments can't name another user.
-- **Tokens:** access tokens last 1 hour, refresh tokens 30 days. Each refresh replaces both. Only SHA-256 hashes are stored. The token is issued for `https://nustorbit.vercel.app/api/mcp` only (RFC 8707 resource), with the single scope `orbit:read`.
+- **Tokens:** access tokens last 1 hour, refresh tokens 30 days. Each refresh replaces both. Only SHA-256 hashes are stored. The token is issued for `https://nustorbit.vercel.app/api/mcp` only (RFC 8707 resource), with scope `orbit:read` (always) and `orbit:plan` (add tasks and reminders, tick tasks off) unless the client asks for read only. Connections made before `orbit:plan` existed stay read-only and the planning tools say how to reconnect.
 - **Limits:** 120 MCP requests per minute per student; client registration and token requests are limited per IP.
 - **Logs:** tool name, duration and success only. Answers are never logged.
 - **Never returned:** passwords, tokens, raw Qalam/LMS pages or internal ids.

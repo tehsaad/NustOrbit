@@ -39,14 +39,17 @@ Production: https://nustorbit.vercel.app (private; registration is disabled)
 
 ## Sign in with NUST & What's new
 
-- **Sign in with your NUST email and password.** Orbit checks them with Qalam, creates your account the first time, keeps the login encrypted for background sync, and tries the same login on the LMS. Only logins listed in `ORBIT_NUST_LOGINS` can sign in.
+- **Sign in with your NUST email and password.** Orbit checks them with Qalam, creates your account the first time, keeps the login encrypted for background sync, and tries the same login on the LMS. Any NUST student can sign in and gets their own account.
 - **What's new** (top of Overview, push and phone notifications): new marks with their weightage and class average, changed marks, submission status changes (e.g. Submitted → Graded), new assignments and official grades. Your first sync is the baseline, so existing marks count as old; they're on the Marks page.
 - **Background sync**: Qalam and LMS are checked whenever you open Orbit (if >15 min since the last check), every 6 h by GitHub Actions and daily by Vercel Cron.
 - **Permission first**: after sign-in Orbit asks whether it may store a copy of your academic records. Nothing is fetched from Qalam or the LMS until you choose **Allow**; **Not now** pauses syncing (the prompt returns after a week, and Settings → Your data can allow or stop it any time).
 - **Read-only university data**: courses, timetable, attendance, marks, grades and assignments appear exactly as teachers publish them on Qalam and the LMS. Nothing can be added, edited or deleted in Orbit, and there are no CSV or calendar-file imports. Your own notes, tasks, reminders and personal calendar events stay editable.
 - **Class averages**: courses, Academics and Overview show the class average next to your own marks (from the averages Qalam publishes per assessment).
 - **Notifications** are limited to: new or changed marks and official grades, new assignments, an alert **2 days before** an unsubmitted assignment is due, and reminders you set yourself. No class or exam alerts. The 2-day alert reaches phones as a scheduled local notification and browsers through the reminders cron.
-- **Use Orbit from Claude**: add a custom connector with `https://nustorbit.vercel.app/api/mcp` and ask about your deadlines, marks versus the class average, attendance, timetable and GPA. Read-only, OAuth 2.1, revocable in Settings → Connected apps. See [docs/mcp.md](docs/mcp.md).
+- **Use Orbit from Claude**: add a custom connector with `https://nustorbit.vercel.app/api/mcp` and ask about your deadlines, marks versus the class average, attendance, timetable and GPA. Read-only, OAuth 2.1, revocable in Settings → Connected apps. Claude can also add tasks and reminders, and a Claude scheduled task (or Claude Duet) can message you what's due via `get_alerts`. See [docs/mcp.md](docs/mcp.md).
+- **Stay on time**: quiz and exam alerts 2 days ahead, days-till-exam on the Overview, a Sunday week-ahead summary, optional "what did you learn today?" after each class, assignment milestones, and deadlines copied to Google Calendar with reminders.
+- **Focus**: time-limited study sessions on a task, lock-in mode (fullscreen; the timer stops when you leave the tab), motivational lines, study streaks and targets vs class average.
+- **Qalam weights**: each gradebook category's weight and Qalam's own total, with your average and the class average per category.
 - **Your name** comes from the LMS profile, or Qalam's account info, on the next sync (e.g. "Saad Rizwan" rather than one built from the email).
 
 ## Stack

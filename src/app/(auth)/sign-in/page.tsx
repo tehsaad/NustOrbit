@@ -32,8 +32,8 @@ export default async function SignInPage() {
         <div className="text-sm">
           <p className="font-medium">Orbit hasn&apos;t been set up yet.</p>
           <p className="mt-1 text-muted-foreground">
-            To sign in with a NUST account, the owner adds their NUST email to <code className="text-xs">ORBIT_NUST_LOGINS</code> in the deployment settings. Or create an
-            account from a one-time link with <code className="text-xs">npm run admin:invite</code>.
+            Sign in with NUST is switched off (<code className="text-xs">ORBIT_NUST_SIGNIN=off</code>). Create an account from a one-time link with{" "}
+            <code className="text-xs">npm run admin:invite</code>.
           </p>
         </div>
       )}

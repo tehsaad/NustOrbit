@@ -26,27 +26,35 @@ function sessionStub() {
 }
 
 afterEach(() => {
-  delete process.env.ORBIT_NUST_LOGINS;
+  delete process.env.ORBIT_NUST_SIGNIN;
 });
 
 describe("Sign in with NUST", () => {
-  it("is off until the owner lists their NUST login", async () => {
+  it("can be switched off by the owner", async () => {
+    process.env.ORBIT_NUST_SIGNIN = "off";
     const q = fakeQalam();
     const r = await signInWithNust({ login: LOGIN, password: "right", remember: true, headers: freshHeaders() }, { fetcher: q.fetcher, schedule: () => {}, ...sessionStub() });
-    expect(r).toEqual({ ok: false, error: expect.stringMatching(/ORBIT_NUST_LOGINS/) });
+    expect(r).toEqual({ ok: false, error: expect.stringMatching(/switched off/) });
     expect(q.log).toHaveLength(0);
   });
 
-  it("never contacts Qalam for logins that aren't allowlisted", async () => {
-    process.env.ORBIT_NUST_LOGINS = LOGIN;
+  it("lets any NUST student sign in, each with their own account", async () => {
+    const s = sessionStub();
+    for (const login of ["first.classmate@seecs.edu.pk", "second.classmate@student.nust.edu.pk"]) {
+      const r = await signInWithNust({ login, password: "right", remember: true, headers: freshHeaders() }, { fetcher: fakeQalam().fetcher, schedule: () => {}, openSession: s.openSession });
+      expect(r).toMatchObject({ ok: true });
+      expect(await db.user.count({ where: { email: login } })).toBe(1);
+    }
+  });
+
+  it("never contacts Qalam for something that isn't a NUST login", async () => {
     const q = fakeQalam();
-    const r = await signInWithNust({ login: "someone.else@seecs.edu.pk", password: "right", remember: true, headers: freshHeaders() }, { fetcher: q.fetcher, schedule: () => {}, ...sessionStub() });
-    expect(r).toEqual({ ok: false, error: "Incorrect NUST email or password." });
+    const r = await signInWithNust({ login: "someone@gmail.com", password: "right", remember: true, headers: freshHeaders() }, { fetcher: q.fetcher, schedule: () => {}, ...sessionStub() });
+    expect(r).toEqual({ ok: false, error: expect.stringMatching(/NUST email/) });
     expect(q.log).toHaveLength(0);
   });
 
   it("verifies with Qalam, creates the account, stores the login for sync and opens a session", async () => {
-    process.env.ORBIT_NUST_LOGINS = LOGIN;
     const q = fakeQalam();
     const s = sessionStub();
     const scheduled: (() => Promise<void>)[] = [];
@@ -68,7 +76,6 @@ describe("Sign in with NUST", () => {
   });
 
   it("rejects a wrong password without creating anything, and rate-limits repeated failures", async () => {
-    process.env.ORBIT_NUST_LOGINS = "wrong.pass@seecs.edu.pk";
     const headers = freshHeaders();
     for (let i = 0; i < 5; i++) {
       const r = await signInWithNust({ login: "wrong.pass@seecs.edu.pk", password: "nope", remember: true, headers }, { fetcher: fakeQalam().fetcher, schedule: () => {}, ...sessionStub() });
@@ -76,13 +83,19 @@ describe("Sign in with NUST", () => {
     }
     const q = fakeQalam();
     const limited = await signInWithNust({ login: "wrong.pass@seecs.edu.pk", password: "right", remember: true, headers }, { fetcher: q.fetcher, schedule: () => {}, ...sessionStub() });
-    expect(limited).toEqual({ ok: false, error: expect.stringMatching(/Too many attempts/) });
+    expect(limited).toEqual({ ok: false, error: expect.stringMatching(/Too many wrong passwords for this login/) });
     expect(q.log).toHaveLength(0);
     expect(await db.user.count({ where: { email: "wrong.pass@seecs.edu.pk" } })).toBe(0);
+
+    // Someone else on the same network (same IP) isn't locked out by those failures.
+    const friend = await signInWithNust({ login: "same.wifi@seecs.edu.pk", password: "right", remember: true, headers }, { fetcher: fakeQalam().fetcher, schedule: () => {}, ...sessionStub() });
+    expect(friend).toMatchObject({ ok: true });
+    // The audit log keeps a hash of the login, never the typed email.
+    const failed = await db.auditEvent.findFirstOrThrow({ where: { action: "auth.nust.failed" }, orderBy: { createdAt: "desc" } });
+    expect(JSON.stringify(failed.metadata)).not.toContain("wrong.pass");
   });
 
   it("still signs in with the last verified password while Qalam is down", async () => {
-    process.env.ORBIT_NUST_LOGINS = "down.case@seecs.edu.pk";
     const s = sessionStub();
     await signInWithNust({ login: "down.case@seecs.edu.pk", password: "right", remember: true, headers: freshHeaders() }, { fetcher: fakeQalam().fetcher, schedule: () => {}, openSession: s.openSession });
     const down = vi.fn(async () => {
@@ -97,7 +110,6 @@ describe("Sign in with NUST", () => {
 
 describe("What's new", () => {
   it("treats the first sync as the baseline and reports later changes with weightage", async () => {
-    process.env.ORBIT_NUST_LOGINS = "whats.new@seecs.edu.pk";
     await signInWithNust({ login: "whats.new@seecs.edu.pk", password: "right", remember: true, headers: freshHeaders() }, { fetcher: fakeQalam().fetcher, schedule: () => {}, ...sessionStub() });
     const user = await db.user.findUniqueOrThrow({ where: { email: "whats.new@seecs.edu.pk" } });
     const conn = () => db.integrationConnection.findUniqueOrThrow({ where: { userId_provider: { userId: user.id, provider: "qalam" } } });

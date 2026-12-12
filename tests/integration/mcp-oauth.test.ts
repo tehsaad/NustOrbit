@@ -40,7 +40,10 @@ describe("connector OAuth (registration, PKCE, tokens)", () => {
     expect(await validateAuthorizeRequest({ ...base, code_challenge_method: "plain" })).toMatchObject({ ok: false, redirect: expect.stringContaining("error=invalid_request") });
     expect(await validateAuthorizeRequest({ ...base, scope: "orbit:write" })).toMatchObject({ ok: false, redirect: expect.stringContaining("error=invalid_scope") });
     expect(await validateAuthorizeRequest({ ...base, resource: "https://other.example/mcp" })).toMatchObject({ ok: false, redirect: expect.stringContaining("error=invalid_target") });
-    expect(await validateAuthorizeRequest(base)).toMatchObject({ ok: true, value: { scope: "orbit:read", resource: RESOURCE } });
+    // No scope asked: read plus planning (tasks and reminders). Asking for read only grants only read.
+    expect(await validateAuthorizeRequest(base)).toMatchObject({ ok: true, value: { scope: "orbit:read orbit:plan", resource: RESOURCE } });
+    expect(await validateAuthorizeRequest({ ...base, scope: "orbit:read" })).toMatchObject({ ok: true, value: { scope: "orbit:read" } });
+    expect(await validateAuthorizeRequest({ ...base, scope: "orbit:plan" })).toMatchObject({ ok: true, value: { scope: "orbit:read orbit:plan" } });
   });
 
   it("exchanges a code once with the right PKCE verifier, rotates refresh tokens and revokes", async () => {
@@ -55,11 +58,11 @@ describe("connector OAuth (registration, PKCE, tokens)", () => {
 
     const code = await authorize(userId, client_id, challenge);
     const t = await exchangeCode({ code, client_id, redirect_uri: REDIRECT, code_verifier: verifier, resource: RESOURCE });
-    expect(t).toMatchObject({ token_type: "Bearer", expires_in: 3600, scope: "orbit:read" });
+    expect(t).toMatchObject({ token_type: "Bearer", expires_in: 3600, scope: expect.stringMatching(/^orbit:read/) });
     await expect(exchangeCode({ code, client_id, redirect_uri: REDIRECT, code_verifier: verifier })).rejects.toMatchObject({ code: "invalid_grant" });
 
     const info = await verifyAccessToken(t.access_token);
-    expect(info).toMatchObject({ clientId: client_id, scopes: ["orbit:read"], extra: { userId } });
+    expect(info).toMatchObject({ clientId: client_id, scopes: expect.arrayContaining(["orbit:read"]), extra: { userId } });
     expect(info.resource?.toString()).toBe(RESOURCE);
     // Tokens are stored hashed, never as issued.
     const grant = await db.oAuthGrant.findFirstOrThrow({ where: { userId } });

@@ -202,6 +202,8 @@ export async function syncGoogleCalendar(connection: IntegrationConnection): Pro
     url.search = new URLSearchParams({ singleEvents: "true", orderBy: "startTime", timeMin, timeMax, maxResults: "250", ...(pageToken ? { pageToken } : {}) }).toString();
     const data = await googleGet<{ items: GEvent[]; nextPageToken?: string }>(connection, url.toString());
     for (const ev of data.items) {
+      // Deadlines, quizzes and milestones Orbit copied to Google already live in Orbit.
+      if (ev.extendedProperties?.private?.orbitKey) continue;
       // Events Orbit pushed are already represented by their Orbit row.
       if (ev.extendedProperties?.private?.orbitEventId) {
         await db.calendarEvent.updateMany({ where: { id: ev.extendedProperties.private.orbitEventId, userId: connection.userId }, data: { etag: ev.etag, syncStatus: "SYNCED", syncedAt: now } });
@@ -270,6 +272,77 @@ export async function pushEventToGoogle(connection: IntegrationConnection, event
     ? await googleSend<GEvent>(connection, "PATCH", `${base}/${encodeURIComponent(ev.externalId)}`, body, ev.etag)
     : await googleSend<GEvent>(connection, "POST", base, body);
   await db.calendarEvent.update({ where: { id: ev.id }, data: { externalId: result.id, externalCalendarId: "primary", etag: result.etag, syncStatus: "SYNCED", syncedAt: new Date() } });
+}
+
+// ── Deadlines → Google Calendar ──────────────────────────
+
+export type DeadlineItem = { key: string; title: string; description: string; startsAt: Date; endsAt: Date };
+
+/** Unsubmitted assignments, quizzes, exams and dated tasks in the next 60 days, as Google events. */
+export async function deadlineItems(userId: string, now = new Date()): Promise<DeadlineItem[]> {
+  const until = new Date(now.getTime() + 60 * 86400_000);
+  const [assignments, exams, tasks] = await Promise.all([
+    db.assignment.findMany({ where: { userId, universityStatus: { notIn: ["SUBMITTED", "GRADED"] }, dueAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } } }),
+    db.calendarEvent.findMany({ where: { userId, kind: { in: ["QUIZ", "EXAM"] }, source: { not: "GOOGLE_CALENDAR" }, startsAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } } }),
+    db.task.findMany({ where: { userId, status: { not: "DONE" }, dueAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } } }),
+  ]);
+  const c = (x: { code: string | null; name: string } | null) => (x ? `${x.code ?? x.name}: ` : "");
+  return [
+    ...assignments.map((a) => ({ key: `a-${a.id}`, title: `Due: ${c(a.course)}${a.title}`, description: "Assignment deadline from the LMS, copied by Orbit.", startsAt: new Date(a.dueAt!.getTime() - 30 * 60_000), endsAt: a.dueAt! })),
+    ...exams.map((e) => ({ key: `e-${e.id}`, title: `${e.kind === "QUIZ" ? "Quiz" : "Exam"}: ${c(e.course)}${e.title}`, description: "Quiz/exam date copied by Orbit.", startsAt: e.startsAt, endsAt: e.endsAt > e.startsAt ? e.endsAt : new Date(e.startsAt.getTime() + 3600_000) })),
+    ...tasks.map((t) => ({ key: `t-${t.id}`, title: `Task: ${c(t.course)}${t.title}`, description: "Task from your Orbit to-do list.", startsAt: new Date(t.dueAt!.getTime() - 30 * 60_000), endsAt: t.dueAt! })),
+  ];
+}
+
+/**
+ * Copies deadlines, quizzes, exams and dated tasks into the student's Google
+ * Calendar with phone reminders 2 days and 1 hour before, so Google's own
+ * notifications reach every device (iPhone too). Idempotent: Orbit tags its
+ * events and only creates missing ones or updates changed ones; ones whose
+ * deadline is gone (submitted, deleted) are removed.
+ */
+export async function pushDeadlinesToGoogle(connection: IntegrationConnection, now = new Date()): Promise<{ created: number; updated: number; removed: number }> {
+  const items = await deadlineItems(connection.userId, now);
+  const base = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
+  const existing = new Map<string, GEvent>();
+  let pageToken: string | undefined;
+  for (let page = 0; page < 5; page++) {
+    const url = new URL(base);
+    url.search = new URLSearchParams({ privateExtendedProperty: "orbitSource=deadlines", timeMin: now.toISOString(), maxResults: "250", singleEvents: "true", ...(pageToken ? { pageToken } : {}) }).toString();
+    const data = await googleGet<{ items: GEvent[]; nextPageToken?: string }>(connection, url.toString());
+    for (const ev of data.items) if (ev.status !== "cancelled" && ev.extendedProperties?.private?.orbitKey) existing.set(ev.extendedProperties.private.orbitKey, ev);
+    pageToken = data.nextPageToken;
+    if (!pageToken) break;
+  }
+  let created = 0;
+  let updated = 0;
+  let removed = 0;
+  for (const it of items) {
+    const body = {
+      summary: it.title,
+      description: it.description,
+      start: { dateTime: it.startsAt.toISOString() },
+      end: { dateTime: it.endsAt.toISOString() },
+      reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 2 * 24 * 60 }, { method: "popup", minutes: 60 }] },
+      extendedProperties: { private: { orbitSource: "deadlines", orbitKey: it.key } },
+    };
+    const ev = existing.get(it.key);
+    existing.delete(it.key);
+    if (!ev) {
+      await googleSend<GEvent>(connection, "POST", base, body);
+      created++;
+    } else if (ev.summary !== it.title || new Date(ev.start.dateTime ?? 0).getTime() !== it.startsAt.getTime() || new Date(ev.end.dateTime ?? 0).getTime() !== it.endsAt.getTime()) {
+      await googleSend<GEvent>(connection, "PATCH", `${base}/${encodeURIComponent(ev.id)}`, body);
+      updated++;
+    }
+  }
+  // Left over: submitted, done or deleted in Orbit. Remove only events Orbit itself created.
+  const token = await googleAccessToken(connection);
+  for (const ev of existing.values()) {
+    const res = await fetch(`${base}/${encodeURIComponent(ev.id)}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
+    if (res && (res.ok || res.status === 404 || res.status === 410)) removed++;
+  }
+  return { created, updated, removed };
 }
 
 // ── Gmail ────────────────────────────────────────────────

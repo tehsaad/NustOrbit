@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CheckSquare, Trash2 } from "lucide-react";
+import { CheckSquare, Timer, Trash2 } from "lucide-react";
+import { progressFor } from "@/server/queries/productivity";
+import { StreakStrip } from "@/components/productivity/streak-strip";
 import { requireUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { getTimezone } from "@/server/prefs";
@@ -36,13 +38,14 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     db.assignment.findMany({ where: { userId: user.id, universityStatus: { notIn: ["SUBMITTED", "GRADED"] } }, select: { id: true, title: true }, orderBy: { dueAt: "asc" }, take: 100 }),
   ]);
   const now = new Date();
+  const progress = await progressFor(user.id, tz, now);
   const assignmentOptions = assignments.map((a) => ({ value: a.id, label: a.title }));
 
   return (
     <div>
       <PageHeader
         title="Tasks"
-        description="Personal work: reading, studying, revision and coursework steps."
+        description="Your daily to-do list: reading, studying, revision and the milestones of each assignment."
         actions={
           <>
             <Button asChild variant="ghost" size="sm">
@@ -52,6 +55,9 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           </>
         }
       />
+      <div className="mb-6">
+        <StreakStrip p={progress} />
+      </div>
       {tasks.length === 0 ? (
         <EmptyState icon={CheckSquare} title={showDone ? "Nothing completed yet" : "No open tasks"} description="Break assignments into steps or plan study sessions." />
       ) : (
@@ -78,6 +84,13 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                           {[t.kind.toLowerCase(), t.course ? courseLabel(t.course) : null, t.assignment ? `for ${t.assignment.title}` : null, t.dueAt ? fmtDateTime(t.dueAt, tz) : null].filter(Boolean).join(" · ")}
                         </p>
                       </div>
+                      {t.status !== "DONE" ? (
+                        <Button asChild size="icon-xs" variant="ghost" aria-label={`Focus on ${t.title}`}>
+                          <Link href={`/focus?task=${t.id}`}>
+                            <Timer />
+                          </Link>
+                        </Button>
+                      ) : null}
                       <TaskFormDialog
                         courses={options}
                         assignments={assignmentOptions}

@@ -14,6 +14,8 @@ const env = {
   ORBIT_TIMEZONE: "Asia/Karachi",
   PORT: String(PORT),
   AUTH_SIGNIN_RATE_MAX: "100",
+  // These tests use Orbit passwords; Sign in with NUST (on by default) is covered by integration tests.
+  ORBIT_NUST_SIGNIN: "off",
 };
 
 export default defineConfig({

@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2, CircleDashed, Download, KeyRound, Link2, LogIn, RefreshCw, ShieldAlert, Unplug } from "lucide-react";
+import { CalendarClock, CheckCircle2, CircleDashed, Download, KeyRound, Link2, LogIn, RefreshCw, ShieldAlert, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { FormDialog, SubmitButton, TextField, useFormAction } from "@/components/forms";
-import { connectLmsFeed, connectLmsLogin, connectLmsToken, connectQalamLogin, disconnectIntegration, startGoogleConnect, syncNow } from "@/server/actions/integrations";
+import { connectLmsFeed, connectLmsLogin, connectLmsToken, connectQalamLogin, disconnectIntegration, setGoogleDeadlines, startGoogleConnect, syncNow } from "@/server/actions/integrations";
 import type { ProviderDefinition } from "@/server/integrations/registry";
 import { freshness } from "@/domain/freshness";
 import { cn } from "@/lib/utils";
@@ -78,6 +78,18 @@ function SyncButton({ provider }: { provider: string }) {
       <input type="hidden" name="provider" value={provider} />
       <Button type="submit" variant="outline" size="sm" disabled={pending}>
         <RefreshCw className={cn(pending && "animate-spin")} /> Sync now
+      </Button>
+    </form>
+  );
+}
+
+function GoogleDeadlinesToggle({ on }: { on: boolean }) {
+  const { onSubmit, pending } = useFormAction(setGoogleDeadlines);
+  return (
+    <form onSubmit={onSubmit}>
+      <input type="hidden" name="on" value={on ? "false" : "true"} />
+      <Button type="submit" variant={on ? "ghost" : "outline"} size="sm" disabled={pending}>
+        <CalendarClock /> {on ? "Stop adding deadlines" : "Add deadlines, quizzes & tasks with reminders"}
       </Button>
     </form>
   );
@@ -247,6 +259,7 @@ export function IntegrationCard({
                   <SubmitButton pending={false}>{connected ? (connection?.status === "NEEDS_REAUTH" ? "Reconnect" : "Reauthorize") : `Connect ${def.name}`}</SubmitButton>
                 </form>
                 {connected && connection?.status !== "NEEDS_REAUTH" ? <SyncButton provider={def.id} /> : null}
+                {def.id === "google-calendar" && connected && connection?.status !== "NEEDS_REAUTH" ? <GoogleDeadlinesToggle on={Boolean(connection?.config?.pushDeadlines)} /> : null}
                 {def.id === "gmail" && connected ? (
                   <Button asChild size="sm" variant="outline">
                     <Link href="/integrations/gmail">Inbox insights</Link>

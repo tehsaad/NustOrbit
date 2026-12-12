@@ -51,8 +51,20 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
                 <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
                   <div>
                     <dt className="text-xs text-muted-foreground">Your marks</dt>
-                    <dd className="font-semibold tabular-nums">{pct(c.standing.weightedPctSoFar)}</dd>
-                    <dd className="text-[11px] text-muted-foreground">{c.standing.gradedWeight}% of course graded</dd>
+                    {c.standing.weightedPctSoFar == null && c.categories?.qalamPoints != null && c.categories.gradedWeight > 0 ? (
+                      <>
+                        <dd className="font-semibold tabular-nums">{pct((c.categories.qalamPoints / c.categories.gradedWeight) * 100)}</dd>
+                        <dd className="text-[11px] text-muted-foreground">
+                          Qalam: {c.categories.qalamPoints}/{c.categories.gradedWeight} pts graded
+                        </dd>
+                      </>
+                    ) : (
+                      <>
+                        <dd className="font-semibold tabular-nums">{pct(c.standing.weightedPctSoFar)}</dd>
+                        <dd className="text-[11px] text-muted-foreground">{c.standing.gradedWeight}% of course graded</dd>
+                      </>
+                    )}
+                    {c.targetPct != null ? <dd className="text-[11px] text-primary">target {c.targetPct}%</dd> : null}
                   </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">Class average</dt>

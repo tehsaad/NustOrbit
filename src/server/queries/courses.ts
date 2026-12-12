@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/server/db";
-import { classComparison, computeStanding } from "@/domain/grades";
+import { categoryBreakdown, classComparison, computeStanding } from "@/domain/grades";
 import { summarizeAttendance } from "@/domain/attendance";
 import { getAttendancePolicy } from "@/server/prefs";
 
@@ -14,7 +14,7 @@ export async function coursesWithStats(userId: string, includeArchived = false) 
   const courses = await db.course.findMany({
     where: { userId, ...(includeArchived ? {} : { archived: false }) },
     include: {
-      assessments: { select: { obtainedMarks: true, maxMarks: true, weightPct: true, title: true, classAverage: true } },
+      assessments: { select: { obtainedMarks: true, maxMarks: true, weightPct: true, title: true, classAverage: true, categoryName: true, categoryWeightPct: true, categoryShownPct: true } },
       attendance: { select: { status: true, sessions: true } },
       assignments: { where: { dueAt: { gte: new Date() }, universityStatus: { notIn: ["SUBMITTED", "GRADED"] } }, orderBy: { dueAt: "asc" }, take: 1, select: { title: true, dueAt: true } },
       grades: { orderBy: { updatedAt: "desc" }, take: 1 },
@@ -25,6 +25,7 @@ export async function coursesWithStats(userId: string, includeArchived = false) 
     ...c,
     standing: computeStanding(c.assessments),
     vsClass: classComparison(c.assessments),
+    categories: categoryBreakdown(c.assessments),
     attendanceSummary: summarizeAttendance(c.attendance, policy),
     threshold: c.attendanceThresholdPct ?? policy.thresholdPct,
   }));
