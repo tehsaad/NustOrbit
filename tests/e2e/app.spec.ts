@@ -390,7 +390,7 @@ test("landing page is public; signed-in visitors go to their dashboard", async (
   await page.goto("/");
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("NUST");
-  await expect(page.locator("canvas.sand-canvas")).toHaveAttribute("data-ready", "true");
+  await expect(page.getByRole("link", { name: "Sign in with your NUST email" })).toBeAttached();
   await page.getByRole("link", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
 

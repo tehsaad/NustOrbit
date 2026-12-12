@@ -33,7 +33,7 @@ test("no page scrolls horizontally at phone width", async ({ page }) => {
 
 test("landing page fits a phone and reaches sign-in", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("canvas.sand-canvas")).toHaveAttribute("data-ready", "true");
+  await expect(page.getByRole("link", { name: "Sign in with your NUST email" })).toBeAttached();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.getByRole("link", { name: "Sign in", exact: true }).click();
