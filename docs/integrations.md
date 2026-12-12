@@ -30,7 +30,21 @@ Mapping: course short names (`CATEGORIES`) become courses; "… is due" events b
 
 ## Sign in with NUST
 
-Set `ORBIT_NUST_LOGINS` (your NUST email) in Vercel. The sign-in page then asks for your NUST email and password, verifies them with Qalam, connects Qalam with the same login, and tries the LMS too (full email, then the part before `@`; the LMS also needs `LMS_LEGACY_TLS=1`). No separate Orbit password or setup link is needed.
+Open to every NUST student. The sign-in page asks for a NUST email and password, verifies them with Qalam, creates that student's own Orbit account the first time, connects Qalam with the same login, and tries the LMS too (full email, then the part before `@`; the LMS also needs `LMS_LEGACY_TLS=1`). No separate Orbit password or setup link is needed. `ORBIT_NUST_SIGNIN=off` switches it off. The old `ORBIT_NUST_LOGINS` allowlist is no longer used and can be deleted from Vercel.
+
+## Google Calendar deadlines
+
+Once Google Calendar is connected, **Add deadlines, quizzes & tasks with reminders** on its card copies every unsubmitted assignment, quiz, exam and dated task in the next 60 days into the student's primary Google calendar, with popup reminders 2 days and 1 hour before. Google's own notifications then reach every device, iPhone included. Orbit tags these events (`orbitSource=deadlines`), updates them when dates change, removes them once submitted or done, and keeps them in step on every Google Calendar sync. It never touches other events.
+
+## Alerts and reminders
+
+All from real dates, never predicted:
+
+- **Quizzes and exams**: 2 days before each one on the calendar (LMS or added by the student). One that appears less than 2 days ahead is announced right away. Web push (cron), Android local notification, and email if the student turned email on and `RESEND_API_KEY` is set.
+- **Assignments**: 2 days before an unsubmitted deadline (unchanged).
+- **Week ahead**: Sunday 19:00 local, a summary of quizzes, deadlines, tasks and overdue work (Settings, on by default).
+- **After class**: opt-in "What did you learn in CS-212 today?" 5 minutes after each class, opening a note for that course.
+- **Claude**: the connector's `get_alerts` tool lets a Claude scheduled task or Claude Duet message the student (see mcp.md). This is the route for iPhone users.
 
 ## What's new
 

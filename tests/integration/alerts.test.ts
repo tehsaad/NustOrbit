@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const sent: { userId: string; title: string; body: string; url?: string; phones?: boolean }[] = [];
 vi.mock("@/server/notify/channels", () => ({
+  sendReminderEmail: async () => ({ delivered: 0 }),
   sendPush: async (userId: string, p: { title: string; body: string; url?: string }, opts: { phones?: boolean } = {}) => {
     sent.push({ userId, title: p.title, body: p.body, url: p.url, phones: opts.phones });
     return { delivered: 1 };
