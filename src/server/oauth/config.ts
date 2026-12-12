@@ -1,8 +1,11 @@
 import "server-only";
 import type { OAuthMetadata } from "@modelcontextprotocol/server";
 
-/** The only scope: read the student's own Orbit data through the MCP connector. */
+/** Read the student's own Orbit data through the MCP connector (required). */
 export const MCP_SCOPE = "orbit:read";
+/** Add tasks and reminders and tick tasks off in Orbit. Never touches Qalam or the LMS. */
+export const MCP_PLAN_SCOPE = "orbit:plan";
+export const MCP_SCOPES = [MCP_SCOPE, MCP_PLAN_SCOPE] as const;
 
 export const CODE_TTL_MS = 5 * 60_000;
 export const ACCESS_TTL_MS = 60 * 60_000;
@@ -38,7 +41,7 @@ export function authorizationServerMetadata(): OAuthMetadata {
     code_challenge_methods_supported: ["S256"],
     token_endpoint_auth_methods_supported: ["none"],
     revocation_endpoint_auth_methods_supported: ["none"],
-    scopes_supported: [MCP_SCOPE],
+    scopes_supported: [...MCP_SCOPES],
     service_documentation: "https://github.com/tehsaad/NustOrbit/blob/main/docs/mcp.md",
   };
 }

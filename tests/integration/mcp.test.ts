@@ -72,7 +72,7 @@ async function seedStudent(label: string, opts: { consent?: boolean } = {}) {
 describe("MCP endpoint", () => {
   it("publishes discovery metadata and challenges requests without a token", async () => {
     const pr = await (await protectedResource()).json();
-    expect(pr).toMatchObject({ resource: ENDPOINT, authorization_servers: ["http://localhost:3100"], scopes_supported: ["orbit:read"] });
+    expect(pr).toMatchObject({ resource: ENDPOINT, authorization_servers: ["http://localhost:3100"], scopes_supported: ["orbit:read", "orbit:plan"] });
     const as = await (await authServer()).json();
     expect(as).toMatchObject({ issuer: "http://localhost:3100", registration_endpoint: "http://localhost:3100/api/oauth/register", code_challenge_methods_supported: ["S256"] });
 
@@ -84,19 +84,60 @@ describe("MCP endpoint", () => {
     expect((await OPTIONS()).status).toBe(204);
   });
 
-  it("lists seven read-only tools", async () => {
+  it("lists ten read-only tools and three planning tools", async () => {
     const token = await tokenFor(await makeUser("mcp-list"));
     const { res, json } = await rpc(token, "tools/list");
     expect(res.status).toBe(200);
     const tools = json.result.tools as { name: string; annotations?: { readOnlyHint?: boolean } }[];
-    expect(tools.map((t) => t.name).sort()).toEqual(["get_attendance", "get_gpa", "get_marks", "get_overview", "get_timetable", "list_assignments", "whats_new"]);
-    expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
+    const read = tools.filter((t) => t.annotations?.readOnlyHint === true).map((t) => t.name).sort();
+    const plan = tools.filter((t) => t.annotations?.readOnlyHint === false).map((t) => t.name).sort();
+    expect(read).toEqual(["get_alerts", "get_attendance", "get_exams", "get_gpa", "get_marks", "get_overview", "get_timetable", "list_assignments", "list_tasks", "whats_new"]);
+    expect(plan).toEqual(["add_reminder", "add_task", "complete_task"]);
+  });
+
+  it("lets Claude add and tick off tasks and set reminders only with the planning scope", async () => {
+    const userId = await seedStudent("planner");
+    const token = await tokenFor(userId);
+    expect(await callText(token, "add_task", { title: "Revise trees", due: "2099-01-05 18:00", course: "CS-212", priority: "high" })).toMatch(/^Added to Orbit tasks: Revise trees \(CS-212\), due Mon 5 Jan, 18:00/);
+    expect(await callText(token, "add_reminder", { title: "Start lab report", at: "2099-01-04 20:00" })).toMatch(/^Reminder set in Orbit for Sun 4 Jan, 20:00/);
+    expect(await callText(token, "add_reminder", { title: "Past", at: "2000-01-01 10:00" })).toMatch(/already passed/);
+    expect(await callText(token, "list_tasks")).toContain("- Revise trees (CS-212): due Mon 5 Jan, 18:00, high priority");
+    expect(await callText(token, "complete_task", { title: "revise" })).toBe("Marked done: Revise trees. It counts towards today's streak.");
+    expect(await db.task.findFirstOrThrow({ where: { userId } })).toMatchObject({ status: "DONE" });
+    expect(await callText(token, "list_tasks")).toMatch(/^Streak: 1 day \(today done\)/);
+
+    // A connection approved for reading only can't change anything.
+    const { client_id } = await registerClient({ client_name: "Reader", redirect_uris: [REDIRECT] });
+    const verifier = randomBytes(32).toString("base64url");
+    const check = await validateAuthorizeRequest({ response_type: "code", client_id, redirect_uri: REDIRECT, scope: "orbit:read", code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256" });
+    if (!check.ok) throw new Error("authorize failed");
+    const code = new URL(await issueAuthorizationCode(userId, check.value)).searchParams.get("code")!;
+    const readOnly = (await exchangeCode({ code, client_id, redirect_uri: REDIRECT, code_verifier: verifier })).access_token;
+    expect(await callText(readOnly, "add_task", { title: "Nope" })).toMatch(/can only read Orbit/);
+    expect(await db.task.count({ where: { userId, title: "Nope" } })).toBe(0);
+  });
+
+  it("gives scheduled check-ins only real, upcoming things", async () => {
+    const userId = await seedStudent("alerts");
+    const c = await db.course.findFirstOrThrow({ where: { userId } });
+    await db.calendarEvent.create({ data: { userId, courseId: c.id, title: "Quiz 4", kind: "QUIZ", startsAt: new Date(Date.now() + 30 * 3600_000), endsAt: new Date(Date.now() + 31 * 3600_000), source: "LMS" } });
+    await db.calendarEvent.create({ data: { userId, courseId: c.id, title: "Midterm", kind: "EXAM", startsAt: new Date(Date.now() + 20 * 86400_000), endsAt: new Date(Date.now() + 20 * 86400_000 + 3600_000), source: "MANUAL" } });
+    const token = await tokenFor(userId);
+    const alerts = await callText(token, "get_alerts");
+    expect(alerts).toMatch(/- Quiz: Quiz 4 \(CS-212\)/);
+    expect(alerts).toMatch(/- Deadline: Lab report alerts \(CS-212\)/);
+    expect(alerts).toMatch(/1 assignment is overdue/);
+    expect(alerts).not.toContain("Midterm");
+    expect(await callText(token, "get_exams")).toMatch(/in (19|20|21) days: Midterm \(CS-212\)/);
+
+    const empty = await tokenFor(await makeUser("alerts-empty"));
+    expect(await callText(empty, "get_alerts")).toMatch(/Nothing needs the student's attention in this window. Don't send a message./);
   });
 
   it("returns no data until the student allows Orbit to store their records", async () => {
     const userId = await seedStudent("noconsent", { consent: false });
     const token = await tokenFor(userId);
-    for (const name of ["get_overview", "list_assignments", "get_marks", "get_attendance", "get_timetable", "whats_new", "get_gpa"]) {
+    for (const name of ["get_overview", "list_assignments", "get_marks", "get_attendance", "get_timetable", "whats_new", "get_gpa", "get_alerts", "get_exams", "list_tasks"]) {
       const text = await callText(token, name);
       expect(text).toContain("Orbit isn't storing this student's academic records yet");
       expect(text).not.toContain("noconsent");

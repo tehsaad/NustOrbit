@@ -2,9 +2,12 @@ import "server-only";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { log } from "@/server/log";
-import { assignmentsText, attendanceText, consentBlock, gpaText, marksText, overviewText, timetableText, whatsNewText } from "./tools";
+import { MCP_PLAN_SCOPE } from "@/server/oauth/config";
+import { addReminder, addTask, alertsText, assignmentsText, attendanceText, completeTask, consentBlock, examsText, gpaText, marksText, overviewText, tasksText, timetableText, whatsNewText } from "./tools";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+const PLANNING = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
+const NO_PLAN_SCOPE = "This connection can only read Orbit. To let Claude add tasks and reminders, disconnect Orbit in Claude's connector settings and connect it again, then choose Allow.";
 const detail = z.enum(["summary", "full"]).optional().describe('"full" adds per-item rows (larger answer). Default "summary".');
 const course = z.string().max(80).optional().describe('A course code like "CS-212" or part of a course name. Leave out for all courses.');
 
@@ -24,13 +27,14 @@ async function answer(tool: string, userId: string, read: () => Promise<string>)
   }
 }
 
-/** A fresh, read-only Orbit MCP server for one request, bound to the user the access token belongs to. */
-export function createOrbitMcpServer(userId: string): McpServer {
+/** A fresh Orbit MCP server for one request, bound to the user the access token belongs to. */
+export function createOrbitMcpServer(userId: string, scopes: string[] = []): McpServer {
+  const canPlan = scopes.includes(MCP_PLAN_SCOPE);
   const server = new McpServer(
     { name: "orbit", title: "Orbit", version: "1.0.0" },
     {
       instructions:
-        "Orbit holds one NUST student's own academic records, copied from Qalam and the LMS: courses, timetable, attendance, marks with class averages, assignments and GPA. All tools are read-only. Times are in the student's timezone. Marks and GPA are as their teachers published them; the transcript is official.",
+        "Orbit holds one NUST student's own academic records, copied from Qalam and the LMS: courses, timetable, attendance, marks with Qalam weights and class averages, assignments, quizzes and exams, GPA, plus their own tasks, reminders and study streak. Times are in the student's timezone. Marks and GPA are as their teachers published them; the transcript is official. Orbit never predicts quizzes or marks; only report dates it lists. For a scheduled check-in or a proactive message (Claude Duet, a scheduled task), call get_alerts and message the student only when it lists something. add_task, complete_task and add_reminder change only the student's own Orbit tasks and reminders.",
     },
   );
 
@@ -108,6 +112,85 @@ export function createOrbitMcpServer(userId: string): McpServer {
       annotations: READ_ONLY,
     },
     async (a) => answer("get_gpa", userId, () => gpaText(userId, a)),
+  );
+
+  server.registerTool(
+    "get_alerts",
+    {
+      title: "What needs attention now",
+      description:
+        "Everything the student should be told about soon: quizzes and exams, unsubmitted deadlines, their reminders and tasks in the next N hours (default 48), plus overdue work, unseen new marks and a streak about to break. Built for scheduled check-ins (Claude Duet, scheduled tasks): if it says nothing needs attention, don't message the student.",
+      inputSchema: z.object({ hours: z.number().int().min(1).max(168).optional().describe("Look-ahead window in hours. Default 48.") }),
+      annotations: READ_ONLY,
+    },
+    async (a) => answer("get_alerts", userId, () => alertsText(userId, a)),
+  );
+
+  server.registerTool(
+    "get_exams",
+    {
+      title: "Quizzes and exams",
+      description: "Days until each quiz and exam on the student's calendar (from the LMS or added by the student), soonest first. Use for \"how many days till my midterm?\". Orbit doesn't guess dates it doesn't have.",
+      inputSchema: z.object({ days: z.number().int().min(1).max(180).optional().describe("How far ahead to look, in days. Default 60.") }),
+      annotations: READ_ONLY,
+    },
+    async (a) => answer("get_exams", userId, () => examsText(userId, a)),
+  );
+
+  server.registerTool(
+    "list_tasks",
+    {
+      title: "Tasks and streak",
+      description: "The student's open Orbit tasks (study tasks, assignment milestones) soonest first, with their study streak, today's done/planned tasks and focused minutes.",
+      inputSchema: z.object({ limit: z.number().int().min(1).max(50).optional().describe("How many tasks. Default 15.") }),
+      annotations: READ_ONLY,
+    },
+    async (a) => answer("list_tasks", userId, () => tasksText(userId, a)),
+  );
+
+  const when = z.string().max(40);
+  server.registerTool(
+    "add_task",
+    {
+      title: "Add a task",
+      description: "Adds a task to the student's Orbit to-do list. Only when the student asks for it.",
+      inputSchema: z.object({
+        title: z.string().min(1).max(200),
+        due: when.optional().describe('Due time in the student\'s timezone, "YYYY-MM-DD HH:mm" (or just the date for 09:00).'),
+        course: z.string().max(80).optional().describe("Course code or part of its name."),
+        priority: z.enum(["high", "normal", "low"]).optional(),
+        notes: z.string().max(2000).optional(),
+      }),
+      annotations: PLANNING,
+    },
+    async (a) => answer("add_task", userId, async () => (canPlan ? addTask(userId, a) : NO_PLAN_SCOPE)),
+  );
+
+  server.registerTool(
+    "complete_task",
+    {
+      title: "Tick off a task",
+      description: "Marks one of the student's open Orbit tasks done, matched by its title. If several match, it lists them so you can ask which.",
+      inputSchema: z.object({ title: z.string().min(1).max(200).describe("The task's title, or a distinctive part of it.") }),
+      annotations: PLANNING,
+    },
+    async (a) => answer("complete_task", userId, async () => (canPlan ? completeTask(userId, a) : NO_PLAN_SCOPE)),
+  );
+
+  server.registerTool(
+    "add_reminder",
+    {
+      title: "Set a reminder",
+      description: "Schedules an Orbit reminder (push notification in the browser and Android app, and listed by get_alerts). Only when the student asks for it.",
+      inputSchema: z.object({
+        title: z.string().min(1).max(200),
+        at: when.describe('When, in the student\'s timezone: "YYYY-MM-DD HH:mm".'),
+        repeat: z.enum(["none", "daily", "weekdays", "weekly"]).optional().describe('Default "none".'),
+        note: z.string().max(1000).optional(),
+      }),
+      annotations: PLANNING,
+    },
+    async (a) => answer("add_reminder", userId, async () => (canPlan ? addReminder(userId, a) : NO_PLAN_SCOPE)),
   );
 
   return server;

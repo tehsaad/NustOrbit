@@ -5,17 +5,20 @@ import { getOverview } from "@/server/queries/overview";
 import { coursesWithStats } from "@/server/queries/courses";
 import { classOccurrences } from "@/server/queries/schedule";
 import { loadGpa } from "@/server/queries/gpa";
-import { classComparison, computeStanding } from "@/domain/grades";
+import { categoryBreakdown, classComparison, computeStanding } from "@/domain/grades";
 import { attendanceOutlook } from "@/domain/attendance";
 import { isConfirmedSubmitted, matchesFilter } from "@/domain/deadlines";
-import { dayBounds, weekBounds } from "@/domain/time";
+import { dayBounds, weekBounds, zonedWallTime } from "@/domain/time";
+import { daysUntil } from "@/domain/alerts";
+import { progressFor } from "@/server/queries/productivity";
 import { NOTIFY_KINDS } from "@/domain/activity";
 import { pct } from "@/lib/format";
 
 /**
- * The connector's read-only answers, as short plain text. Each function takes
- * the user id from the verified access token (never from tool arguments) and
- * only reads. Results are cut to about 1,500 tokens by default; `full` allows
+ * The connector's answers, as short plain text. Each function takes the user
+ * id from the verified access token (never from tool arguments). All of them
+ * read, except add_task, complete_task and add_reminder, which only touch the
+ * student's own Orbit tasks and reminders (scope orbit:plan). Results are cut to about 1,500 tokens by default; `full` allows
  * about four times that.
  */
 
@@ -118,7 +121,10 @@ export async function marksText(userId: string, args: { course?: string; detail?
     const vs = classComparison(c.assessments);
     const you = s.gradedCount ? `you ${pct(s.weightedPctSoFar ?? s.rawPct)} ${s.weightedPctSoFar != null ? "weighted" : "raw"} on ${s.gradedWeight}% of the course graded` : "no marks yet";
     const cls = vs ? `class average ${pct(vs.classPct)} vs your ${pct(vs.youPct)} on the same ${vs.count} assessment${vs.count === 1 ? "" : "s"}` : "class average not published";
-    lines.push(`${c.code ? `${c.code} ` : ""}${c.name}: ${you}; ${cls}.`);
+    const cats = categoryBreakdown(c.assessments);
+    const qalam = s.weightedPctSoFar == null && cats?.qalamPoints != null ? `; Qalam total ${cats.qalamPoints} of ${cats.gradedWeight} graded points` : "";
+    lines.push(`${c.code ? `${c.code} ` : ""}${c.name}: ${you}; ${cls}${qalam}.`);
+    if (cats) lines.push(`  Qalam weights: ${cats.rows.map((r) => `${r.name} ${r.weightPct != null ? `${r.weightPct}%` : "?"}${r.classPct != null ? ` (you ${pct(r.youPct)}, class ${pct(r.classPct)})` : r.youPct != null ? ` (you ${pct(r.youPct)})` : ""}`).join("; ")}`);
     if (args.detail === "full") {
       for (const a of c.assessments) {
         const got = a.obtainedMarks != null ? `${a.obtainedMarks}/${a.maxMarks} (${pct((a.obtainedMarks / a.maxMarks) * 100)})` : `pending/${a.maxMarks}`;
@@ -197,4 +203,113 @@ export async function gpaText(userId: string, args: { detail?: Detail }): Promis
   lines.push(...summary.notes);
   lines.push("This is worked out from the grades Orbit has; the official CGPA is the one on the transcript.");
   return fit(lines, budget(args.detail));
+}
+
+// 8. get_alerts — what the student should hear about now (for Claude Duet and scheduled tasks)
+export async function alertsText(userId: string, args: { hours?: number }, now = new Date()): Promise<string> {
+  const prefs = await getPrefs(userId);
+  const tz = prefs.timezone;
+  const hours = Math.min(Math.max(args.hours ?? 48, 1), 168);
+  const until = new Date(now.getTime() + hours * 3600_000);
+  const today = dayBounds(now, tz);
+  const [exams, due, overdue, reminders, tasks, overdueTasks, unseen, progress] = await Promise.all([
+    db.calendarEvent.findMany({ where: { userId, kind: { in: ["QUIZ", "EXAM"] }, startsAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { startsAt: "asc" }, take: 20 }),
+    db.assignment.findMany({ where: { userId, universityStatus: { notIn: ["SUBMITTED", "GRADED"] }, dueAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { dueAt: "asc" }, take: 20 }),
+    db.assignment.count({ where: { userId, universityStatus: { notIn: ["SUBMITTED", "GRADED"] }, dueAt: { lt: now }, personalStatus: { not: "DONE" } } }),
+    db.reminder.findMany({ where: { userId, status: "ACTIVE", remindAt: { lte: until } }, orderBy: { remindAt: "asc" }, take: 20 }),
+    db.task.findMany({ where: { userId, status: { not: "DONE" }, dueAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { dueAt: "asc" }, take: 20 }),
+    db.task.count({ where: { userId, status: { not: "DONE" }, dueAt: { lt: now } } }),
+    db.activityEvent.count({ where: { userId, seenAt: null, kind: { in: [...NOTIFY_KINDS] } } }),
+    progressFor(userId, tz, now),
+  ]);
+  const lines = [`Alerts for the next ${hours} hours (now ${when(now, tz)}, ${tz}). Only dates Orbit actually has; nothing is predicted.`];
+  for (const e of exams) lines.push(`- ${e.kind === "QUIZ" ? "Quiz" : "Exam"}: ${e.title} (${short(e.course)}) ${when(e.startsAt, tz)}, ${daysLabel(daysUntil(e.startsAt, now, tz))}.`);
+  for (const a of due) lines.push(`- Deadline: ${a.title} (${short(a.course)}) due ${when(a.dueAt!, tz)}, not submitted yet.`);
+  for (const r of reminders) lines.push(`- Reminder${r.remindAt < now ? " (due now)" : ""}: ${r.title}${r.body ? `. ${r.body}` : ""}, ${when(r.remindAt < now ? now : r.remindAt, tz)}.`);
+  for (const t of tasks) lines.push(`- Task: ${t.title}${t.course ? ` (${short(t.course)})` : ""} due ${when(t.dueAt!, tz)}.`);
+  if (overdue) lines.push(`- ${overdue} assignment${overdue === 1 ? " is" : "s are"} overdue and not submitted.`);
+  if (overdueTasks) lines.push(`- ${overdueTasks} task${overdueTasks === 1 ? " is" : "s are"} past due.`);
+  if (unseen) lines.push(`- ${unseen} new mark${unseen === 1 ? "" : "s"} or assignment${unseen === 1 ? "" : "s"} the student hasn't seen (ask whats_new).`);
+  const s = progress.streak;
+  if (s.current && !s.today && now >= new Date(today.start.getTime() + 18 * 3600_000)) lines.push(`- Study streak of ${s.current} day${s.current === 1 ? "" : "s"} ends at midnight unless they finish a task or focus session today.`);
+  if (lines.length === 1) lines.push("Nothing needs the student's attention in this window. Don't send a message.");
+  return fit(lines, DEFAULT_CHARS);
+}
+
+const daysLabel = (d: number) => (d <= 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`);
+
+// 9. get_exams — days until each quiz and exam on the calendar
+export async function examsText(userId: string, args: { days?: number }, now = new Date()): Promise<string> {
+  const tz = (await getPrefs(userId)).timezone;
+  const days = Math.min(Math.max(args.days ?? 60, 1), 180);
+  const list = await db.calendarEvent.findMany({ where: { userId, kind: { in: ["QUIZ", "EXAM"] }, startsAt: { gte: now, lte: new Date(now.getTime() + days * 86400_000) } }, include: { course: { select: { code: true, name: true } } }, orderBy: { startsAt: "asc" }, take: 40 });
+  if (list.length === 0) return `No quizzes or exams on the student's calendar in the next ${days} days. Orbit only knows dates the LMS calendar or the student added; it doesn't guess.`;
+  return fit([`${list.length} quiz/exam date${list.length === 1 ? "" : "s"} in the next ${days} days:`, ...list.map((e) => `- ${daysLabel(daysUntil(e.startsAt, now, tz))}: ${e.title} (${short(e.course)}), ${when(e.startsAt, tz)}${e.location ? `, ${e.location}` : ""}`)], DEFAULT_CHARS);
+}
+
+// 10. list_tasks
+export async function tasksText(userId: string, args: { limit?: number }, now = new Date()): Promise<string> {
+  const tz = (await getPrefs(userId)).timezone;
+  const limit = Math.min(Math.max(args.limit ?? 15, 1), 50);
+  const [tasks, progress] = await Promise.all([
+    db.task.findMany({ where: { userId, status: { not: "DONE" } }, include: { course: { select: { code: true, name: true } }, assignment: { select: { title: true } } }, orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { priority: "asc" }], take: limit }),
+    progressFor(userId, tz, now),
+  ]);
+  const s = progress.streak;
+  const lines = [
+    `Streak: ${s.current} day${s.current === 1 ? "" : "s"}${s.today ? " (today done)" : ""}, best ${s.best}. Today: ${progress.doneToday}/${progress.dueToday} tasks done, ${progress.focusToday} focused minutes.`,
+    tasks.length ? `Open tasks (${tasks.length}${tasks.length === limit ? "+" : ""}), soonest first:` : "No open tasks.",
+    ...tasks.map((t) => `- ${t.title}${t.course ? ` (${short(t.course)})` : ""}: ${t.dueAt ? `due ${when(t.dueAt, tz)}${t.dueAt < now ? ", overdue" : ""}` : "no date"}${t.priority === 1 ? ", high priority" : ""}`),
+  ];
+  return fit(lines, DEFAULT_CHARS);
+}
+
+// 11–13. Planning (scope orbit:plan): add_task, complete_task, add_reminder
+
+/** "2026-12-14 18:00", "2026-12-14T18:00" (student's local time) or a full ISO time with offset. */
+export function parseLocalTime(input: string, tz: string): Date | null {
+  const v = input.trim();
+  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(v)) {
+    const t = new Date(v);
+    return Number.isNaN(t.getTime()) ? null : t;
+  }
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/.exec(v);
+  if (!m) return null;
+  const ymd = { y: +m[1], m: +m[2], d: +m[3] };
+  const minutes = m[4] != null ? +m[4] * 60 + +m[5] : 9 * 60;
+  if (ymd.m < 1 || ymd.m > 12 || ymd.d < 1 || ymd.d > 31 || minutes >= 24 * 60) return null;
+  return zonedWallTime(ymd, minutes, tz);
+}
+
+export async function addTask(userId: string, args: { title: string; due?: string; course?: string; priority?: "high" | "normal" | "low"; notes?: string }, now = new Date()): Promise<string> {
+  const tz = (await getPrefs(userId)).timezone;
+  const dueAt = args.due ? parseLocalTime(args.due, tz) : null;
+  if (args.due && !dueAt) return `Couldn't read the due time "${args.due}". Use "YYYY-MM-DD HH:mm" in ${tz}.`;
+  const course = args.course ? await db.course.findFirst({ where: { userId, archived: false, ...courseFilter(args.course) }, select: { id: true, code: true, name: true } }) : null;
+  if (args.course && !course) return `No course matches "${args.course}". The task wasn't added.`;
+  const t = await db.task.create({
+    data: { userId, title: args.title.trim().slice(0, 200), notes: args.notes?.slice(0, 2000) ?? null, dueAt, courseId: course?.id ?? null, kind: "STUDY", priority: args.priority === "high" ? 1 : args.priority === "low" ? 3 : 2 },
+  });
+  return `Added to Orbit tasks: ${t.title}${course ? ` (${short(course)})` : ""}${dueAt ? `, due ${when(dueAt, tz)}${dueAt < now ? " (already past)" : ""}` : ""}.`;
+}
+
+export async function completeTask(userId: string, args: { title: string }): Promise<string> {
+  const q = args.title.trim();
+  const matches = await db.task.findMany({ where: { userId, status: { not: "DONE" }, title: { contains: q, mode: "insensitive" } }, select: { id: true, title: true }, take: 6 });
+  const exact = matches.filter((m) => m.title.toLowerCase() === q.toLowerCase());
+  const pick = exact.length === 1 ? exact : matches;
+  if (pick.length === 0) return `No open task matches "${q}".`;
+  if (pick.length > 1) return `More than one open task matches "${q}": ${pick.map((m) => `"${m.title}"`).join(", ")}. Ask which one, then call again with its exact title.`;
+  await db.task.update({ where: { id: pick[0].id }, data: { status: "DONE", completedAt: new Date() } });
+  return `Marked done: ${pick[0].title}. It counts towards today's streak.`;
+}
+
+export async function addReminder(userId: string, args: { title: string; at: string; repeat?: "none" | "daily" | "weekdays" | "weekly"; note?: string }, now = new Date()): Promise<string> {
+  const tz = (await getPrefs(userId)).timezone;
+  const at = parseLocalTime(args.at, tz);
+  if (!at) return `Couldn't read the time "${args.at}". Use "YYYY-MM-DD HH:mm" in ${tz}.`;
+  const recurrence = (args.repeat ?? "none").toUpperCase() as "NONE" | "DAILY" | "WEEKDAYS" | "WEEKLY";
+  if (recurrence === "NONE" && at <= now) return "That time has already passed. Pick a future time.";
+  await db.reminder.create({ data: { userId, title: args.title.trim().slice(0, 200), body: args.note?.slice(0, 1000) ?? null, remindAt: at, recurrence, timezone: tz, channels: ["PUSH", "IN_APP"] } });
+  return `Reminder set in Orbit for ${when(at, tz)}${recurrence !== "NONE" ? `, repeating ${recurrence.toLowerCase()}` : ""}: ${args.title.trim()}. It arrives as an Orbit notification on devices where notifications are on, and shows in get_alerts.`;
 }

@@ -44,7 +44,7 @@ const handler = createMcpHandler(
   (ctx) => {
     const userId = ctx.authInfo?.extra?.userId;
     if (typeof userId !== "string") throw new Error("No authenticated user");
-    return createOrbitMcpServer(userId);
+    return createOrbitMcpServer(userId, ctx.authInfo?.scopes ?? []);
   },
   { legacy: "stateless", maxRequestBodySize: 256 * 1024 },
 );
