@@ -49,6 +49,8 @@ export default async function SettingsPage() {
             defaultReminderMinutes: prefs.defaultReminderMinutes,
             notifyPush: prefs.notifyPush,
             notifyEmail: prefs.notifyEmail,
+            weeklyDigest: prefs.weeklyDigest,
+            classReflection: prefs.classReflection,
             gradeScale: prefs.gradeScale,
             gradeScaleNote: prefs.gradeScaleNote,
             gradeRepeatPolicy: prefs.gradeRepeatPolicy,
