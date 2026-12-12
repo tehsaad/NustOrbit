@@ -9,7 +9,7 @@ import { NustSignInForm } from "./nust-sign-in-form";
 export const metadata: Metadata = { title: "Sign in" };
 
 export default async function SignInPage() {
-  if (await getCurrentSession()) redirect("/");
+  if (await getCurrentSession()) redirect("/dashboard");
   const nust = nustSignInEnabled();
   const hasUsers = (await userCount()) > 0;
   return (

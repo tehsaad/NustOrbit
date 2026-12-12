@@ -70,7 +70,7 @@ test("first account is created only through a one-time claim link", async ({ pag
   await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
   await page.getByLabel("Confirm password").fill(ADMIN.password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/dashboard");
   // First visit: Orbit asks before keeping a copy of university records.
   const consent = page.getByRole("dialog", { name: "Allow Orbit to store your academic records?" });
   await expect(consent).toBeVisible();
@@ -377,11 +377,11 @@ test("sessions can be listed and revoked server-side", async ({ page, browser })
   await other.close();
 
   // Sign out ends the current session too.
-  await page.goto("/");
+  await page.goto("/dashboard");
   await page.getByRole("button", { name: /Test Student/ }).first().click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
-  await page.goto("/");
+  await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
@@ -408,11 +408,26 @@ test("TOTP two-step verification: enable, sign in with a code, disable", async (
   await expect(page.getByText("That code didn't work.")).toBeVisible();
   await page.getByLabel("Code").fill(totp(secret));
   await page.getByRole("button", { name: "Verify" }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/dashboard");
 
   // Turn it off again so later tests can sign in with a password only.
   await page.goto("/settings/security");
   await page.getByLabel("Confirm with your password").fill(ADMIN.password);
   await page.getByRole("button", { name: "Turn off" }).click();
   await expect(page.getByText("Add a second step at sign-in")).toBeVisible();
+});
+
+test("landing page is public; signed-in visitors go to their dashboard", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("NUST");
+  await expect(page.getByRole("link", { name: "Sign in with your NUST email" })).toBeAttached();
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+
+  await signIn(page);
+  await page.goto("/");
+  await expect(page).toHaveURL("/dashboard");
+  await page.goto("/?landing");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("NUST");
 });

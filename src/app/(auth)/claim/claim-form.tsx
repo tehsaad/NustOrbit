@@ -47,7 +47,7 @@ export function ClaimForm() {
     claimAction as (p: ActionResult, fd: FormData) => Promise<ActionResult>,
     (result) => {
       const signedIn = result.ok && (result.data as { signedIn?: boolean } | undefined)?.signedIn;
-      router.replace(signedIn ? "/" : "/sign-in");
+      router.replace(signedIn ? "/dashboard" : "/sign-in");
       router.refresh();
     },
   );
