@@ -7,9 +7,16 @@ import { getSessionCookie } from "better-auth/cookies";
  * connector's authorize page comes back to it (?next=).
  */
 export function proxy(request: NextRequest) {
+  const { pathname, searchParams } = request.nextUrl;
+  // "/" is the public landing page. Signed-in students (installed app, Android
+  // shell) go straight to their dashboard; "/?landing" shows the page anyway.
+  if (pathname === "/") {
+    if (getSessionCookie(request) && !searchParams.has("landing")) return NextResponse.redirect(new URL("/dashboard", request.url));
+    return NextResponse.next();
+  }
   if (!getSessionCookie(request)) {
     const url = new URL("/sign-in", request.url);
-    if (request.nextUrl.pathname === "/oauth/authorize") url.searchParams.set("next", request.nextUrl.pathname + request.nextUrl.search);
+    if (pathname === "/oauth/authorize") url.searchParams.set("next", pathname + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
   return NextResponse.next();

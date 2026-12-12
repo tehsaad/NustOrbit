@@ -56,7 +56,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
       </a>
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-sidebar px-3 py-4 lg:flex">
         <div className="mb-5 flex items-center gap-2 pl-2">
-          <Link href="/" className="flex flex-1 items-center gap-2.5">
+          <Link href="/dashboard" className="flex flex-1 items-center gap-2.5">
             <OrbitMark />
             <span className="font-display-tight text-2xl font-bold">Orbit</span>
           </Link>
@@ -90,7 +90,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
               </div>
             </SheetContent>
           </Sheet>
-          <Link href="/" className="flex items-center gap-2">
+          <Link href="/dashboard" className="flex items-center gap-2">
             <OrbitMark className="size-6" />
             <span className="font-display-tight text-xl font-bold">Orbit</span>
           </Link>

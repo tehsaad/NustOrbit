@@ -258,3 +258,71 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ── Landing (/) ────────────────────────────────────────
+   Always night, whatever the app theme: the sand needs a dark sky. The story
+   section is a long scroll track; the canvas and the captions are two sticky
+   layers on top of each other. GSAP sets caption visibility inline. */
+.landing {
+  --l-night: #0e1538;
+  --l-deep: #060a1f;
+  --l-star: #eef1ff;
+  --l-haze: #b3bce6;
+  --l-sand: #e8c48a;
+  --l-marigold: #ffb627;
+  color: var(--l-star);
+  background: var(--l-deep);
+  color-scheme: dark;
+}
+.landing-header { background: linear-gradient(180deg, rgb(6 10 31 / 0.7), transparent); }
+.sand-story { height: 800svh; }
+.sand-viewport {
+  background:
+    radial-gradient(110% 60% at 70% 108%, #3b2b3e 0%, transparent 60%),
+    linear-gradient(180deg, var(--l-deep) 0%, var(--l-night) 62%, #1c2150 100%);
+}
+.sand-canvas { opacity: 0; transition: opacity 1s ease; }
+.sand-canvas[data-ready] { opacity: 1; }
+.sand-panels { position: sticky; top: 0; height: 100svh; margin-top: -100svh; z-index: 10; pointer-events: none; }
+.sand-panel { position: absolute; left: 1.25rem; right: 1.25rem; bottom: 9svh; visibility: hidden; opacity: 0; }
+.sand-panel[data-on] { pointer-events: auto; }
+.sand-word-mask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.1em; margin-bottom: -0.1em; }
+.sand-word { display: inline-block; transform-origin: 0 100%; }
+.sand-scrim { background: linear-gradient(0deg, rgb(6 10 31 / 0.92) 0%, rgb(6 10 31 / 0.6) 30%, transparent 55%); }
+.sand-rail { display: none; }
+@media (min-width: 900px) {
+  .sand-panel { left: 2.5rem; right: auto; bottom: auto; top: 50%; translate: 0 -50%; max-width: 30rem; }
+  .sand-panel-building, .sand-panel-lit { left: 50%; top: auto; bottom: 9svh; translate: -50% 0; max-width: 40rem; text-align: center; }
+  .sand-panel-building p, .sand-panel-lit p { margin-inline: auto; }
+  .sand-panel-lit [data-rest] { justify-content: center; }
+  .sand-scrim { background: linear-gradient(90deg, rgb(6 10 31 / 0.55) 0%, transparent 45%); }
+  .sand-rail { display: flex; flex-direction: column; gap: 0.9rem; position: absolute; right: 2.5rem; top: 50%; translate: 0 -50%; }
+  .sand-rail li { position: relative; display: block; width: 7px; height: 7px; font-size: 0.8125rem; line-height: 1; color: var(--l-haze); }
+  .sand-rail-dot { display: block; width: 7px; height: 7px; border-radius: 999px; background: rgb(238 241 255 / 0.3); transition: background-color 0.3s ease, scale 0.3s ease; }
+  .sand-rail-label { position: absolute; right: 1.1rem; top: 50%; margin-top: -0.5em; white-space: nowrap; opacity: 0; translate: 6px 0; transition: opacity 0.3s ease, translate 0.3s ease; }
+  .sand-rail li[data-on] .sand-rail-dot { background: var(--l-marigold); scale: 1.5; }
+  .sand-rail li[data-on] .sand-rail-label { opacity: 1; translate: 0 0; color: var(--l-star); }
+}
+.sand-cue { opacity: 0.8; }
+.landing-cta { background: var(--l-marigold); color: #18204a; transition: background-color 0.15s ease; }
+.landing-cta:hover { background: #ffc85a; }
+.landing-link { color: var(--l-star); box-shadow: inset 0 0 0 1px rgb(238 241 255 / 0.28); transition: box-shadow 0.15s ease; }
+.landing-link:hover { box-shadow: inset 0 0 0 1px rgb(238 241 255 / 0.7); }
+.landing a:focus-visible { outline: 2px solid var(--l-marigold); outline-offset: 3px; }
+.landing-sources { background: linear-gradient(180deg, #1c2150 0%, var(--l-deep) 22rem); }
+.source-col { --line: 1; position: relative; }
+.source-col::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--l-sand); transform-origin: 0 50%; transform: scaleX(var(--line)); }
+.landing-footer { border-top: 1px solid rgb(238 241 255 / 0.12); }
+
+/* Still version (reduced motion, or no WebGL): the word NUST as one screen,
+   then the captions as an ordinary list. */
+.sand-story[data-static] { height: auto; }
+.sand-story[data-static] .sand-viewport { position: relative; }
+.sand-story[data-static] .sand-intro { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; }
+.sand-story[data-static] .sand-panels { position: static; height: auto; margin: 0; display: grid; gap: 4rem; padding: 6rem 1.25rem; max-width: 72rem; margin-inline: auto; pointer-events: auto; }
+.sand-story[data-static] .sand-panel { position: static; visibility: visible; opacity: 1; translate: none; max-width: 36rem; text-align: left; }
+.sand-story[data-static] .sand-panel p { margin-inline: 0; }
+.sand-story[data-static] .sand-panel-lit [data-rest] { justify-content: flex-start; }
+.sand-story[data-static] .sand-rail { display: none; }
+.sand-story[data-static] .sand-canvas { transition: none; }
+@media (min-width: 640px) { .sand-story[data-static] .sand-panels { padding-inline: 2.5rem; } }

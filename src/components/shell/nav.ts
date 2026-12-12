@@ -18,7 +18,7 @@ import {
 export type NavItem = { href: string; label: string; icon: LucideIcon; mobile?: boolean };
 
 export const NAV: NavItem[] = [
-  { href: "/", label: "Overview", icon: LayoutDashboard, mobile: true },
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard, mobile: true },
   { href: "/academics", label: "Academics", icon: GraduationCap },
   { href: "/courses", label: "Courses", icon: Library },
   { href: "/marks", label: "Marks", icon: BookOpen },
@@ -34,5 +34,5 @@ export const NAV: NavItem[] = [
 ];
 
 export function isActive(pathname: string, href: string): boolean {
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  return pathname === href || pathname.startsWith(`${href}/`);
 }

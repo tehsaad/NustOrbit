@@ -34,10 +34,10 @@ describe("connector OAuth helpers", () => {
     const next = "/oauth/authorize?client_id=abc&state=1";
     expect(afterSignInPath(`?next=${encodeURIComponent(next)}`)).toBe(next);
     expect(twoFactorPath(`?next=${encodeURIComponent(next)}`)).toBe(`/sign-in/two-factor?next=${encodeURIComponent(next)}`);
-    expect(afterSignInPath("?next=https://evil.example")).toBe("/");
-    expect(afterSignInPath("?next=//evil.example/oauth/authorize?x")).toBe("/");
-    expect(afterSignInPath("?next=/settings")).toBe("/");
-    expect(afterSignInPath("")).toBe("/");
+    expect(afterSignInPath("?next=https://evil.example")).toBe("/dashboard");
+    expect(afterSignInPath("?next=//evil.example/oauth/authorize?x")).toBe("/dashboard");
+    expect(afterSignInPath("?next=/settings")).toBe("/dashboard");
+    expect(afterSignInPath("")).toBe("/dashboard");
     expect(twoFactorPath("")).toBe("/sign-in/two-factor");
   });
 });
