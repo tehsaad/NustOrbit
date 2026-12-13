@@ -10,6 +10,11 @@ export function fmtDateTime(d: Date, tz: string) {
   return `${fmtDate(d, tz)}, ${fmtTime(d, tz)}`;
 }
 
+/** Date and time of an event; an all-day event (a date with no time, as Qalam often gives) shows its date only. */
+export function fmtEventWhen(e: { startsAt: Date; allDay?: boolean | null }, tz: string) {
+  return e.allDay ? fmtDate(e.startsAt, tz) : fmtDateTime(e.startsAt, tz);
+}
+
 /** Value for <input type="datetime-local"> in the user's timezone. */
 export function toLocalInput(d: Date | null | undefined, tz: string): string {
   if (!d) return "";

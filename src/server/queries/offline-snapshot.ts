@@ -21,7 +21,7 @@ export type OfflineSnapshot = {
   attendance: { course: string; attended: number; total: number; pct: number | null; thresholdPct: number | null }[];
   marks: { course: string; items: { title: string; category: string; obtained: number | null; max: number; average: number | null; heldAt: string | null }[] }[];
   assignments: { title: string; course: string | null; dueAt: string | null; status: string }[];
-  exams: { title: string; course: string | null; startsAt: string; kind: string }[];
+  exams: { title: string; course: string | null; startsAt: string; allDay?: boolean; kind: string }[];
   gpa: { cgpa: number | null; credits: number; terms: { term: string; sgpa: number | null }[] };
 };
 
@@ -98,7 +98,7 @@ export async function buildOfflineSnapshot(userId: string, now = new Date()): Pr
       dueAt: iso(a.dueAt),
       status: a.universityStatus,
     })),
-    exams: exams.map((e) => ({ title: e.title, course: e.course ? courseLabel(e.course) : null, startsAt: e.startsAt.toISOString(), kind: e.kind })),
+    exams: exams.map((e) => ({ title: e.title, course: e.course ? courseLabel(e.course) : null, startsAt: e.startsAt.toISOString(), allDay: e.allDay, kind: e.kind })),
     gpa: {
       cgpa: gpa.summary.cgpa,
       credits: gpa.summary.cgpaCredits,

@@ -128,7 +128,7 @@
   function exams() {
     if (!d.exams.length) return null;
     return section("Upcoming exams and quizzes", [el("ul", null, d.exams.map(function (e) {
-      return el("li", null, [el("span", { class: "grow" }, [e.title, e.course ? el("span", { class: "muted" }, [" · " + e.course]) : null]), el("span", { class: "num muted" }, [dateTime(e.startsAt)])]);
+      return el("li", null, [el("span", { class: "grow" }, [e.title, e.course ? el("span", { class: "muted" }, [" · " + e.course]) : null]), el("span", { class: "num muted" }, [e.allDay ? fmt(e.startsAt, { weekday: "short", day: "numeric", month: "short" }) : dateTime(e.startsAt)])]);
     }))]);
   }
 
