@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { SectionCard } from "@/components/section-card";
 import { SourceBadge } from "@/components/source-badge";
-import { courseLabel, fmtDateTime, pct } from "@/lib/format";
+import { courseLabel, fmtEventWhen, pct } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Academics" };
@@ -102,7 +102,7 @@ export default async function AcademicsPage() {
               <li key={e.id} className="flex items-center gap-2 py-2">
                 <span className="min-w-0 flex-1 truncate font-medium">{e.title}</span>
                 <span className="text-xs text-muted-foreground">{e.course ? courseLabel(e.course) : ""}</span>
-                <span className="text-xs">{fmtDateTime(e.startsAt, tz)}</span>
+                <span className="text-xs">{fmtEventWhen(e, tz)}</span>
                 <SourceBadge source={e.source} />
               </li>
             ))}

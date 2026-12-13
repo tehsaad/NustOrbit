@@ -12,7 +12,7 @@ import { SectionCard } from "@/components/section-card";
 import { SourceBadge } from "@/components/source-badge";
 import { Countdown } from "@/components/live-clock";
 import { SetAlarmButton } from "@/components/native/set-alarm-button";
-import { fmtDate, fmtDateTime, fmtTime } from "@/lib/format";
+import { courseLabel, fmtDate, fmtDateTime, fmtEventWhen, fmtTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Timetable" };
@@ -28,7 +28,7 @@ export default async function TimetablePage() {
     db.timetableEntry.findMany({ where: { userId: user.id }, orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }] }),
     classOccurrences(user.id, week.start, week.end),
     db.classSession.findMany({ where: { userId: user.id, startsAt: { gte: new Date(now.getTime() - 7 * 86400_000) } }, orderBy: { startsAt: "asc" }, include: { timetableEntry: { select: { title: true } } } }),
-    db.calendarEvent.findMany({ where: { userId: user.id, kind: "EXAM", startsAt: { gte: now } }, orderBy: { startsAt: "asc" }, take: 10 }),
+    db.calendarEvent.findMany({ where: { userId: user.id, kind: "EXAM", startsAt: { gte: now } }, orderBy: { startsAt: "asc" }, take: 10, include: { course: { select: { name: true, code: true } } } }),
   ]);
   const conflicts = findSlotConflicts(slots);
   const conflictIds = new Set(conflicts.flatMap(([a, b]) => [a.id, b.id]));
@@ -141,8 +141,11 @@ export default async function TimetablePage() {
               {exams.map((e) => (
                 <li key={e.id} className="flex items-center gap-2">
                   <span className="text-xs font-medium text-warning">exam</span>
-                  <span className="min-w-0 flex-1 truncate">{e.title}</span>
-                  <span className="text-xs text-muted-foreground">{fmtDateTime(e.startsAt, tz)}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {e.title}
+                    {e.course && <span className="text-xs text-muted-foreground"> · {courseLabel(e.course)}</span>}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{fmtEventWhen(e, tz)}</span>
                   <SourceBadge source={e.source} />
                 </li>
               ))}

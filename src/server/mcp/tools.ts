@@ -253,7 +253,7 @@ export async function examsText(userId: string, args: { days?: number }, now = n
   const days = Math.min(Math.max(args.days ?? 60, 1), 180);
   const list = await db.calendarEvent.findMany({ where: { userId, kind: { in: ["QUIZ", "EXAM"] }, startsAt: { gte: now, lte: new Date(now.getTime() + days * 86400_000) } }, include: { course: { select: { code: true, name: true } } }, orderBy: { startsAt: "asc" }, take: 40 });
   if (list.length === 0) return `No quizzes or exams on the student's calendar in the next ${days} days. Orbit only knows dates the LMS calendar, Qalam (assessment list and datesheet) or the student added; it doesn't guess.`;
-  return fit([`${list.length} quiz/exam date${list.length === 1 ? "" : "s"} in the next ${days} days:`, ...list.map((e) => `- ${daysLabel(daysUntil(e.startsAt, now, tz))}: ${e.title} (${short(e.course)}), ${when(e.startsAt, tz)}${e.location ? `, ${e.location}` : ""}`)], DEFAULT_CHARS);
+  return fit([`${list.length} quiz/exam date${list.length === 1 ? "" : "s"} in the next ${days} days:`, ...list.map((e) => `- ${daysLabel(daysUntil(e.startsAt, now, tz))}: ${e.title} (${short(e.course)}), ${e.allDay ? `${fmt(e.startsAt, tz, { weekday: "short", day: "numeric", month: "short" })}, time not given` : when(e.startsAt, tz)}${e.location ? `, ${e.location}` : ""}`)], DEFAULT_CHARS);
 }
 
 // 10. list_tasks

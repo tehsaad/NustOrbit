@@ -15,7 +15,7 @@ import { FreshnessBadge } from "@/components/freshness-badge";
 import { QalamDownNote } from "@/components/qalam-status";
 import { Countdown } from "@/components/live-clock";
 import { Skeleton } from "@/components/ui/skeleton";
-import { courseLabel, fmtDateTime } from "@/lib/format";
+import { courseLabel, fmtDate, fmtDateTime } from "@/lib/format";
 import { getProvider } from "@/server/integrations/registry";
 import { cn } from "@/lib/utils";
 import { WhatsNew } from "@/components/whats-new/whats-new";
@@ -156,8 +156,15 @@ export default async function OverviewPage() {
                     <span className="min-w-0 flex-1 truncate font-medium">{e.title}</span>
                     <SourceBadge source={e.source} />
                   </div>
+                  {e.course && <p className="truncate text-xs text-foreground/80">{courseLabel(e.course)}</p>}
                   <p className="text-xs text-muted-foreground">
-                    {fmtDateTime(e.startsAt, o.tz)}, <Countdown to={e.startsAt.toISOString()} />
+                    {e.allDay ? (
+                      <>{fmtDate(e.startsAt, o.tz)}, time not given</>
+                    ) : (
+                      <>
+                        {fmtDateTime(e.startsAt, o.tz)}, <Countdown to={e.startsAt.toISOString()} />
+                      </>
+                    )}
                   </p>
                 </li>
               ))}
