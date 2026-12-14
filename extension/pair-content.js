@@ -16,6 +16,14 @@
       if (r && r.ok) window.dispatchEvent(new CustomEvent("orbit-extension-paired"));
     });
   };
+  // Tell Orbit the extension is here, so its "Sync now" can also sync the LMS.
+  document.documentElement.setAttribute("data-orbit-extension", ext.runtime.getManifest().version);
+  window.addEventListener("orbit-extension-sync", () => {
+    ext.runtime.sendMessage({ type: "orbit:sync" }).catch(() => {});
+  });
+  ext.runtime.onMessage.addListener((msg) => {
+    if (msg && msg.type === "orbit:synced") window.dispatchEvent(new CustomEvent("orbit-extension-synced"));
+  });
   // Orbit navigates without full page loads, so watch for the element to appear.
   new MutationObserver(check).observe(document.documentElement, { childList: true, subtree: true });
   check();

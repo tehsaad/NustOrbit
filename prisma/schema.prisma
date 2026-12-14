@@ -343,6 +343,9 @@ model Assessment {
   categoryWeightPct Float?
   categoryShownPct  Float?
   heldAt            DateTime?
+  /// When Orbit first saw these marks (or saw them change). Syncs rewrite every
+  /// row, so updatedAt can't say which marks are new.
+  gradedAt          DateTime?
   source            DataSource         @default(MANUAL)
   externalId        String?
   syncedAt          DateTime?
