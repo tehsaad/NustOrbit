@@ -21,6 +21,7 @@ import { ProviderAuthError } from "../errors";
 import type { SyncCounts } from "../sync";
 import { QalamClient, QalamSessionExpired } from "./qalam-client";
 import { applyUniversityName } from "@/server/profile";
+import { foldLmsDuplicates } from "./lms";
 import { pruneClassChanges, syncAnnouncements, syncAssessmentDates, syncCourseOutline, syncDatesheet, syncInvoices, syncNotifications, type Ctx, type CourseRef } from "./qalam-extra";
 
 /**
@@ -253,8 +254,9 @@ export async function syncQalam(connection: IntegrationConnection, fetcher?: typ
             classAverageSrc: !unmarked && m.classAverage != null ? ("QALAM" as const) : null,
             syncedAt: now,
           };
-          const prev = await db.assessment.findUnique({ where: { userId_source_externalId: { userId, source: "QALAM", externalId } }, select: { id: true } });
-          await db.assessment.upsert({ where: { userId_source_externalId: { userId, source: "QALAM", externalId } }, create: { userId, source: "QALAM", externalId, ...data }, update: data });
+          const prev = await db.assessment.findUnique({ where: { userId_source_externalId: { userId, source: "QALAM", externalId } }, select: { id: true, obtainedMarks: true, gradedAt: true } });
+          const gradedAt = data.obtainedMarks == null ? null : prev && prev.obtainedMarks === data.obtainedMarks && prev.gradedAt ? prev.gradedAt : now;
+          await db.assessment.upsert({ where: { userId_source_externalId: { userId, source: "QALAM", externalId } }, create: { userId, source: "QALAM", externalId, ...data, gradedAt }, update: { ...data, gradedAt } });
           tally(!prev);
         }
       }
@@ -340,6 +342,12 @@ export async function syncQalam(connection: IntegrationConnection, fetcher?: typ
   }
 
   await putCredential(connection.id, "session_cookie", client.cookieHeader());
+  // LMS copies of these courses ("CS-110-F'26 DE …") fold into the Qalam ones.
+  try {
+    await foldLmsDuplicates(userId);
+  } catch (e) {
+    log.warn("qalam.fold_lms_failed", { error: e });
+  }
   return { created, updated, warnings: warnings.length ? warnings : undefined };
 }
 

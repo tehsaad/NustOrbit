@@ -20,10 +20,13 @@ import { getProvider } from "@/server/integrations/registry";
 import { cn } from "@/lib/utils";
 import { WhatsNew } from "@/components/whats-new/whats-new";
 import { AutoSync } from "@/components/whats-new/auto-sync";
+import { SyncNowBar, type SourceState } from "@/components/sync/sync-now-bar";
+import { extensionOnly } from "@/server/integrations/providers/lms";
 import { LmsStatusBanner } from "@/components/lms-status";
 import { TodaySky, type SkyItem } from "@/components/overview/today-sky";
 import { DataConsentButton } from "@/components/privacy/data-consent";
 import { daysUntil } from "@/domain/alerts";
+import { currentCoursePct } from "@/domain/grades";
 import { progressFor } from "@/server/queries/productivity";
 import { coursesWithStats } from "@/server/queries/courses";
 import { StreakStrip } from "@/components/productivity/streak-strip";
@@ -47,11 +50,15 @@ export default async function OverviewPage() {
   const targets = courses
     .map((c) => {
       const target = c.targetPct ?? defaultTarget;
-      const current = c.standing.weightedPctSoFar ?? (c.categories?.qalamPoints != null && c.categories.gradedWeight > 0 ? (c.categories.qalamPoints / c.categories.gradedWeight) * 100 : null);
+      const current = currentCoursePct(c.standing, c.categories);
       return { id: c.id, label: courseLabel(c), target, current, classPct: c.vsClass?.classPct ?? null };
     })
     .filter((t) => t.target != null);
   const gmail = o.connections.find((c) => c.provider === "gmail");
+  const sources: SourceState[] = o.connections
+    .filter((c) => (c.provider === "qalam" || c.provider === "lms") && c.status !== "DISCONNECTED")
+    .sort((a, b) => a.provider.localeCompare(b.provider) * -1)
+    .map((c) => ({ provider: c.provider, name: c.provider === "qalam" ? "Qalam" : "LMS", status: c.status, lastSuccessAt: c.lastSuccessAt?.toISOString() ?? null, viaExtension: extensionOnly(c) }));
   const sky: SkyItem[] = o.agenda.map((a) => ({
     id: a.id,
     kind: a.kind,
@@ -86,6 +93,8 @@ export default async function OverviewPage() {
         }
       />
       <p className="-mt-3 px-2 text-[11px] text-muted-foreground">Class times come from your timetable, not confirmed attendance.</p>
+
+      <SyncNowBar sources={sources} />
 
       <StreakStrip p={progress} />
 

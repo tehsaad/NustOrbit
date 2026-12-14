@@ -15,6 +15,8 @@ import { AppUpdateBanner } from "@/components/native/app-update-banner";
 import { PerfWarmup } from "./perf-warmup";
 import { OfflineSaver } from "@/components/offline/offline-saver";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { NotificationBell } from "@/components/notifications/notification-bell";
+import { SyncProvider } from "@/components/sync/sync-provider";
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -49,6 +51,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
   const mobileItems = NAV.filter((n) => n.mobile);
 
   return (
+    <SyncProvider>
     <div className="flex min-h-dvh">
       <NativeBridge />
       <PerfWarmup />
@@ -96,10 +99,14 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
             <OrbitMark className="size-6" />
             <span className="font-display-tight text-xl font-bold">Orbit</span>
           </Link>
-          <ThemeToggle className="ml-auto size-9" />
+          <NotificationBell className="ml-auto" />
+          <ThemeToggle className="size-9" />
+        </header>
+        <header className="sticky top-0 z-30 hidden items-center justify-end gap-2 border-b bg-background/85 px-8 py-2 backdrop-blur lg:flex">
+          <NotificationBell />
         </header>
 
-        <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">
+        <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
           <AppUpdateBanner />
           {children}
         </main>
@@ -133,5 +140,6 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
         </nav>
       </div>
     </div>
+    </SyncProvider>
   );
 }

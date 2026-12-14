@@ -221,6 +221,12 @@ export type CategoryBreakdown = {
   gradedWeight: number;
   /** Σ of every category weight Qalam lists. */
   totalWeight: number;
+  /**
+   * Your percentage so far from Qalam's category weights: each graded category's
+   * raw percentage, weighted by its course weight. Always 0–100. Null when no
+   * graded category has a weight.
+   */
+  estimatedPct: number | null;
 };
 
 /**
@@ -242,6 +248,8 @@ export function categoryBreakdown(items: CategoryItem[]): CategoryBreakdown | nu
   let anyShown = false;
   let gradedWeight = 0;
   let totalWeight = 0;
+  let weightedYou = 0;
+  let youWeight = 0;
   for (const [name, list] of groups) {
     const weightPct = list.find((i) => i.categoryWeightPct != null)?.categoryWeightPct ?? null;
     const shownPct = list.find((i) => i.categoryShownPct != null)?.categoryShownPct ?? null;
@@ -252,6 +260,10 @@ export function categoryBreakdown(items: CategoryItem[]): CategoryBreakdown | nu
     if (weightPct != null) {
       totalWeight += weightPct;
       if (graded.length) gradedWeight += weightPct;
+      if (you != null && weightPct > 0) {
+        weightedYou += you * weightPct;
+        youWeight += weightPct;
+      }
     }
     if (shownPct != null && graded.length) {
       qalamPoints += shownPct;
@@ -259,5 +271,25 @@ export function categoryBreakdown(items: CategoryItem[]): CategoryBreakdown | nu
     }
     rows.push({ name, weightPct, shownPct, graded: graded.length, total: list.length, youPct: you != null ? round(you * 100) : null, classPct: cls != null ? round(cls * 100) : null });
   }
-  return { rows, qalamPoints: anyShown ? round(qalamPoints) : null, gradedWeight: round(gradedWeight), totalWeight: round(totalWeight) };
+  // Qalam's last column isn't always course points (some pages show a percentage
+  // of the category there), so a total above the graded weight is not used.
+  const pointsUsable = anyShown && qalamPoints <= gradedWeight + 0.5;
+  return {
+    rows,
+    qalamPoints: pointsUsable ? round(qalamPoints) : null,
+    gradedWeight: round(gradedWeight),
+    totalWeight: round(totalWeight),
+    estimatedPct: youWeight > 0 ? round(Math.min(100, (weightedYou / youWeight) * 100)) : null,
+  };
+}
+
+/**
+ * The one "how am I doing so far" percentage for a course: the weighted
+ * percentage when items carry weights, else Qalam's own category total over the
+ * graded weight, else the estimate from Qalam's category weights.
+ */
+export function currentCoursePct(standing: Pick<CourseStanding, "weightedPctSoFar">, cats: CategoryBreakdown | null): number | null {
+  if (standing.weightedPctSoFar != null) return standing.weightedPctSoFar;
+  if (cats?.qalamPoints != null && cats.gradedWeight > 0) return round((cats.qalamPoints / cats.gradedWeight) * 100);
+  return cats?.estimatedPct ?? null;
 }

@@ -1,14 +1,14 @@
 name: Integration sync
 
 # Vercel Hobby crons run at most once a day, so this workflow triggers the
-# protected sync endpoint every 6 hours. /api/cron/sync only re-syncs
-# connections whose last sync is older than its own 3h guard, so this never
+# protected sync endpoint every hour. /api/cron/sync only re-syncs
+# connections whose last sync is older than its own 1h guard, so this never
 # hammers the university servers. Manual "Sync now" in the app still works too.
 # GitHub may delay scheduled runs and disables them after 60 days without
 # repository activity. Requires repository secrets ORBIT_URL and CRON_SECRET.
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions: {}

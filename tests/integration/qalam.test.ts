@@ -215,7 +215,7 @@ describe("Qalam sync: weightages, dates, notices, fees and class changes", () =>
     const notif = () =>
       page("notifications.html").replace(
         "</div></div></div></body>",
-        `<div class="md-card"><div class="md-card-content"><h4><div class="uk-comment-meta">2026-12-10 09:00:00</div><b>Data Structures class cancelled</b></h4><div>CS-212 class on 2026-12-14 at 9:00 AM is cancelled.</div></div></div></div></div></div></body>`,
+        `<div class="md-card"><div class="md-card-content"><h4><div class="uk-comment-meta">2026-12-10 09:00:00</div><b>Data Structures class cancelled</b></h4><div>CS-212 class on 2027-12-13 at 9:00 AM is cancelled.</div></div></div></div></div></div></body>`,
       );
     const q = fakeQalam({ override: (p) => (extra && p === "/student/notifications" ? notif() : undefined) });
     const { userId, conn } = await connect("qalam-activity");
@@ -226,7 +226,7 @@ describe("Qalam sync: weightages, dates, notices, fees and class changes", () =>
     await runSync(fresh, "cron", (c) => syncQalam(c, q.fetcher));
     const ev = await db.activityEvent.findMany({ where: { userId }, orderBy: { kind: "asc" } });
     expect(ev.map((e) => e.kind).sort()).toEqual(["CLASS_CHANGED", "NEW_NOTICE"]);
-    expect(ev.find((e) => e.kind === "CLASS_CHANGED")!.title).toMatch(/^CS-212 · Class cancelled: Mon 14 Dec/);
+    expect(ev.find((e) => e.kind === "CLASS_CHANGED")!.title).toMatch(/^CS-212 · Class cancelled: Mon 13 Dec/);
   });
 });
 

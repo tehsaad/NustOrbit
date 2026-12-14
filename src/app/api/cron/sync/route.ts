@@ -7,7 +7,8 @@ import { extensionOnly } from "@/server/integrations/providers/lms";
 
 export const maxDuration = 300;
 
-const MIN_INTERVAL_MS = 3 * 3600_000;
+// Opening Orbit syncs too (every 15 minutes); this keeps alerts fresh when it's closed.
+const MIN_INTERVAL_MS = 55 * 60_000;
 
 export async function GET(request: Request) {
   if (!isAuthorizedCron(request)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });

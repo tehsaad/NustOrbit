@@ -29,9 +29,9 @@ It doesn't use the Moodle web-service API or the mobile app login, never sees yo
 
 ## When it runs
 
-- When you load an LMS page and the last sync was more than 3 hours ago.
+- When you load an LMS page and the last sync was more than an hour ago, or when you press Sync now on the Orbit overview (it syncs an open LMS tab, or opens one in the background).
 - When you click **Sync now** in the extension (it opens the LMS if no tab is open).
-- Never in the background with the LMS closed. Orbit accepts at most 12 syncs an hour per student.
+- Never on its own with the LMS closed (only when you press Sync now in Orbit). Orbit accepts at most 12 syncs an hour per student.
 
 ## Privacy and security
 

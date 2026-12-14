@@ -58,6 +58,11 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
                           Qalam: {c.categories.qalamPoints}/{c.categories.gradedWeight} pts graded
                         </dd>
                       </>
+                    ) : c.standing.weightedPctSoFar == null && c.categories?.estimatedPct != null ? (
+                      <>
+                        <dd className="font-semibold tabular-nums">{pct(c.categories.estimatedPct)}</dd>
+                        <dd className="text-[11px] text-muted-foreground">from Qalam&apos;s category weights, {c.categories.gradedWeight}% graded</dd>
+                      </>
                     ) : (
                       <>
                         <dd className="font-semibold tabular-nums">{pct(c.standing.weightedPctSoFar)}</dd>

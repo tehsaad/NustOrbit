@@ -88,7 +88,7 @@ describe("Moodle web-service provider", () => {
 });
 
 describe("LMS import resilience", () => {
-  it("imports courses/assignments even when the grades call fails, reporting a warning", async () => {
+  it("imports courses and assignments but never LMS marks (marks come only from Qalam)", async () => {
     const userId = await makeUser("lms-partial");
     let gradesAskedFor: string[] | null = null;
     const provider: LmsProvider = {
@@ -101,9 +101,8 @@ describe("LMS import resilience", () => {
       },
     };
     const counts = await importLmsData(userId, provider);
-    // Grades are fetched per course id, not courseid:0.
-    expect(gradesAskedFor).toEqual(["101"]);
-    expect(counts.warnings?.some((w) => /Grades.*invalidrecordunknown/.test(w))).toBe(true);
+    expect(gradesAskedFor).toBeNull();
+    expect(counts.warnings).toBeUndefined();
     expect(await db.course.count({ where: { userId, source: "LMS" } })).toBe(1);
     expect(await db.assignment.count({ where: { userId, source: "LMS" } })).toBe(1);
     expect(await db.submission.count({ where: { userId, source: "LMS" } })).toBe(1);
@@ -116,8 +115,7 @@ describe("LMS import resilience", () => {
     const r = await runSync(conn, "manual", async () => importLmsData(userId, {
       listCourses: async () => [{ externalId: "9", name: "C" }],
       listDeadlines: async () => [],
-      listAssignments: async () => [],
-      listGrades: async () => { throw new Error("boom"); },
+      listAssignments: async () => { throw new Error("boom"); },
     }));
     expect(r.status).toBe("PARTIAL");
     const after = await db.integrationConnection.findUniqueOrThrow({ where: { id: conn.id } });

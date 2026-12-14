@@ -58,6 +58,7 @@ async function sendPayload(payload, warnings, found, log) {
     lines.push(`orbit: ${r.status || "ok"}, ${r.created} new, ${r.updated} updated, ${r.otherSections || 0} for other sections left out`);
     const result = { ok: true, at: Date.now(), created: r.created, updated: r.updated, otherSections: r.otherSections || 0, found, warnings: [...(warnings || []), ...(r.warnings || [])] };
     await set({ lastResult: result, lastLog: lines, lockUntil: 0 });
+    tellOrbit();
     return result;
   } catch (e) {
     lines.push(`orbit: ${e.message}`);
@@ -67,7 +68,8 @@ async function sendPayload(payload, warnings, found, log) {
   }
 }
 
-async function syncNow() {
+/* `background`: asked from Orbit's own "Sync now", so a new LMS tab opens without taking focus. */
+async function syncNow(background = false) {
   const s = await get("token");
   if (!s.token) return { ok: false, error: "Pair the extension with Orbit first." };
   await set({ manualRequested: true, lockUntil: 0 });
@@ -82,8 +84,18 @@ async function syncNow() {
     }
   }
   // No LMS tab: open one. If the student is signed in it syncs as it loads.
-  await ext.tabs.create({ url: CFG.lmsUrl + "/my/", active: true });
+  await ext.tabs.create({ url: CFG.lmsUrl + "/my/", active: !background });
   return { ok: true, opened: true };
+}
+
+/** Lets open Orbit tabs know new LMS data arrived, so they refresh. */
+async function tellOrbit() {
+  try {
+    const tabs = await ext.tabs.query({ url: CFG.orbitUrl + "/*" });
+    for (const tab of tabs) ext.tabs.sendMessage(tab.id, { type: "orbit:synced" }).catch(() => {});
+  } catch {
+    /* no Orbit tab open */
+  }
 }
 
 ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
@@ -101,6 +113,10 @@ ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       break;
     case "lms:failed":
       if (fromLms) work = set({ lastResult: { ok: false, at: Date.now(), error: msg.error }, lastLog: Array.isArray(msg.log) ? msg.log.slice(0, 200) : [], lockUntil: 0 }).then(() => ({ ok: true }));
+      break;
+    case "orbit:sync":
+      // Orbit's "Sync now" button (pair-content.js forwards it).
+      if (fromOrbit) work = syncNow(true);
       break;
     case "orbit:pair":
       // Only Orbit's own pairing page can hand over a token.

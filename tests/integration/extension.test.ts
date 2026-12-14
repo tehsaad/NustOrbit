@@ -69,7 +69,8 @@ describe("extension sync", () => {
     expect(await db.calendarEvent.count({ where: { userId, kind: "QUIZ" } })).toBe(1);
     // The quiz's course (MATH-101) maps to the LMS course id, not a second course.
     expect(await db.course.count({ where: { userId } })).toBe(2);
-    expect(await db.assessment.count({ where: { userId } })).toBe(1);
+    // Marks come only from Qalam, so LMS grades are not stored.
+    expect(await db.assessment.count({ where: { userId } })).toBe(0);
 
     const again = await syncFromExtension(userId, payload());
     expect(again.ok && again.created).toBe(0);
