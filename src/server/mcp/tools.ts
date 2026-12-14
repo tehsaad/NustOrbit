@@ -125,11 +125,9 @@ export async function marksText(userId: string, args: { course?: string; detail?
     const cls = vs ? `class average ${pct(vs.classPct)} vs your ${pct(vs.youPct)} on the same ${vs.count} assessment${vs.count === 1 ? "" : "s"}` : "class average not published";
     const cats = categoryBreakdown(c.assessments);
     const qalam =
-      s.weightedPctSoFar == null && cats?.qalamPoints != null
-        ? `; Qalam total ${cats.qalamPoints} of ${cats.gradedWeight} graded points`
-        : s.weightedPctSoFar == null && cats?.estimatedPct != null
-          ? `; about ${pct(cats.estimatedPct)} by Qalam's category weights on ${cats.gradedWeight}% graded`
-          : "";
+      s.weightedPctSoFar == null && cats?.estimatedPct != null
+        ? `; ${pct(cats.estimatedPct)} by Qalam's category weights on the ${cats.gradedShare}% graded (${cats.earnedPoints} of ${cats.gradedShare} points${cats.classEstimatedPct != null ? `, class ${pct(cats.classEstimatedPct)} on the same` : ""})`
+        : "";
     lines.push(`${c.code ? `${c.code} ` : ""}${c.name}: ${you}; ${cls}${qalam}.`);
     if (cats) lines.push(`  Qalam weights: ${cats.rows.map((r) => `${r.name} ${r.weightPct != null ? `${r.weightPct}%` : "?"}${r.classPct != null ? ` (you ${pct(r.youPct)}, class ${pct(r.classPct)})` : r.youPct != null ? ` (you ${pct(r.youPct)})` : ""}`).join("; ")}`);
     if (args.detail === "full") {

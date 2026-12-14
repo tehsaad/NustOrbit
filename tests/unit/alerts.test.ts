@@ -85,10 +85,11 @@ describe("Qalam categories", () => {
       { title: "Mid", obtainedMarks: null, maxMarks: 50, weightPct: null, categoryName: "Midterm", categoryWeightPct: 30, categoryShownPct: 0 },
     ])!;
     expect(b.rows).toEqual([
-      { name: "Quizzes", weightPct: 10, shownPct: 4, graded: 2, total: 3, youPct: 40, classPct: 65 },
-      { name: "Midterm", weightPct: 30, shownPct: 0, graded: 0, total: 1, youPct: null, classPct: null },
+      { name: "Quizzes", weightPct: 10, shownPct: 4, graded: 2, total: 3, youPct: 40, classPct: 65, gradedWeight: 6.67 },
+      { name: "Midterm", weightPct: 30, shownPct: 0, graded: 0, total: 1, youPct: null, classPct: null, gradedWeight: 0 },
     ]);
-    expect(b).toMatchObject({ qalamPoints: 4, gradedWeight: 10, totalWeight: 40 });
+    // 2 of 3 quizzes graded: 6.67 of the course; you 40% of it, the class 65%.
+    expect(b).toMatchObject({ qalamPoints: 4, gradedWeight: 10, totalWeight: 40, gradedShare: 6.67, earnedPoints: 2.67, classPoints: 4.33, remainingWeight: 33.33, estimatedPct: 40, classEstimatedPct: 65 });
   });
   it("is null when nothing came from a Qalam category", () => {
     expect(categoryBreakdown([{ obtainedMarks: 1, maxMarks: 2, weightPct: 5 }])).toBeNull();

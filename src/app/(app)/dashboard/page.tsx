@@ -51,7 +51,7 @@ export default async function OverviewPage() {
     .map((c) => {
       const target = c.targetPct ?? defaultTarget;
       const current = currentCoursePct(c.standing, c.categories);
-      return { id: c.id, label: courseLabel(c), target, current, classPct: c.vsClass?.classPct ?? null };
+      return { id: c.id, label: courseLabel(c), target, current, classPct: c.standing.weightedPctSoFar == null && c.categories?.classEstimatedPct != null ? c.categories.classEstimatedPct : (c.vsClass?.classPct ?? null) };
     })
     .filter((t) => t.target != null);
   const gmail = o.connections.find((c) => c.provider === "gmail");
