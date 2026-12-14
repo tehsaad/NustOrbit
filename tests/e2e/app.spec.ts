@@ -145,6 +145,36 @@ test("marks are read-only and show the class average", async ({ page }) => {
   await expect(main.getByRole("button", { name: /Add course|Archive/ })).toHaveCount(0);
 });
 
+test("overview has Sync now with last synced times, and the bell counts new updates", async ({ page }) => {
+  await seed(async (q, userId) => {
+    await q(`INSERT INTO "IntegrationConnection" (id, "userId", provider, status, "lastSuccessAt", "lastSyncAt", "updatedAt") VALUES ('e2e-qalam-conn', $1, 'qalam', 'PAUSED', now() - interval '2 hours', now() - interval '2 hours', now()) ON CONFLICT DO NOTHING`, [userId]);
+    await q(`INSERT INTO "ActivityEvent" (id, "userId", kind, source, "entityKey", title, detail, url) VALUES ('e2e-ev1', $1, 'NEW_MARK', 'QALAM', 'QALAM:e2e1', 'CS-212 · New mark: Quiz 2', '9/10 (90%)', '/marks')`, [userId]);
+    await q(`INSERT INTO "Assignment" (id, "userId", title, source, "externalId", "dueAt", "updatedAt") VALUES ('e2e-due1', $1, 'Lab report', 'LMS', 'e2e-due1', now() + interval '3 hours', now())`, [userId]);
+  });
+  await signIn(page);
+  const main = page.locator("#main");
+  await expect(main.getByRole("button", { name: "Sync now" })).toBeVisible();
+  await expect(main.getByText(/Qalam/).first()).toBeVisible();
+  await expect(main.getByText("Qalamsynced 2h ago", { exact: true })).toBeVisible();
+  const bell = page.getByRole("button", { name: /Notifications, 2 unread/ }).last();
+  await expect(bell).toBeVisible();
+  await page.screenshot({ path: "test-results/overview-sync-bell.png" });
+  await bell.click();
+  const list = page.locator('[data-slot="popover-content"]');
+  await expect(list.getByText("CS-212 · New mark: Quiz 2")).toBeVisible();
+  await expect(list.getByText(/Due in [23]h: Lab report/)).toBeVisible();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "test-results/bell-open.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Notifications" }).last()).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Notifications" }).last()).toBeVisible();
+  // Later tests expect Qalam not to be connected.
+  await seed(async (q) => {
+    await q(`DELETE FROM "IntegrationConnection" WHERE id = 'e2e-qalam-conn'`);
+  });
+});
+
 test("grade scale turns letters into SGPA/CGPA and powers the planner", async ({ page }) => {
   await signIn(page);
   // Scope to #main: while a page streams, a second copy of its content can briefly exist outside it.

@@ -7,6 +7,7 @@ import { ProviderAuthError, ProviderConfigError, ProviderUnavailableError } from
 import type { SyncCounts } from "../sync";
 import type { IntegrationConnection } from "@/generated/prisma/client";
 import { applyUniversityName } from "@/server/profile";
+import { courseCodeKey } from "@/domain/names";
 
 /**
  * NUST LMS adapter. Public sources indicate the LMS is Moodle-based (not
@@ -354,8 +355,33 @@ export async function importLmsData(userId: string, provider: LmsProvider): Prom
     warnings.push(`${what} could not be synced: ${e instanceof Error ? e.message : "unknown error"}`);
   };
 
+  // An LMS course that Qalam also lists ("CS-110-F'26 DE 2K26-BSCS-16" next to
+  // Qalam's "CS-110") is the same course: its LMS items go onto the Qalam one.
+  // LMS pages with no course code ("E Voting for Batch Reps") aren't courses
+  // once Qalam has given the real list, so they and their items are left out.
+  const others = await db.course.findMany({ where: { userId, source: { not: "LMS" }, archived: false }, select: { id: true, code: true, name: true, url: true } });
+  const byCode = new Map<string, (typeof others)[number]>();
+  for (const o of others) {
+    const k = courseCodeKey(o.code, o.name);
+    if (k && !byCode.has(k)) byCode.set(k, o);
+  }
+  const notCourses = new Set<string>();
   for (const c of await provider.listCourses()) {
     const existing = await db.course.findUnique({ where: { userId_source_externalId: { userId, source: "LMS", externalId: c.externalId } } });
+    const key = courseCodeKey(c.code, c.name);
+    const target = key ? byCode.get(key) : undefined;
+    if (target) {
+      courseIds.set(c.externalId, target.id);
+      if (!target.url && c.url) await db.course.update({ where: { id: target.id }, data: { url: c.url } });
+      if (existing) await mergeCourseInto(userId, existing, target.id);
+      updated++;
+      continue;
+    }
+    if (!key && byCode.size > 0) {
+      notCourses.add(c.externalId);
+      if (existing && !existing.archived) await db.course.update({ where: { id: existing.id }, data: { archived: true } });
+      continue;
+    }
     const row = await db.course.upsert({
       where: { userId_source_externalId: { userId, source: "LMS", externalId: c.externalId } },
       create: { userId, source: "LMS", externalId: c.externalId, name: c.name, code: c.code ?? null, url: c.url ?? null, syncedAt: now },
@@ -372,6 +398,7 @@ export async function importLmsData(userId: string, provider: LmsProvider): Prom
   const assignments = provider.listAssignments ? await provider.listAssignments() : [];
   for (const a of assignments) assignmentIds.add(a.externalId);
   for (const a of assignments) {
+    if (notCourses.has(a.courseExternalId)) continue;
     const data = {
       title: a.title,
       courseId: courseIds.get(a.courseExternalId) ?? null,
@@ -403,6 +430,7 @@ export async function importLmsData(userId: string, provider: LmsProvider): Prom
 
   try {
   for (const d of await provider.listDeadlines()) {
+    if (d.courseExternalId && notCourses.has(d.courseExternalId)) continue;
     const courseId = d.courseExternalId ? (courseIds.get(d.courseExternalId) ?? null) : null;
     if (d.kind === "DEADLINE" && !assignmentIds.has(d.externalId)) {
       // A calendar deadline says nothing about submission, so university status stays UNKNOWN.
@@ -443,24 +471,72 @@ export async function importLmsData(userId: string, provider: LmsProvider): Prom
     note("Deadlines", e);
   }
 
-  if (provider.listGrades) {
-    try {
-      for (const g of await provider.listGrades([...courseIds.keys()])) {
-        const courseId = courseIds.get(g.courseExternalId);
-        if (!courseId || !(g.max > 0)) continue;
-        const data = { courseId, title: g.title, obtainedMarks: g.obtained, maxMarks: g.max, weightPct: g.weightPct, syncedAt: now };
-        await db.assessment.upsert({
-          where: { userId_source_externalId: { userId, source: "LMS", externalId: g.externalId } },
-          create: { userId, source: "LMS", externalId: g.externalId, ...data },
-          update: data,
-        });
-        updated++;
-      }
-    } catch (e) {
-      note("Grades", e);
+  // Marks come only from Qalam (the student's rule): LMS grade items are never
+  // stored, and any an older version stored are removed.
+  await db.assessment.deleteMany({ where: { userId, source: "LMS" } });
+  return { created, updated, warnings: warnings.length ? warnings : undefined };
+}
+
+/**
+ * Moves everything filed under a duplicate LMS course onto the course it
+ * duplicates, then removes the empty LMS course. LMS marks are dropped: marks
+ * come only from Qalam.
+ */
+async function mergeCourseInto(userId: string, from: { id: string; targetPct: number | null; color: string | null }, toId: string) {
+  const where = { userId, courseId: from.id };
+  const data = { courseId: toId };
+  await db.$transaction([
+    db.assessment.deleteMany({ where: { ...where, source: "LMS" } }),
+    db.assessment.updateMany({ where, data }),
+    db.assignment.updateMany({ where, data }),
+    db.calendarEvent.updateMany({ where, data }),
+    db.grade.updateMany({ where, data }),
+    db.timetableEntry.updateMany({ where, data }),
+    db.classSession.updateMany({ where, data }),
+    db.attendanceRecord.updateMany({ where, data }),
+    db.task.updateMany({ where, data }),
+    db.note.updateMany({ where, data }),
+    db.notice.updateMany({ where, data }),
+    db.activityEvent.updateMany({ where, data }),
+    db.focusSession.updateMany({ where, data }),
+    db.courseWeightage.updateMany({ where, data }),
+    db.course.updateMany({ where: { id: toId, userId, targetPct: null }, data: { targetPct: from.targetPct } }),
+    db.course.updateMany({ where: { id: toId, userId, color: null }, data: { color: from.color } }),
+    db.course.delete({ where: { id: from.id } }),
+  ]);
+}
+
+/**
+ * Folds LMS courses that duplicate a Qalam (or other) course into it, and hides
+ * LMS pages that aren't courses. Qalam runs this after its own sync, so the
+ * duplicates go even when the LMS doesn't sync again for a while.
+ */
+export async function foldLmsDuplicates(userId: string): Promise<number> {
+  const [lms, others] = await Promise.all([
+    db.course.findMany({ where: { userId, source: "LMS", archived: false }, select: { id: true, code: true, name: true, url: true, targetPct: true, color: true } }),
+    db.course.findMany({ where: { userId, source: { not: "LMS" }, archived: false }, select: { id: true, code: true, name: true, url: true } }),
+  ]);
+  const byCode = new Map<string, (typeof others)[number]>();
+  for (const o of others) {
+    const k = courseCodeKey(o.code, o.name);
+    if (k && !byCode.has(k)) byCode.set(k, o);
+  }
+  // Marks come only from Qalam.
+  let changed = (await db.assessment.deleteMany({ where: { userId, source: "LMS" } })).count;
+  if (byCode.size === 0) return changed;
+  for (const c of lms) {
+    const key = courseCodeKey(c.code, c.name);
+    const target = key ? byCode.get(key) : undefined;
+    if (target) {
+      if (!target.url && c.url) await db.course.update({ where: { id: target.id }, data: { url: c.url } });
+      await mergeCourseInto(userId, c, target.id);
+      changed++;
+    } else if (!key) {
+      await db.course.update({ where: { id: c.id }, data: { archived: true } });
+      changed++;
     }
   }
-  return { created, updated, warnings: warnings.length ? warnings : undefined };
+  return changed;
 }
 
 /** Set up through the browser extension only: the extension sends the data, the server fetches nothing. */

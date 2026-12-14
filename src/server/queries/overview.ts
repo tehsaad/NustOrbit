@@ -38,7 +38,7 @@ export async function getOverview(userId: string, now = new Date()) {
       take: 8,
     }),
     db.assignment.count({ where: { userId, universityStatus: { notIn: ["SUBMITTED", "GRADED"] }, dueAt: { lt: now }, personalStatus: { not: "DONE" } } }),
-    db.assessment.findMany({ where: { userId, obtainedMarks: { not: null } }, include: { course: { select: { name: true, code: true } } }, orderBy: { updatedAt: "desc" }, take: 5 }),
+    db.assessment.findMany({ where: { userId, obtainedMarks: { not: null } }, include: { course: { select: { name: true, code: true } } }, orderBy: [{ gradedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }], take: 5 }),
     db.calendarEvent.findMany({ where: { userId, kind: { in: ["EXAM", "QUIZ"] }, startsAt: { gte: now, lte: new Date(now.getTime() + 60 * 86400_000) } }, include: { course: { select: { name: true, code: true } } }, orderBy: { startsAt: "asc" }, take: 6 }),
     db.calendarEvent.findMany({ where: { userId, startsAt: { lt: today.end }, endsAt: { gt: today.start } }, orderBy: { startsAt: "asc" } }),
     db.task.findMany({ where: { userId, status: { not: "DONE" }, OR: [{ dueAt: { lt: today.end } }, { dueAt: null, priority: 1 }] }, orderBy: [{ dueAt: "asc" }, { priority: "asc" }], take: 8 }),

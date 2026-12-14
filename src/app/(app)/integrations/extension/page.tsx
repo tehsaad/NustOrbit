@@ -38,7 +38,7 @@ export default async function ExtensionPage() {
           <li>Pair it with this Orbit account using the button below.</li>
           <li>
             Sign in to <a className="underline" href="https://lms.nust.edu.pk/my/" target="_blank" rel="noreferrer">lms.nust.edu.pk</a> as usual. While an LMS tab is open, the extension reads your own grades overview, each course&apos;s assignment list and
-            grade report, and your calendar export, then sends them to Orbit. It does this at most every 3 hours, or when you click <span className="font-medium">Sync now</span> in the extension.
+            grade report, and your calendar export, then sends them to Orbit. It does this at most once an hour, or when you click <span className="font-medium">Sync now</span> in the extension or on your Orbit overview.
           </li>
           <li>Orbit sets reminders for new deadlines and quizzes, and tells you when a submission status or grade changes.</li>
         </ol>
