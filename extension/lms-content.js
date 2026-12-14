@@ -3,82 +3,173 @@
  * (or they clicked Sync now), it reads their own pages in this tab's session,
  * one request at a time, and hands the result to the background script, which
  * sends it to Orbit. It never sees or stores the LMS password.
+ *
+ * Every page it loads is noted in a short diagnostic log (address, status, what
+ * was found), which the popup can copy, so a sync that finds nothing says why.
  */
 (function () {
   "use strict";
   const ext = globalThis.browser || globalThis.chrome;
   const P = globalThis.OrbitLmsParse;
-  const ORIGIN = location.origin;
   const PAUSE_MS = 400; // between page loads, to stay gentle on the LMS
   const MAX_COURSES = 12; // newest courses (highest ids) only: this and last semester
   const MAX_DETAIL_PAGES = 15;
   let running = false;
 
+  // Moodle's own address (it may live under a path, e.g. https://host/portal).
+  // Only trusted when it is this same site, so requests stay same-origin.
+  const BASE = (() => {
+    const root = P.pageConfig(document).wwwroot;
+    try {
+      if (root && new URL(root).origin === location.origin) return root.replace(/\/+$/, "");
+    } catch {
+      /* fall through */
+    }
+    return location.origin;
+  })();
+
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  async function getPage(path) {
-    await sleep(PAUSE_MS);
-    const res = await fetch(ORIGIN + path, { credentials: "include", redirect: "manual" });
-    // Moodle redirects to the login page (and on to AMS) once the session has ended.
-    if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) throw new Error("signed_out");
-    if (!res.ok) throw new Error(`${path} returned HTTP ${res.status}`);
-    return new DOMParser().parseFromString(await res.text(), "text/html");
+  class SignedOut extends Error {
+    constructor() {
+      super("Your LMS session ended. Sign in to the LMS again, then click Sync now.");
+    }
   }
 
-  async function calendarIcs(warnings) {
+  function makeLog() {
+    const lines = [];
+    return {
+      lines,
+      add(line) {
+        lines.push(String(line).slice(0, 300));
+      },
+    };
+  }
+
+  /** Loads one LMS page in this session. Returns the parsed page, or null (and logs why) if it couldn't. */
+  async function getPage(path, log) {
+    await sleep(PAUSE_MS);
+    let res;
     try {
-      const doc = await getPage("/calendar/export.php");
+      res = await fetch(BASE + path, { credentials: "include" });
+    } catch (e) {
+      // A redirect to AMS (another site) can't be followed by a page request.
+      log.add(`${path}: request failed (${e.message})`);
+      return null;
+    }
+    const finalPath = res.url ? res.url.replace(location.origin, "") : "";
+    if (!res.ok) {
+      log.add(`${path}: HTTP ${res.status}`);
+      return null;
+    }
+    const doc = new DOMParser().parseFromString(await res.text(), "text/html");
+    if (/\/login\//.test(finalPath) || !P.signedIn(doc)) {
+      log.add(`${path}: not signed in (ended at ${finalPath || "?"})`);
+      throw new SignedOut();
+    }
+    if (finalPath && !finalPath.startsWith(new URL(BASE + path).pathname)) log.add(`${path}: redirected to ${finalPath}`);
+    return doc;
+  }
+
+  /** Fallback: the request the LMS's own "My courses" page makes to list courses (same session). */
+  async function myCoursesFromPage(log) {
+    const key = P.sesskey(document);
+    if (!key) return [];
+    await sleep(PAUSE_MS);
+    try {
+      const res = await fetch(`${BASE}/lib/ajax/service.php?sesskey=${encodeURIComponent(key)}&info=core_course_get_enrolled_courses_by_timeline_classification`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify([{ index: 0, methodname: "core_course_get_enrolled_courses_by_timeline_classification", args: { offset: 0, limit: 0, classification: "all", sort: "fullname" } }]),
+      });
+      const data = await res.json();
+      const r = data && data[0];
+      if (!r || r.error) {
+        log.add(`My courses list: ${(r && r.exception && r.exception.errorcode) || "no data"}`);
+        return [];
+      }
+      return (r.data.courses || []).map((c) => ({ id: String(c.id), name: String(c.fullname || c.shortname || c.id), code: c.shortname ? String(c.shortname) : undefined }));
+    } catch (e) {
+      log.add(`My courses list: ${e.message}`);
+      return [];
+    }
+  }
+
+  async function calendarIcs(warnings, log) {
+    try {
+      const doc = await getPage("/calendar/export.php", log);
+      if (!doc) throw new Error("export page didn't load");
       const form = P.calendarExportForm(doc);
       if (!form) throw new Error("export form not found");
       await sleep(PAUSE_MS);
       // Always this LMS's own export page, whatever the form says.
-      const res = await fetch(ORIGIN + "/calendar/export.php", {
+      const res = await fetch(BASE + "/calendar/export.php", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams(form.fields).toString(),
       });
       const text = await res.text();
-      if (!text.includes("BEGIN:VCALENDAR")) throw new Error("the LMS didn't return a calendar");
+      if (!text.includes("BEGIN:VCALENDAR")) throw new Error(`the LMS didn't return a calendar (HTTP ${res.status})`);
+      log.add(`calendar: ${(text.match(/BEGIN:VEVENT/g) || []).length} events`);
       return text;
     } catch (e) {
+      if (e instanceof SignedOut) throw e;
       warnings.push(`Calendar: ${e.message}`);
+      log.add(`calendar: ${e.message}`);
       return undefined;
     }
   }
 
-  async function collect() {
+  async function collect(log) {
     const warnings = [];
     const courses = new Map();
+    const addAll = (list, from) => {
+      let n = 0;
+      for (const c of list) {
+        if (!courses.has(c.id)) {
+          courses.set(c.id, c);
+          n++;
+        } else if (c.code && !courses.get(c.id).code) courses.get(c.id).code = c.code;
+      }
+      log.add(`${from}: ${list.length} courses (${n} new)`);
+    };
+
     for (const [path, read] of [
       ["/grade/report/overview/index.php", P.overviewCourses],
       ["/user/profile.php", P.profileCourses],
     ]) {
-      try {
-        for (const c of read(await getPage(path))) if (!courses.has(c.id)) courses.set(c.id, c);
-      } catch (e) {
-        if (e.message === "signed_out") throw e;
-        warnings.push(`Courses (${path}): ${e.message}`);
+      const doc = await getPage(path, log);
+      if (doc) addAll(read(doc), path);
+    }
+    if (courses.size === 0) {
+      addAll(P.courseLinks(document), "this page");
+      for (const path of ["/my/courses.php", "/my/", "/calendar/view.php?view=upcoming"]) {
+        if (courses.size) break;
+        const doc = await getPage(path, log);
+        if (doc) addAll(P.courseLinks(doc), path);
       }
     }
-    const recent = [...courses.values()].sort((a, b) => Number(b.id) - Number(a.id)).slice(0, MAX_COURSES);
+    if (courses.size === 0) addAll(await myCoursesFromPage(log), "My courses list");
+    if (courses.size === 0) warnings.push("No courses found on your LMS pages.");
 
+    const recent = [...courses.values()].sort((a, b) => Number(b.id) - Number(a.id)).slice(0, MAX_COURSES);
     const assignments = [];
     const grades = [];
     for (const c of recent) {
-      try {
-        const doc = await getPage(`/mod/assign/index.php?id=${c.id}`);
-        c.code = P.courseShortname(doc, c.id) || undefined;
-        assignments.push(...P.assignIndex(doc, c.id));
-      } catch (e) {
-        if (e.message === "signed_out") throw e;
-        warnings.push(`Assignments (${c.name}): ${e.message}`);
-      }
-      try {
-        grades.push(...P.userGrades(await getPage(`/grade/report/user/index.php?id=${c.id}`), c.id));
-      } catch (e) {
-        if (e.message === "signed_out") throw e;
-        warnings.push(`Grades (${c.name}): ${e.message}`);
+      const doc = await getPage(`/mod/assign/index.php?id=${c.id}`, log);
+      if (doc) {
+        c.code = c.code || P.courseShortname(doc, c.id) || undefined;
+        const found = P.assignIndex(doc, c.id);
+        log.add(`course ${c.id}: ${found.length} assignments, shortname ${c.code || "?"}`);
+        assignments.push(...found);
+      } else warnings.push(`Assignments for ${c.name} didn't load.`);
+      const report = await getPage(`/grade/report/user/index.php?id=${c.id}`, log);
+      if (report) {
+        const found = P.userGrades(report, c.id);
+        log.add(`course ${c.id}: ${found.length} grade items`);
+        grades.push(...found);
       }
     }
 
@@ -91,21 +182,19 @@
       return due == null || (due > now - 21 * 86400000 && due < now + 60 * 86400000);
     });
     for (const a of needsDetail.slice(0, MAX_DETAIL_PAGES)) {
-      try {
-        const d = P.assignView(await getPage(`/mod/assign/view.php?id=${a.cmid}`));
-        if (d.status !== "UNKNOWN") a.status = d.status;
-        if (!a.dueAt && d.dueAt) a.dueAt = d.dueAt;
-        if (d.submittedAt) a.submittedAt = d.submittedAt;
-        if (d.grade != null) {
-          a.grade = d.grade;
-          a.maxMarks = d.maxMarks;
-        }
-      } catch (e) {
-        if (e.message === "signed_out") throw e;
+      const doc = await getPage(`/mod/assign/view.php?id=${a.cmid}`, log);
+      if (!doc) continue;
+      const d = P.assignView(doc);
+      if (d.status !== "UNKNOWN") a.status = d.status;
+      if (!a.dueAt && d.dueAt) a.dueAt = d.dueAt;
+      if (d.submittedAt) a.submittedAt = d.submittedAt;
+      if (d.grade != null) {
+        a.grade = d.grade;
+        a.maxMarks = d.maxMarks;
       }
     }
 
-    const ics = await calendarIcs(warnings);
+    const ics = await calendarIcs(warnings, log);
     return {
       payload: {
         version: 1,
@@ -116,6 +205,7 @@
         ics,
       },
       warnings,
+      found: { courses: recent.length, assignments: assignments.length, grades: grades.length, calendar: Boolean(ics) },
     };
   }
 
@@ -124,31 +214,37 @@
     el.textContent = message;
     el.setAttribute("role", "status");
     el.style.cssText =
-      "position:fixed;z-index:2147483647;right:16px;bottom:16px;max-width:360px;padding:10px 14px;border-radius:10px;font:13px/1.4 system-ui,sans-serif;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);background:" +
+      "position:fixed;z-index:2147483647;right:16px;bottom:16px;max-width:380px;padding:10px 14px;border-radius:10px;font:13px/1.4 system-ui,sans-serif;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);background:" +
       (isError ? "#b42318" : "#1f2937");
     document.body.appendChild(el);
-    setTimeout(() => el.remove(), 6000);
+    setTimeout(() => el.remove(), 8000);
   }
 
   async function run(manual) {
     if (running) return { ok: false, error: "A sync is already running in this tab." };
-    if (!P.sesskey(document)) {
-      if (manual) toast("Orbit: sign in to the LMS first, then click Sync now again.", true);
-      await ext.runtime.sendMessage({ type: "lms:failed", error: "Not signed in to the LMS." });
-      return { ok: false, error: "Not signed in to the LMS." };
+    const log = makeLog();
+    log.add(`start ${new Date().toISOString()} on ${location.pathname}, base ${BASE}, v${ext.runtime.getManifest().version}`);
+    if (!P.signedIn(document)) {
+      const error = "Not signed in to the LMS. Sign in, then click Sync now again.";
+      log.add("this page isn't signed in");
+      if (manual) toast(`Orbit: ${error}`, true);
+      await ext.runtime.sendMessage({ type: "lms:failed", error, log: log.lines });
+      return { ok: false, error };
     }
     running = true;
-    if (manual) toast("Orbit: syncing your LMS…");
+    if (manual) toast("Orbit: reading your LMS pages… keep this tab open for a minute.");
     try {
-      const { payload, warnings } = await collect();
-      const result = await ext.runtime.sendMessage({ type: "lms:payload", payload, warnings });
+      const { payload, warnings, found } = await collect(log);
+      const result = await ext.runtime.sendMessage({ type: "lms:payload", payload, warnings, found, log: log.lines });
       if (manual || !result.ok) {
-        toast(result.ok ? `Orbit: synced (${result.created} new, ${result.updated} updated).` : `Orbit: ${result.error}`, !result.ok);
+        const summary = `found ${found.courses} courses, ${found.assignments} assignments, ${found.grades} grades${found.calendar ? ", calendar" : ""}`;
+        toast(result.ok ? `Orbit: synced (${summary}).` : `Orbit: ${result.error}`, !result.ok);
       }
       return result;
     } catch (e) {
-      const error = e.message === "signed_out" ? "Your LMS session ended. Sign in again." : e.message;
-      await ext.runtime.sendMessage({ type: "lms:failed", error });
+      const error = e instanceof SignedOut ? e.message : `Sync stopped: ${e.message}`;
+      log.add(`stopped: ${e.message}`);
+      await ext.runtime.sendMessage({ type: "lms:failed", error, log: log.lines });
       if (manual) toast(`Orbit: ${error}`, true);
       return { ok: false, error };
     } finally {

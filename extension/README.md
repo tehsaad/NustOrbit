@@ -39,6 +39,12 @@ It doesn't use the Moodle web-service API or the mobile app login, never sees yo
 - The extension stores the pairing code and the last sync result in the browser's extension storage, nothing else.
 - Data goes only to the Orbit address in `config.js` (`https://nustorbit.vercel.app`). If you self-host Orbit, change it there and in `manifest.json`.
 
+## If a sync finds nothing
+
+The popup shows how many courses, assignments and grades the last sync found. Click **Copy sync report** to copy the list of pages it tried and what each returned (addresses, status codes and counts, no marks or names) and send it to whoever maintains Orbit.
+
+After updating the extension, reload any LMS tabs that were already open.
+
 ## Limits
 
 - **Phones:** Chrome and Safari on iPhone, and Chrome on Android, can't run extensions. Sync from a laptop; Orbit's reminders still reach your phone.

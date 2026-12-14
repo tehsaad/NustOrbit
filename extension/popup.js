@@ -2,6 +2,7 @@ const ext = globalThis.browser || globalThis.chrome;
 const $ = (id) => document.getElementById(id);
 const send = (msg) => ext.runtime.sendMessage(msg);
 let orbitUrl = "";
+let lastLog = [];
 
 function ago(ms) {
   const m = Math.round((Date.now() - ms) / 60000);
@@ -19,7 +20,10 @@ async function render() {
   if (!s.paired) return;
   $("account").textContent = s.account || "Orbit";
   const r = s.lastResult;
-  $("last").textContent = !r ? "Not synced yet. Open the LMS or click Sync now." : r.ok ? `Last sync ${ago(r.at)}: ${r.created} new, ${r.updated} updated.` : `Last try ${ago(r.at)} failed: ${r.error}`;
+  const f = r && r.found;
+  const found = f ? ` Found ${f.courses} courses, ${f.assignments} assignments, ${f.grades} grades${f.calendar ? " and your calendar" : ", no calendar"}.` : "";
+  $("last").textContent = !r ? "Not synced yet. Open the LMS or click Sync now." : r.ok ? `Last sync ${ago(r.at)}: ${r.created} new, ${r.updated} updated.${found}` : `Last try ${ago(r.at)} failed: ${r.error}`;
+  lastLog = [`Orbit LMS Sync ${s.version}`, ...(s.lastLog || [])];
   const warnings = (r && r.ok && r.warnings) || [];
   $("warnings").hidden = warnings.length === 0;
   $("warnings").replaceChildren(...warnings.slice(0, 4).map((w) => Object.assign(document.createElement("li"), { textContent: w })));
@@ -45,6 +49,13 @@ $("sync").addEventListener("click", async () => {
   $("sync").textContent = "Sync now";
   $("message").textContent = r.ok ? (r.opened ? "Opened the LMS. If you're signed in, it syncs as it loads." : "") : r.error;
   render();
+});
+
+$("copy-log").addEventListener("click", async (e) => {
+  e.preventDefault();
+  await navigator.clipboard.writeText(lastLog.join("\n"));
+  $("message").textContent = "";
+  $("copy-log").textContent = "Copied";
 });
 
 $("open-orbit").addEventListener("click", (e) => {

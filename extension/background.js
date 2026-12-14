@@ -51,15 +51,18 @@ async function shouldSync() {
   return { sync: true, manual: Boolean(s.manualRequested) };
 }
 
-async function sendPayload(payload, warnings) {
+async function sendPayload(payload, warnings, found, log) {
+  const lines = Array.isArray(log) ? log.slice(0, 200) : [];
   try {
     const r = await orbitFetch("/api/extension/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    const result = { ok: true, at: Date.now(), created: r.created, updated: r.updated, warnings: [...(warnings || []), ...(r.warnings || [])] };
-    await set({ lastResult: result, lockUntil: 0 });
+    lines.push(`orbit: ${r.status || "ok"}, ${r.created} new, ${r.updated} updated`);
+    const result = { ok: true, at: Date.now(), created: r.created, updated: r.updated, found, warnings: [...(warnings || []), ...(r.warnings || [])] };
+    await set({ lastResult: result, lastLog: lines, lockUntil: 0 });
     return result;
   } catch (e) {
-    const result = { ok: false, at: Date.now(), error: e.message === "not_paired" ? "Pair the extension with Orbit first." : e.message };
-    await set({ lastResult: result, lockUntil: 0 });
+    lines.push(`orbit: ${e.message}`);
+    const result = { ok: false, at: Date.now(), found, error: e.message === "not_paired" ? "Pair the extension with Orbit first." : e.message };
+    await set({ lastResult: result, lastLog: lines, lockUntil: 0 });
     return result;
   }
 }
@@ -94,17 +97,17 @@ ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (fromLms) work = shouldSync();
       break;
     case "lms:payload":
-      if (fromLms) work = sendPayload(msg.payload, msg.warnings);
+      if (fromLms) work = sendPayload(msg.payload, msg.warnings, msg.found, msg.log);
       break;
     case "lms:failed":
-      if (fromLms) work = set({ lastResult: { ok: false, at: Date.now(), error: msg.error }, lockUntil: 0 }).then(() => ({ ok: true }));
+      if (fromLms) work = set({ lastResult: { ok: false, at: Date.now(), error: msg.error }, lastLog: Array.isArray(msg.log) ? msg.log.slice(0, 200) : [], lockUntil: 0 }).then(() => ({ ok: true }));
       break;
     case "orbit:pair":
       // Only Orbit's own pairing page can hand over a token.
       if (fromOrbit) work = pair(msg.token);
       break;
     case "popup:state":
-      if (fromPopup) work = get(["token", "account", "lastResult", "lastAttemptAt"]).then((s) => ({ paired: Boolean(s.token), account: s.account, lastResult: s.lastResult, orbitUrl: CFG.orbitUrl, lmsUrl: CFG.lmsUrl }));
+      if (fromPopup) work = get(["token", "account", "lastResult", "lastLog", "lastAttemptAt"]).then((s) => ({ paired: Boolean(s.token), account: s.account, lastResult: s.lastResult, lastLog: s.lastLog || [], version: ext.runtime.getManifest().version, orbitUrl: CFG.orbitUrl, lmsUrl: CFG.lmsUrl }));
       break;
     case "popup:sync":
       if (fromPopup) work = syncNow();

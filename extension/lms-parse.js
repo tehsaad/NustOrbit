@@ -51,14 +51,54 @@
     return "UNKNOWN";
   }
 
-  /** The signed-in session key (from the logout link), or null when the page isn't signed in. */
+  /** Moodle's page config (M.cfg), read from the inline script every Moodle page carries. */
+  function pageConfig(doc) {
+    let wwwroot = null;
+    let key = null;
+    for (const script of all(doc, "script")) {
+      const t = script.textContent || "";
+      if (!t.includes("wwwroot") && !t.includes("sesskey")) continue;
+      const w = /"wwwroot"\s*:\s*"([^"]+)"/.exec(t);
+      if (w && !wwwroot) wwwroot = w[1].replace(/\\\//g, "/").replace(/\/+$/, "");
+      const k = /"sesskey"\s*:\s*"([A-Za-z0-9]+)"/.exec(t);
+      if (k && !key) key = k[1];
+    }
+    return { wwwroot, sesskey: key };
+  }
+
+  /**
+   * The signed-in session key, or null when the page isn't signed in. NUST signs in
+   * through AMS, so the logout link may not carry it; M.cfg and forms do.
+   */
   function sesskey(doc) {
     for (const a of all(doc, 'a[href*="logout.php"]')) {
       const m = /sesskey=([A-Za-z0-9]+)/.exec(a.getAttribute("href") || "");
       if (m) return m[1];
     }
+    const fromCfg = pageConfig(doc).sesskey;
+    if (fromCfg) return fromCfg;
     const input = doc.querySelector('input[name="sesskey"]');
     return input ? input.getAttribute("value") : null;
+  }
+
+  /** Whether this Moodle page is for a signed-in user (Moodle marks guests and the login page "notloggedin"). */
+  function signedIn(doc) {
+    const body = doc.querySelector("body");
+    const cls = body ? body.getAttribute("class") || "" : "";
+    const id = body ? body.getAttribute("id") || "" : "";
+    if (/\bnotloggedin\b/.test(cls) || /page-login-/.test(id)) return false;
+    return Boolean(sesskey(doc));
+  }
+
+  /** Any course links on a page (dashboard, My courses, navigation, calendar), as a last resort for finding courses. */
+  function courseLinks(doc) {
+    const out = new Map();
+    for (const a of all(doc, 'a[href*="course/view.php"]')) {
+      const id = idParam(a.getAttribute("href"), "id");
+      const name = textOf(a) || clean(a.getAttribute("title"));
+      if (id && id !== "1" && name && !out.has(id)) out.set(id, { id, name });
+    }
+    return [...out.values()];
   }
 
   /** Courses from the grades overview (/grade/report/overview/index.php): every course the student is enrolled in. */
@@ -229,7 +269,7 @@
     return { action: form.getAttribute("action") || "", fields };
   }
 
-  const api = { parseMoodleDate, parseGrade, submissionStatus, sesskey, overviewCourses, profileCourses, courseShortname, assignIndex, assignView, userGrades, calendarExportForm };
+  const api = { parseMoodleDate, parseGrade, submissionStatus, pageConfig, sesskey, signedIn, courseLinks, overviewCourses, profileCourses, courseShortname, assignIndex, assignView, userGrades, calendarExportForm };
   root.OrbitLmsParse = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

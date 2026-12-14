@@ -26,6 +26,22 @@ describe("extension LMS page readers", () => {
     expect(P.profileCourses(page("profile.html")).map((c: { id: string }) => c.id)).toEqual(["812", "830"]);
   });
 
+  it("knows a signed-in page when NUST's sign-in (AMS) leaves the session key out of the logout link", () => {
+    const dash = page("dashboard-sso.html");
+    expect(P.pageConfig(dash)).toEqual({ wwwroot: "https://lms.example.edu", sesskey: "Zx9yW8v7" });
+    expect(P.sesskey(dash)).toBe("Zx9yW8v7");
+    expect(P.signedIn(dash)).toBe(true);
+    expect(P.signedIn(page("login.html"))).toBe(false);
+    expect(P.signedIn(page("overview.html"))).toBe(true);
+  });
+
+  it("finds courses from any course links as a fallback", () => {
+    expect(P.courseLinks(page("dashboard-sso.html"))).toEqual([
+      { id: "812", name: "CS-212" },
+      { id: "790", name: "MATH-101" },
+    ]);
+  });
+
   it("reads a course's assignment list with submission status and grades", () => {
     const doc = page("assign-index.html");
     expect(P.courseShortname(doc, "812")).toBe("CS-212");
