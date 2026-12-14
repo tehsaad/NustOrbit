@@ -158,6 +158,8 @@ model UserPreference {
   userId                 String    @id
   user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   timezone               String    @default("Asia/Karachi")
+  /// The student's section letter if they set it (e.g. "D"). Otherwise Orbit uses Qalam's section.
+  lmsSection             String?
   /// Minimum attendance percentage. Null until the student configures it from a verified policy.
   attendanceThresholdPct Float?
   attendancePolicyNote   String?
@@ -412,6 +414,8 @@ model Assignment {
   source           DataSource       @default(MANUAL)
   externalId       String?
   syncedAt         DateTime?
+  /// Sections an LMS activity is for, from its name or restriction (e.g. "D" or "A,B"). Null = everyone.
+  section          String?
   /// When the "due in 2 days" alert was sent (or deliberately skipped) for this assignment.
   dueAlertSentAt   DateTime?
   createdAt        DateTime         @default(now())
@@ -464,6 +468,8 @@ model TimetableEntry {
   room       String?
   campus     String?
   instructor String?
+  /// Qalam's section code, e.g. "CS-110-Fall-26-SEECS/BSCS/2026F-D" (the letter at the end is the section).
+  section    String?
   validFrom  DateTime?
   validUntil DateTime?
   source     DataSource @default(MANUAL)

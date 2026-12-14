@@ -4,6 +4,7 @@ import { db } from "@/server/db";
 import { parseIcs, type ParsedEvent } from "@/domain/ics";
 import { importLmsData, lmsAllowedHosts, type LmsAssignment, type LmsCourse, type LmsDeadline, type LmsGradeItem, type LmsProvider } from "./lms";
 import type { SyncCounts } from "../sync";
+import { parseQalamSection, sectionForCourse, sectionVerdict } from "@/domain/lms-section";
 
 /**
  * Data the Orbit browser extension read from the LMS pages the student can see
@@ -31,6 +32,9 @@ export const extensionPayloadSchema = z.object({
         submittedAt: isoDate,
         grade: z.number().finite().nullable().optional(),
         maxMarks: z.number().finite().positive().nullable().optional(),
+        /** The course page's restriction for this activity, e.g. "Not available unless: You belong to BSCS-14C". */
+        restriction: z.string().trim().max(500).nullable().optional(),
+        unavailable: z.boolean().optional(),
       }),
     )
     .max(600),
@@ -55,10 +59,16 @@ export class ExtensionLmsProvider implements LmsProvider {
   readonly mergedEventUids = new Set<string>();
   private readonly dueFromCalendar = new Map<string, Date>();
 
+  /** Activities (assignment cmids and calendar uids) left out because they are for another section. */
+  readonly otherSection = { cmids: new Set<string>(), eventUids: new Set<string>() };
+  private readonly sections = new Map<string, string>();
+
   constructor(
     private readonly p: ExtensionPayload,
     /** LMS course id → the externalId Orbit already uses for that course (e.g. from an earlier calendar-link sync). */
     private readonly courseKey: (courseId: string) => string = (c) => c,
+    /** The student's section for an LMS course (by course id, or by shortname for calendar-only courses). */
+    mySection: (course: { id?: string; code?: string }) => string | null = () => null,
   ) {
     this.baseUrl = `https://${p.lmsHost}`;
     let events: ParsedEvent[] = [];
@@ -69,12 +79,26 @@ export class ExtensionLmsProvider implements LmsProvider {
         events = [];
       }
     }
-    this.events = events;
     for (const c of p.courses) if (c.code) this.byCode.set(norm(c.code), courseKey(c.id));
+    const courseById = new Map(p.courses.map((c) => [c.id, c]));
+    // Keep only what is for the student's section (see sectionVerdict).
+    for (const a of p.assignments) {
+      const c = courseById.get(a.courseId);
+      const v = sectionVerdict(a, mySection({ id: a.courseId, code: c?.code }));
+      if (!v.forMe) this.otherSection.cmids.add(a.cmid);
+      else if (v.sections.length) this.sections.set(a.cmid, v.sections.join(","));
+    }
+    this.events = events.filter((e) => {
+      const cat = e.categories[0];
+      const c = cat ? p.courses.find((x) => x.code && norm(x.code) === norm(cat)) : undefined;
+      const v = sectionVerdict({ title: e.title }, mySection(c ? { id: c.id, code: c.code } : { code: cat }));
+      if (!v.forMe) this.otherSection.eventUids.add(e.uid);
+      return v.forMe;
+    });
     // Match each calendar "X is due" to the assignment named X in the same course,
     // so one item isn't shown twice and the exact due time comes from the calendar.
     const assignmentsByKey = new Map(p.assignments.map((a) => [`${courseKey(a.courseId)}|${norm(a.title)}`, a]));
-    for (const e of events) {
+    for (const e of this.events) {
       if (e.kind !== "DEADLINE") continue;
       const course = this.courseOf(e);
       const a = course ? assignmentsByKey.get(`${course}|${norm(dueTitle(e.title))}`) : undefined;
@@ -103,7 +127,7 @@ export class ExtensionLmsProvider implements LmsProvider {
   }
 
   async listAssignments(): Promise<LmsAssignment[]> {
-    return this.p.assignments.map((a) => ({
+    return this.p.assignments.filter((a) => !this.otherSection.cmids.has(a.cmid)).map((a) => ({
       externalId: `web-assign-${a.cmid}`,
       courseExternalId: this.courseKey(a.courseId),
       title: a.title,
@@ -113,6 +137,7 @@ export class ExtensionLmsProvider implements LmsProvider {
       submissionStatus: a.grade != null ? "GRADED" : a.status,
       submittedAt: a.submittedAt ? new Date(a.submittedAt) : null,
       grade: a.grade ?? null,
+      section: this.sections.get(a.cmid) ?? null,
     }));
   }
 
@@ -143,8 +168,25 @@ export async function importExtensionPayload(userId: string, p: ExtensionPayload
     : [];
   const knownCodes = new Set(known.map((k) => k.externalId).filter((k): k is string => Boolean(k)));
   const keyById = new Map(p.courses.map((c) => [c.id, c.code && knownCodes.has(c.code) ? c.code : c.id]));
-  const provider = new ExtensionLmsProvider(p, (c) => keyById.get(c) ?? c);
+  const [prefs, classes] = await Promise.all([
+    db.userPreference.findUnique({ where: { userId }, select: { lmsSection: true } }),
+    db.timetableEntry.findMany({ where: { userId, source: "QALAM", section: { not: null } }, select: { section: true } }),
+  ]);
+  const qalam = classes.map((c) => parseQalamSection(c.section));
+  const courseNames = new Map(p.courses.map((c) => [c.id, c]));
+  const mySection = (c: { id?: string; code?: string }) => {
+    const course = c.id ? courseNames.get(c.id) : undefined;
+    return sectionForCourse({ code: course?.code ?? c.code, name: course?.name }, qalam, prefs?.lmsSection);
+  };
+  const provider = new ExtensionLmsProvider(p, (c) => keyById.get(c) ?? c, mySection);
   const counts = await importLmsData(userId, provider);
+  // Other sections' activities imported before (or before the section was known) go away.
+  const otherIds = [...[...provider.otherSection.cmids].map((c) => `web-assign-${c}`), ...provider.otherSection.eventUids];
+  if (otherIds.length) {
+    await db.assignment.deleteMany({ where: { userId, source: "LMS", externalId: { in: otherIds } } });
+    await db.calendarEvent.deleteMany({ where: { userId, source: "LMS", externalId: { in: [...provider.otherSection.eventUids] } } });
+  }
+  counts.otherSections = provider.otherSection.cmids.size + provider.otherSection.eventUids.size;
   // A calendar-link sync stored "X is due" under the event's uid; that item now
   // lives under the assignment the pages showed, so drop the old copy.
   if (provider.mergedEventUids.size) {

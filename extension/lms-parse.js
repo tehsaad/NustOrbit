@@ -149,6 +149,29 @@
     return cells.map((c) => textOf(c).toLowerCase());
   }
 
+  /**
+   * Restrictions shown on a course page (/course/view.php?id=COURSE), per activity:
+   * e.g. "Not available unless: You belong to BSCS-14D". Courses that serve several
+   * sections restrict each section's submission link to that section's group.
+   */
+  function courseActivities(doc) {
+    const out = {};
+    for (const li of all(doc, "li.activity, li[id^='module-'], div.activity-item")) {
+      const idm = /module-(\d+)/.exec(li.getAttribute("id") || "") || [null, li.getAttribute("data-id")];
+      const cmid = idm && idm[1];
+      if (!cmid || out[cmid]) continue;
+      const info = li.querySelector(".availabilityinfo, [data-region='availabilityinfo'], .activity-availability");
+      const restriction = textOf(info);
+      const name = textOf(li.querySelector(".instancename, .activityname, [data-activityname]")) || li.getAttribute("data-activityname") || "";
+      out[cmid] = {
+        name: clean(name.replace(/\s+(Assignment|Quiz|File|URL|Page|Forum)$/i, "")),
+        restriction: restriction ? restriction.slice(0, 500) : null,
+        unavailable: Boolean(restriction) && /not available|unless/i.test(restriction),
+      };
+    }
+    return out;
+  }
+
   /** Assignments from a course's list (/mod/assign/index.php?id=COURSE): name, due date, submission, grade. */
   function assignIndex(doc, courseId, offsetMinutes) {
     const out = [];
@@ -269,7 +292,7 @@
     return { action: form.getAttribute("action") || "", fields };
   }
 
-  const api = { parseMoodleDate, parseGrade, submissionStatus, pageConfig, sesskey, signedIn, courseLinks, overviewCourses, profileCourses, courseShortname, assignIndex, assignView, userGrades, calendarExportForm };
+  const api = { parseMoodleDate, parseGrade, submissionStatus, pageConfig, sesskey, signedIn, courseLinks, courseActivities, overviewCourses, profileCourses, courseShortname, assignIndex, assignView, userGrades, calendarExportForm };
   root.OrbitLmsParse = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

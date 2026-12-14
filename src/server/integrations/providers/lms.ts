@@ -7,6 +7,7 @@ import { ProviderAuthError, ProviderConfigError, ProviderUnavailableError } from
 import type { SyncCounts } from "../sync";
 import type { IntegrationConnection } from "@/generated/prisma/client";
 import { applyUniversityName } from "@/server/profile";
+import { sectionLetters } from "@/domain/lms-section";
 
 /**
  * NUST LMS adapter. Public sources indicate the LMS is Moodle-based (not
@@ -38,6 +39,8 @@ export type LmsAssignment = {
   submittedAt?: Date | null;
   grade?: number | null;
   feedback?: string | null;
+  /** Sections the activity is for ("D", "A,B"); null = everyone. Defaults to letters in the title. */
+  section?: string | null;
 };
 export type LmsGradeItem = { externalId: string; courseExternalId: string; title: string; obtained: number | null; max: number; weightPct: number | null };
 
@@ -380,6 +383,7 @@ export async function importLmsData(userId: string, provider: LmsProvider): Prom
       maxMarks: a.maxMarks ?? null,
       universityStatus: a.submissionStatus ?? "UNKNOWN",
       obtainedMarks: a.grade ?? null,
+      section: a.section !== undefined ? a.section : sectionLetters(a.title).join(",") || null,
       syncedAt: now,
     };
     const r = await db.assignment.upsert({
@@ -407,7 +411,7 @@ export async function importLmsData(userId: string, provider: LmsProvider): Prom
     if (d.kind === "DEADLINE" && !assignmentIds.has(d.externalId)) {
       // A calendar deadline says nothing about submission, so university status stays UNKNOWN.
       const title = d.title.replace(/\s+is due$/i, "").replace(/\s+closes$/i, "");
-      const data = { title, courseId, dueAt: d.startsAt, url: d.url ?? null, description: d.description ?? null, syncedAt: now };
+      const data = { title, courseId, dueAt: d.startsAt, url: d.url ?? null, description: d.description ?? null, section: sectionLetters(title).join(",") || null, syncedAt: now };
       const existing = await db.assignment.findUnique({ where: { userId_source_externalId: { userId, source: "LMS", externalId: d.externalId } }, select: { id: true } });
       await db.assignment.upsert({
         where: { userId_source_externalId: { userId, source: "LMS", externalId: d.externalId } },

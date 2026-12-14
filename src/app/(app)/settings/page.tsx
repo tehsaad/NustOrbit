@@ -7,6 +7,8 @@ import { PageHeader } from "@/components/page-header";
 import { SectionCard } from "@/components/section-card";
 import { Button } from "@/components/ui/button";
 import { PreferencesForm } from "./preferences-form";
+import { db } from "@/server/db";
+import { parseQalamSection, sectionForCourse } from "@/domain/lms-section";
 import { NativeSettings } from "@/components/native/native-settings";
 import { NativeOnly } from "@/components/native/native-only";
 import { GpaLockSettings } from "@/components/privacy/gpa-lock";
@@ -21,7 +23,12 @@ export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const user = await requireUser();
-  const [prefs, apps] = await Promise.all([getPrefs(user.id), listConnectedApps(user.id)]);
+  const [prefs, apps, classes] = await Promise.all([
+    getPrefs(user.id),
+    listConnectedApps(user.id),
+    db.timetableEntry.findMany({ where: { userId: user.id, source: "QALAM", section: { not: null } }, select: { section: true } }),
+  ]);
+  const qalamSection = sectionForCourse({}, classes.map((c) => parseQalamSection(c.section)), null);
   const day = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: prefs.timezone });
   return (
     <div className="space-y-6">
@@ -40,8 +47,10 @@ export default async function SettingsPage() {
       </SectionCard>
       <SectionCard title="Preferences">
         <PreferencesForm
+          qalamSection={qalamSection}
           prefs={{
             timezone: prefs.timezone,
+            lmsSection: prefs.lmsSection,
             attendanceThresholdPct: prefs.attendanceThresholdPct,
             attendancePolicyNote: prefs.attendancePolicyNote,
             attendanceLateAs: prefs.attendanceLateAs,

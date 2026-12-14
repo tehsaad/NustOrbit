@@ -158,10 +158,22 @@
     const assignments = [];
     const grades = [];
     for (const c of recent) {
+      // The course page says which activities are restricted to another section's group.
+      const coursePage = await getPage(`/course/view.php?id=${c.id}`, log);
+      const activities = coursePage ? P.courseActivities(coursePage) : {};
+      const restricted = Object.values(activities).filter((x) => x.restriction).length;
+      if (coursePage) log.add(`course ${c.id}: ${Object.keys(activities).length} activities, ${restricted} with restrictions`);
       const doc = await getPage(`/mod/assign/index.php?id=${c.id}`, log);
       if (doc) {
         c.code = c.code || P.courseShortname(doc, c.id) || undefined;
         const found = P.assignIndex(doc, c.id);
+        for (const a of found) {
+          const act = activities[a.cmid];
+          if (act && act.restriction) {
+            a.restriction = act.restriction;
+            a.unavailable = act.unavailable;
+          }
+        }
         log.add(`course ${c.id}: ${found.length} assignments, shortname ${c.code || "?"}`);
         assignments.push(...found);
       } else warnings.push(`Assignments for ${c.name} didn't load.`);
@@ -177,7 +189,7 @@
     // or status the list doesn't show), and only for recent or upcoming work.
     const now = Date.now();
     const needsDetail = assignments.filter((a) => {
-      if (a.status === "GRADED") return false;
+      if (a.status === "GRADED" || a.unavailable) return false;
       const due = a.dueAt ? Date.parse(a.dueAt) : null;
       return due == null || (due > now - 21 * 86400000 && due < now + 60 * 86400000);
     });
@@ -200,7 +212,18 @@
         version: 1,
         lmsHost: location.hostname,
         courses: recent.map((c) => ({ id: c.id, code: c.code, name: c.name })),
-        assignments: assignments.map((a) => ({ cmid: a.cmid, courseId: a.courseId, title: a.title, dueAt: a.dueAt || null, status: a.status, submittedAt: a.submittedAt || null, grade: a.grade, maxMarks: a.maxMarks })),
+        assignments: assignments.map((a) => ({
+          cmid: a.cmid,
+          courseId: a.courseId,
+          title: a.title,
+          dueAt: a.dueAt || null,
+          status: a.status,
+          submittedAt: a.submittedAt || null,
+          grade: a.grade,
+          maxMarks: a.maxMarks,
+          restriction: a.restriction || null,
+          unavailable: Boolean(a.unavailable),
+        })),
         grades,
         ics,
       },

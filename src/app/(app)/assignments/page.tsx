@@ -76,6 +76,9 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-medium">{a.title}</h2>
                       <SourceBadge source={a.source} />
+                      {a.section ? (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">Section {a.section.replace(/,/g, ", ")}</span>
+                      ) : null}
                       {a.suggested ? <SuggestedBadge /> : null}
                     </div>
                     <p className="text-xs text-muted-foreground">{courseLabel(a.course)}</p>

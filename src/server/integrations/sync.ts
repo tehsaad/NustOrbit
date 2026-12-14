@@ -7,7 +7,7 @@ import { ACTIVITY_PROVIDERS, recordActivity, takeSnapshot } from "@/server/activ
 import type { IntegrationConnection } from "@/generated/prisma/client";
 import { CONSENT_PROVIDERS, hasDataConsent } from "@/server/consent";
 
-export type SyncCounts = { created: number; updated: number; warnings?: string[] };
+export type SyncCounts = { created: number; updated: number; warnings?: string[]; /** LMS items left out because they are for another section. */ otherSections?: number };
 export type SyncHandler = (connection: IntegrationConnection) => Promise<SyncCounts>;
 
 const LEASE_MS = 5 * 60_000;

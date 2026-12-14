@@ -105,6 +105,7 @@ const prefSchema = z.object({
   gradeScale: optStr(1000),
   gradeScaleNote: optStr(500),
   gradeRepeatPolicy: z.enum(["latest", "best", "all"]).default("latest"),
+  lmsSection: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.string().trim().regex(/^[A-Ha-h]$/, "One letter, A to H").optional()),
 });
 
 export async function savePreferences(_: ActionResult, fd: FormData): Promise<ActionResult> {
@@ -124,6 +125,7 @@ export async function savePreferences(_: ActionResult, fd: FormData): Promise<Ac
     defaultTargetPct: p.data.defaultTargetPct ?? null,
     gradeScale,
     gradeScaleNote: p.data.gradeScaleNote ?? null,
+    lmsSection: p.data.lmsSection?.toUpperCase() ?? null,
   };
   await db.userPreference.upsert({ where: { userId: user.id }, create: { userId: user.id, ...data }, update: data });
   return done("Preferences saved");

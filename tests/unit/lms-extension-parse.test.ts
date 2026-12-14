@@ -42,6 +42,14 @@ describe("extension LMS page readers", () => {
     ]);
   });
 
+  it("reads which activities a course page restricts to another section's group", () => {
+    expect(P.courseActivities(page("course.html"))).toEqual({
+      "5501": { name: "Lab 3 Submission link for section C", restriction: "Restricted Not available unless: You belong to BSCS-14C", unavailable: true },
+      "5502": { name: "Lab 3 Submission link for Section D", restriction: null, unavailable: false },
+      "5503": { name: "Quiz 1", restriction: null, unavailable: false },
+    });
+  });
+
   it("reads a course's assignment list with submission status and grades", () => {
     const doc = page("assign-index.html");
     expect(P.courseShortname(doc, "812")).toBe("CS-212");

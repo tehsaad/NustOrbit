@@ -288,6 +288,7 @@ export async function syncQalam(connection: IntegrationConnection, fetcher?: typ
           timezone: tz,
           room: k.room ?? null,
           instructor: k.instructor ?? null,
+          section: k.section?.trim().slice(0, 120) || null,
           syncedAt: now,
         };
         const prev = await db.timetableEntry.findUnique({ where: { userId_source_externalId: { userId, source: "QALAM", externalId } }, select: { id: true } });
