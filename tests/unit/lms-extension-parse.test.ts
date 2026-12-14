@@ -42,6 +42,15 @@ describe("extension LMS page readers", () => {
     ]);
   });
 
+  it("reads which activities a course page restricts to another section's group", () => {
+    expect(P.courseActivities(page("course.html"))).toEqual({
+      "5501": { name: "Lab 3 Submission link for section C", modname: "assign", section: "12 January - 18 January", sectionNum: 6, fileType: null, restriction: "Restricted Not available unless: You belong to BSCS-14C", unavailable: true },
+      "5502": { name: "Lab 3 Submission link for Section D", modname: "assign", section: "12 January - 18 January", sectionNum: 6, fileType: null, restriction: null, unavailable: false },
+      "5503": { name: "Quiz 1", modname: "quiz", section: "12 January - 18 January", sectionNum: 6, fileType: null, restriction: null, unavailable: false },
+      "5504": { name: "Lec-23", modname: "resource", section: "12 January - 18 January", sectionNum: 6, fileType: "pdf", restriction: null, unavailable: false },
+    });
+  });
+
   it("reads a course's assignment list with submission status and grades", () => {
     const doc = page("assign-index.html");
     expect(P.courseShortname(doc, "812")).toBe("CS-212");
@@ -53,7 +62,52 @@ describe("extension LMS page readers", () => {
   });
 
   it("reads the submission status table on an assignment page", () => {
-    expect(P.assignView(page("assign-view.html"))).toEqual({ status: "SUBMITTED", dueAt: "2026-11-10T18:59:00.000Z", submittedAt: "2026-11-10T16:56:00.000Z", grade: null, maxMarks: null });
+    expect(P.assignView(page("assign-view.html"))).toEqual({ status: "SUBMITTED", dueAt: "2026-11-10T18:59:00.000Z", opensAt: "2026-11-02T19:00:00.000Z", submittedAt: "2026-11-10T16:56:00.000Z", grade: null, maxMarks: null });
+  });
+
+  it("reads Opens and Due from the activity dates on an assignment page", () => {
+    const doc = parse(`<div data-region="activity-dates"><div><strong>Opened:</strong> Thursday, 19 November 2026, 11:00 PM</div><div><strong>Due:</strong> Thursday, 19 November 2026, 11:59 PM</div></div>
+      <table class="generaltable"><tr><th>Submission status</th><td>No submissions have been made yet</td></tr></table>`);
+    const v = P.assignView(doc);
+    expect(v.status).toBe("NOT_SUBMITTED");
+    expect(v.opensAt).toBe("2026-11-19T18:00:00.000Z");
+    expect(v.dueAt).toBe("2026-11-19T18:59:00.000Z");
+    const later = parse(`<div data-region="activity-dates"><div>Opens: Monday, 4 January 2027, 9:00 AM</div><div>Due: Tuesday, 5 January 2027, 5:00 PM</div></div>`);
+    expect(P.assignView(later).opensAt).toBe("2027-01-04T04:00:00.000Z");
+  });
+
+  it("reads activities, weeks and completion from the LMS's course state", () => {
+    const state = JSON.stringify({
+      course: { id: "5" },
+      section: [{ id: "70", number: 3, title: "7 September - 13 September" }],
+      cm: [
+        { id: "101", name: "Lab 3 submission Section D", module: "assign", modname: "Assignment", sectionid: "70", sectionnumber: 3, uservisible: true, istrackeduser: true, completionstate: 1 },
+        { id: "102", name: "Lab 3 submission Section E", module: "assign", modname: "Assignment", sectionid: "70", sectionnumber: 3, uservisible: true, istrackeduser: true, completionstate: 0 },
+        { id: "103", name: "Lec-23", module: "resource", modname: "File", sectionid: "70", sectionnumber: 3, uservisible: true },
+        { id: "104", name: "Hidden", module: "resource", sectionid: "70", uservisible: false },
+      ],
+    });
+    const acts = P.stateActivities(state);
+    expect(Object.keys(acts)).toEqual(["101", "102", "103"]);
+    expect(acts["101"]).toMatchObject({ modname: "assign", section: "7 September - 13 September", sectionNum: 3, completion: "done" });
+    expect(acts["102"].completion).toBe("todo");
+    expect(acts["103"]).toMatchObject({ modname: "resource", completion: null });
+    expect(P.stateActivities("not json")).toEqual({});
+  });
+
+  it("reads due items and pending submissions from the timeline", () => {
+    const items = P.timelineItems([
+      { name: "Lab 3 is due", activityname: "Lab 3", modulename: "assign", instance: 9, timesort: 1797000000, url: "https://lms.example.edu/mod/assign/view.php?id=101", course: { id: 5 }, action: { name: "Add submission", actionable: true }, overdue: false },
+      { name: "Quiz", modulename: "quiz", instance: 4, timesort: 1797100000, url: "https://lms.example.edu/mod/quiz/view.php?id=200", course: { id: 5 }, action: { name: "Attempt quiz now", actionable: false } },
+    ]);
+    expect(items["101"]).toMatchObject({ cmid: "101", name: "Lab 3", courseId: "5", dueAt: new Date(1797000000 * 1000).toISOString(), pending: true });
+    expect(items["200"].pending).toBe(false);
+  });
+
+  it("tells courses from other groups", () => {
+    expect(P.looksLikeCourse("CS-110-F'26 DE 2K26-BSCS-16")).toBe(true);
+    expect(P.looksLikeCourse("MATH-125-F'26 CDE")).toBe(true);
+    expect(P.looksLikeCourse("Batch-Reps-2K26 batch")).toBe(false);
   });
 
   it("reads grade items from the user report, skipping totals", () => {

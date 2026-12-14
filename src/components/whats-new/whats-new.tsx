@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BellRing, CalendarClock, ClipboardCheck, FilePlus2, GraduationCap, Megaphone, PenLine, Receipt, Users } from "lucide-react";
+import { BellRing, CalendarClock, ClipboardCheck, FilePlus2, GraduationCap, Megaphone, PenLine, Receipt, Users, BookOpen } from "lucide-react";
 import { SectionCard } from "@/components/section-card";
 import { SourceBadge } from "@/components/source-badge";
 import { InlineAction } from "@/components/forms";
@@ -20,6 +20,7 @@ const ICON: Record<string, typeof BellRing> = {
   CLASS_CHANGED: CalendarClock,
   INVOICE_POSTED: Receipt,
   CLASS_POST: Users,
+  NEW_MATERIAL: BookOpen,
 };
 
 /** New marks (with weightage), submission updates, new assignments and official grades found by syncs. */

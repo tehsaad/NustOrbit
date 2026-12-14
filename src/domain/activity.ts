@@ -38,7 +38,7 @@ export type InvoiceSnap = { key: string; source: Source; challanId: string; cate
 
 export type Snapshot = { marks: MarkSnap[]; assignments: AssignmentSnap[]; grades: GradeSnap[]; notices?: NoticeSnap[]; sessions?: SessionSnap[]; invoices?: InvoiceSnap[] };
 
-export type ActivityKind = "NEW_MARK" | "MARK_CHANGED" | "NEW_ASSIGNMENT" | "SUBMISSION_CHANGED" | "GRADE_POSTED" | "NEW_NOTICE" | "CLASS_CHANGED" | "INVOICE_POSTED" | "CLASS_POST";
+export type ActivityKind = "NEW_MARK" | "MARK_CHANGED" | "NEW_ASSIGNMENT" | "SUBMISSION_CHANGED" | "GRADE_POSTED" | "NEW_NOTICE" | "CLASS_CHANGED" | "INVOICE_POSTED" | "CLASS_POST" | "NEW_MATERIAL";
 
 export type ActivityDraft = { kind: ActivityKind; source: Source; courseId: string | null; entityKey: string; title: string; detail: string | null; url: string };
 
@@ -184,7 +184,7 @@ export function diffSnapshots(before: Snapshot, after: Snapshot, tz = "Asia/Kara
 
 /** One push/notification line summarising a batch. */
 /** Only these reach the phone: marks uploaded or changed, official grades, and new assignments. Submission updates stay in the feed. */
-export const NOTIFY_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED", "NEW_ASSIGNMENT", "NEW_NOTICE", "CLASS_CHANGED", "INVOICE_POSTED", "CLASS_POST"]);
+export const NOTIFY_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED", "NEW_ASSIGNMENT", "NEW_NOTICE", "CLASS_CHANGED", "INVOICE_POSTED", "CLASS_POST", "NEW_MATERIAL"]);
 const MARK_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED"]);
 
 /** One notification for a sync's notifiable updates, or null when there are none. */
@@ -206,7 +206,9 @@ export function summarize(events: Pick<ActivityDraft, "kind" | "title">[]): { ti
                 ? "Class schedule change"
                 : e.kind === "INVOICE_POSTED"
                   ? "Fee invoice update"
-                  : "New mark uploaded";
+                  : e.kind === "NEW_MATERIAL"
+                    ? "New course material"
+                    : "New mark uploaded";
     return { title, body: e.title };
   }
   const marks = list.filter((e) => MARK_KINDS.has(e.kind)).length;
@@ -214,14 +216,16 @@ export function summarize(events: Pick<ActivityDraft, "kind" | "title">[]): { ti
   const classes = list.filter((e) => e.kind === "CLASS_CHANGED").length;
   const notices = list.filter((e) => e.kind === "NEW_NOTICE").length;
   const fees = list.filter((e) => e.kind === "INVOICE_POSTED").length;
+  const material = list.filter((e) => e.kind === "NEW_MATERIAL").length;
   const parts = [
     classes && `${classes} class change${classes > 1 ? "s" : ""}`,
     marks && `${marks} mark${marks > 1 ? "s" : ""}`,
     asg && `${asg} new assignment${asg > 1 ? "s" : ""}`,
     notices && `${notices} notice${notices > 1 ? "s" : ""}`,
     fees && `${fees} fee update${fees > 1 ? "s" : ""}`,
+    material && `${material} new course material update${material > 1 ? "s" : ""}`,
   ].filter(Boolean) as string[];
   const body = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
-  const title = parts.length > 1 ? (marks && asg && !classes && !notices && !fees ? "New marks and assignments" : "New on Qalam and the LMS") : classes ? "Class schedule changes" : marks ? "New marks uploaded" : asg ? "New assignments uploaded" : notices ? "New Qalam notices" : "Fee invoice updates";
+  const title = parts.length > 1 ? (marks && asg && !classes && !notices && !fees ? "New marks and assignments" : "New on Qalam and the LMS") : classes ? "Class schedule changes" : marks ? "New marks uploaded" : asg ? "New assignments uploaded" : notices ? "New Qalam notices" : material ? "New course material" : "Fee invoice updates";
   return { title, body: `${body}. Open Orbit to see them.` };
 }

@@ -32,6 +32,7 @@ model User {
   oauthCodes       OAuthAuthCode[]
   oauthGrants      OAuthGrant[]
   extensionTokens  ExtensionToken[]
+  lmsMaterials     LmsMaterial[]
   courses          Course[]
   assessments      Assessment[]
   grades           Grade[]
@@ -158,6 +159,8 @@ model UserPreference {
   userId                 String    @id
   user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   timezone               String    @default("Asia/Karachi")
+  /// The student's section letter if they set it (e.g. "D"). Otherwise Orbit uses Qalam's section.
+  lmsSection             String?
   /// Minimum attendance percentage. Null until the student configures it from a verified policy.
   attendanceThresholdPct Float?
   attendancePolicyNote   String?
@@ -399,6 +402,8 @@ model Assignment {
   title            String
   description      String?
   dueAt            DateTime?
+  /** When the LMS starts taking submissions ("Opens"), if it says. */
+  opensAt          DateTime?
   maxMarks         Float?
   weightPct        Float?
   url              String?
@@ -415,6 +420,8 @@ model Assignment {
   source           DataSource       @default(MANUAL)
   externalId       String?
   syncedAt         DateTime?
+  /// Sections an LMS activity is for, from its name or restriction (e.g. "D" or "A,B"). Null = everyone.
+  section          String?
   /// When the "due in 2 days" alert was sent (or deliberately skipped) for this assignment.
   dueAlertSentAt   DateTime?
   createdAt        DateTime         @default(now())
@@ -467,6 +474,8 @@ model TimetableEntry {
   room       String?
   campus     String?
   instructor String?
+  /// Qalam's section code, e.g. "CS-110-Fall-26-SEECS/BSCS/2026F-D" (the letter at the end is the section).
+  section    String?
   validFrom  DateTime?
   validUntil DateTime?
   source     DataSource @default(MANUAL)
@@ -867,6 +876,7 @@ enum ActivityKind {
   INVOICE_POSTED
   /// A class representative posted to a class hub the student is in.
   CLASS_POST
+  NEW_MATERIAL
 }
 
 /// A change a university sync found (new mark, submission update, new assignment, official grade).
@@ -1089,4 +1099,22 @@ model ClassPostReport {
   createdAt DateTime  @default(now())
 
   @@unique([postId, userId])
+}
+
+/// An item on an LMS course page (file, folder, link, page…) the extension has seen, so
+/// material added later becomes a "What's new" event. The first sync only records what is there.
+model LmsMaterial {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// LMS course id and course-module id.
+  lmsCourseId String
+  cmid        String
+  name        String
+  modname     String
+  section     String?
+  firstSeenAt DateTime @default(now())
+
+  @@unique([userId, cmid])
+  @@index([userId, lmsCourseId])
 }

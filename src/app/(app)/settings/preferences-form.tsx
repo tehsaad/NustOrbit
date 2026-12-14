@@ -22,11 +22,12 @@ type Prefs = {
   gradeScale: string | null;
   gradeScaleNote: string | null;
   gradeRepeatPolicy: string;
+  lmsSection: string | null;
 };
 
 const ZONES = ["Asia/Karachi", "UTC", "Asia/Dubai", "Asia/Riyadh", "Europe/London", "Europe/Berlin", "America/New_York", "America/Los_Angeles", "Asia/Kolkata", "Asia/Shanghai", "Australia/Sydney"];
 
-export function PreferencesForm({ prefs }: { prefs: Prefs }) {
+export function PreferencesForm({ prefs, qalamSection }: { prefs: Prefs; qalamSection?: string | null }) {
   const { state, onSubmit, pending } = useFormAction(savePreferences);
   const scaleRef = useRef<HTMLTextAreaElement>(null);
   const zones = ZONES.includes(prefs.timezone) ? ZONES : [prefs.timezone, ...ZONES];
@@ -118,6 +119,15 @@ export function PreferencesForm({ prefs }: { prefs: Prefs }) {
       <div className="sm:col-span-2">
         <h3 className="text-sm font-semibold">Planning & reminders</h3>
       </div>
+      <TextField
+        label="Your section (LMS)"
+        name="lmsSection"
+        maxLength={1}
+        defaultValue={prefs.lmsSection ?? ""}
+        placeholder={qalamSection ? `${qalamSection} (from Qalam)` : "e.g. D"}
+        hint={qalamSection ? `Orbit hides LMS submission links for other sections. Qalam says you're in section ${qalamSection}; set this only if that's wrong.` : "Orbit hides LMS submission links for other sections. Leave empty to use your Qalam section."}
+        state={state}
+      />
       <TextField label="Default course target (%)" name="defaultTargetPct" type="number" min={0} max={100} step="0.1" defaultValue={prefs.defaultTargetPct ?? ""} state={state} />
       <TextField label="Default alert before events (minutes)" name="defaultReminderMinutes" type="number" min={0} max={10080} defaultValue={prefs.defaultReminderMinutes} state={state} />
       <label className="flex items-center gap-2 text-sm">

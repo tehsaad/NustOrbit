@@ -28,8 +28,8 @@ const FILTERS: { id: AssignmentFilter; label: string }[] = [
 ];
 
 const UNI: Record<string, { label: string; className: string }> = {
-  UNKNOWN: { label: "University status unknown", className: "text-muted-foreground" },
-  NOT_SUBMITTED: { label: "Not submitted (per LMS)", className: "text-warning" },
+  UNKNOWN: { label: "LMS status not checked yet", className: "text-muted-foreground" },
+  NOT_SUBMITTED: { label: "To do on the LMS", className: "text-warning" },
   SUBMITTED: { label: "Submitted (per LMS)", className: "text-success" },
   GRADED: { label: "Graded (per LMS)", className: "text-success" },
 };
@@ -76,6 +76,9 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-medium">{a.title}</h2>
                       <SourceBadge source={a.source} />
+                      {a.section ? (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">Section {a.section.replace(/,/g, ", ")}</span>
+                      ) : null}
                       {a.suggested ? <SuggestedBadge /> : null}
                     </div>
                     <p className="text-xs text-muted-foreground">{courseLabel(a.course)}</p>
@@ -84,9 +87,10 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
                     {a.dueAt ? (
                       <>
                         <p className={cn("font-medium", !confirmed && bucket === "overdue" && "text-destructive", !confirmed && bucket === "today" && "text-warning")}>
-                          {!confirmed && bucket === "overdue" ? "Overdue" : <Countdown to={a.dueAt.toISOString()} prefix="due in " />}
+                          {a.opensAt && a.opensAt > now ? <Countdown to={a.opensAt.toISOString()} prefix="opens in " /> : !confirmed && bucket === "overdue" ? "Overdue" : <Countdown to={a.dueAt.toISOString()} prefix="due in " />}
                         </p>
-                        <p className="text-xs text-muted-foreground">{fmtDateTime(a.dueAt, tz)}</p>
+                        {a.opensAt ? <p className="text-xs text-muted-foreground">Opens {fmtDateTime(a.opensAt, tz)}</p> : null}
+                        <p className="text-xs text-muted-foreground">Due {fmtDateTime(a.dueAt, tz)}</p>
                       </>
                     ) : (
                       <p className="text-xs text-muted-foreground">No deadline</p>

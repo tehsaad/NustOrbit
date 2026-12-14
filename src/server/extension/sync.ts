@@ -8,7 +8,7 @@ import { extensionPayloadSchema, importExtensionPayload, lmsHostAllowed } from "
 export const EXTENSION_SYNCS_PER_HOUR = 12;
 
 export type ExtensionSyncResult =
-  | { ok: true; status: "SUCCESS" | "PARTIAL"; created: number; updated: number; warnings?: string[] }
+  | { ok: true; status: "SUCCESS" | "PARTIAL"; created: number; updated: number; warnings?: string[]; otherSections?: number }
   | { ok: false; httpStatus: number; error: string; retryAfter?: number };
 
 /** Validates and imports one extension payload into the student's LMS connection. */
@@ -38,7 +38,7 @@ export async function syncFromExtension(userId: string, body: unknown): Promise<
   const r = await runSync(conn, "extension", () => importExtensionPayload(userId, payload));
   if (r.status === "SKIPPED") return { ok: false, httpStatus: 409, error: r.error ?? "A sync is already running." };
   if (r.status === "FAILED") return { ok: false, httpStatus: 502, error: r.error ?? "Sync failed." };
-  return { ok: true, status: r.status, created: r.created, updated: r.updated, warnings: r.warnings };
+  return { ok: true, status: r.status, created: r.created, updated: r.updated, warnings: r.warnings, otherSections: r.otherSections ?? 0 };
 }
 
 /** What the extension popup shows about the paired account. */

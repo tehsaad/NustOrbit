@@ -55,8 +55,8 @@ async function sendPayload(payload, warnings, found, log) {
   const lines = Array.isArray(log) ? log.slice(0, 200) : [];
   try {
     const r = await orbitFetch("/api/extension/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    lines.push(`orbit: ${r.status || "ok"}, ${r.created} new, ${r.updated} updated`);
-    const result = { ok: true, at: Date.now(), created: r.created, updated: r.updated, found, warnings: [...(warnings || []), ...(r.warnings || [])] };
+    lines.push(`orbit: ${r.status || "ok"}, ${r.created} new, ${r.updated} updated, ${r.otherSections || 0} for other sections left out`);
+    const result = { ok: true, at: Date.now(), created: r.created, updated: r.updated, otherSections: r.otherSections || 0, found, warnings: [...(warnings || []), ...(r.warnings || [])] };
     await set({ lastResult: result, lastLog: lines, lockUntil: 0 });
     tellOrbit();
     return result;
