@@ -51,17 +51,10 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
                 <dl className="mt-4 grid grid-cols-3 gap-3 text-sm">
                   <div>
                     <dt className="text-xs text-muted-foreground">Your marks</dt>
-                    {c.standing.weightedPctSoFar == null && c.categories?.qalamPoints != null && c.categories.gradedWeight > 0 ? (
-                      <>
-                        <dd className="font-semibold tabular-nums">{pct((c.categories.qalamPoints / c.categories.gradedWeight) * 100)}</dd>
-                        <dd className="text-[11px] text-muted-foreground">
-                          Qalam: {c.categories.qalamPoints}/{c.categories.gradedWeight} pts graded
-                        </dd>
-                      </>
-                    ) : c.standing.weightedPctSoFar == null && c.categories?.estimatedPct != null ? (
+                    {c.standing.weightedPctSoFar == null && c.categories?.estimatedPct != null ? (
                       <>
                         <dd className="font-semibold tabular-nums">{pct(c.categories.estimatedPct)}</dd>
-                        <dd className="text-[11px] text-muted-foreground">from Qalam&apos;s category weights, {c.categories.gradedWeight}% graded</dd>
+                        <dd className="text-[11px] text-muted-foreground">on the {c.categories.gradedShare}% graded, by Qalam&apos;s category weights</dd>
                       </>
                     ) : (
                       <>
@@ -73,10 +66,19 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
                   </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">Class average</dt>
-                    <dd className="font-semibold tabular-nums">{c.vsClass ? pct(c.vsClass.classPct) : "—"}</dd>
-                    <dd className="text-[11px] text-muted-foreground">
-                      {c.vsClass ? `you ${pct(c.vsClass.youPct)} on the same ${c.vsClass.count === 1 ? "assessment" : `${c.vsClass.count} assessments`}` : "not published yet"}
-                    </dd>
+                    {c.standing.weightedPctSoFar == null && c.categories?.classEstimatedPct != null ? (
+                      <>
+                        <dd className="font-semibold tabular-nums">{pct(c.categories.classEstimatedPct)}</dd>
+                        <dd className="text-[11px] text-muted-foreground">on the same graded {c.categories.gradedShare}% only</dd>
+                      </>
+                    ) : (
+                      <>
+                        <dd className="font-semibold tabular-nums">{c.vsClass ? pct(c.vsClass.classPct) : "—"}</dd>
+                        <dd className="text-[11px] text-muted-foreground">
+                          {c.vsClass ? `you ${pct(c.vsClass.youPct)} on the same ${c.vsClass.count === 1 ? "graded assessment" : `${c.vsClass.count} graded assessments`}` : "not published yet"}
+                        </dd>
+                      </>
+                    )}
                   </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">Attendance</dt>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { courseCodeKey } from "@/domain/names";
-import { categoryBreakdown, currentCoursePct } from "@/domain/grades";
+import { categoryBreakdown, computeStanding, currentCoursePct, planForTarget, standingFromCategories } from "@/domain/grades";
 import { buildBell, unreadCount } from "@/domain/notifications";
 
 describe("course codes for merging LMS courses into Qalam ones", () => {
@@ -32,7 +32,27 @@ describe("course percentage so far", () => {
     expect(pct).toBe(cats.estimatedPct);
     expect(pct!).toBeLessThanOrEqual(100);
   });
-  it("prefers weighted items, then Qalam's own points", () => {
+  it("splits a category's weight over its items and plans on the graded share (the MATH-101 card)", () => {
+    const math101 = [
+      ...[6, 3, 4, 4].map((o, i) => ({ title: `Quiz ${i + 1}`, obtainedMarks: o, maxMarks: 10, weightPct: null, classAverage: 5.71, categoryName: "Quiz (D)", categoryWeightPct: 10, categoryShownPct: 28.33 })),
+      ...[5, 6].map((i) => ({ title: `Quiz ${i}`, obtainedMarks: null, maxMarks: 10, weightPct: null, categoryName: "Quiz (D)", categoryWeightPct: 10, categoryShownPct: 28.33 })),
+      ...[9.5, 9.5].map((o, i) => ({ title: `Assignment ${i + 1}`, obtainedMarks: o, maxMarks: 10, weightPct: null, classAverage: 8.48, categoryName: "Assignments (D)", categoryWeightPct: 10, categoryShownPct: 63.33 })),
+      { title: "Assignment 3", obtainedMarks: null, maxMarks: 10, weightPct: null, categoryName: "Assignments (D)", categoryWeightPct: 10, categoryShownPct: 63.33 },
+      { title: "Final", obtainedMarks: null, maxMarks: 100, weightPct: null, categoryName: "Final Term (D)", categoryWeightPct: 50, categoryShownPct: null },
+      { title: "Mid", obtainedMarks: 35.5, maxMarks: 60, weightPct: null, classAverage: 37.5, categoryName: "Mid Term (D)", categoryWeightPct: 30, categoryShownPct: 59.17 },
+    ];
+    const cats = categoryBreakdown(math101)!;
+    expect(cats.qalamPoints).toBeNull();
+    expect(cats.gradedShare).toBeCloseTo(43.33, 1);
+    expect(cats.remainingWeight).toBeCloseTo(56.67, 1);
+    expect(cats.earnedPoints).toBeCloseTo(0.425 * 6.667 + 0.95 * 6.667 + (35.5 / 60) * 30, 1);
+    expect(cats.classEstimatedPct!).toBeLessThanOrEqual(100);
+    const s = standingFromCategories(computeStanding(math101), cats);
+    expect(s.weightedPctSoFar).toBe(cats.estimatedPct);
+    expect(s.weightsComplete).toBe(true);
+    expect(planForTarget(s, 80).kind).toBe("required");
+  });
+  it("prefers weighted items, then Qalam's category weights", () => {
     expect(currentCoursePct({ weightedPctSoFar: 72 }, categoryBreakdown(items))).toBe(72);
     const shown = categoryBreakdown([{ title: "Q", obtainedMarks: 8, maxMarks: 10, weightPct: null, categoryName: "Quiz", categoryWeightPct: 10, categoryShownPct: 8 }]);
     expect(currentCoursePct({ weightedPctSoFar: null }, shown)).toBe(80);

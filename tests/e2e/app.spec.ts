@@ -134,11 +134,37 @@ test("marks are read-only and show the class average", async ({ page }) => {
   await expect(main.getByText("64.0%").first()).toBeVisible();
   await expect(main.getByText("32 pts")).toBeVisible();
   await expect(main.getByText("68.0%").first()).toBeVisible();
-  await expect(main.getByText("you 64.0% on the same 2 assessments")).toBeVisible();
+  await expect(main.getByText("on the 2 graded assessments only; you 64.0% on the same")).toBeVisible();
   // Nothing to add, edit or delete: marks belong to the teachers.
   await expect(main.getByRole("button", { name: /Add assessment|Record official grade|Delete|Edit/ })).toHaveCount(0);
   await main.getByLabel("Target course %").fill("80");
   await expect(main.getByText(/Average 96% across the remaining 50%/)).toBeVisible();
+
+  // A Qalam course whose items have no weights: the card uses Qalam's category weights.
+  await seed(async (q, userId) => {
+    await q(`INSERT INTO "Course" (id, "userId", name, code, source, "updatedAt") VALUES ('e2e-calc', $1, 'Calculus', 'MATH-101', 'QALAM', now())`, [userId]);
+    for (const [id, title, obtained, max, avg, cat, w] of [
+      ["e2e-c-q1", "Quiz 1", 6, 10, 5, "Quiz", 20],
+      ["e2e-c-q2", "Quiz 2", null, 10, null, "Quiz", 20],
+      ["e2e-c-mid", "Mid", 30, 60, 36, "Mid Term", 30],
+      ["e2e-c-fin", "Final", null, 100, null, "Final Term", 50],
+    ]) {
+      await q(`INSERT INTO "Assessment" (id, "userId", "courseId", title, "obtainedMarks", "maxMarks", "classAverage", "categoryName", "categoryWeightPct", source, "updatedAt") VALUES ($1, $2, 'e2e-calc', $3, $4, $5, $6, $7, $8, 'QALAM', now())`, [id, userId, title, obtained, max, avg, cat, w]);
+    }
+  });
+  await page.goto("/marks");
+  const calc = main.locator("section", { hasText: "MATH-101" });
+  // Graded: half of Quiz (10) + Mid (30) = 40% of the course. You 6 + 15 = 21 pts -> 52.5%; class 5 + 18 = 23 -> 57.5%.
+  await expect(calc.getByText("52.5%").first()).toBeVisible();
+  await expect(calc.getByText("57.5%").first()).toBeVisible();
+  await expect(calc.getByText(/on the same graded 40% only/)).toBeVisible();
+  await expect(calc.getByText("21 pts")).toBeVisible();
+  await expect(calc.getByText("60%", { exact: true })).toBeVisible();
+  await calc.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/marks-categories.png" });
+  await seed(async (q) => {
+    await q(`DELETE FROM "Course" WHERE id = 'e2e-calc'`);
+  });
 
   await page.goto("/courses");
   await expect(main.getByText("Class average", { exact: true })).toBeVisible();
