@@ -1,6 +1,7 @@
 -- Sections: which section an LMS activity is for, the student's Qalam section per class, and an optional override.
 ALTER TABLE "TimetableEntry" ADD COLUMN "section" TEXT;
 ALTER TABLE "Assignment" ADD COLUMN "section" TEXT;
+ALTER TABLE "Assignment" ADD COLUMN "opensAt" TIMESTAMP(3);
 ALTER TABLE "UserPreference" ADD COLUMN "lmsSection" TEXT;
 
 -- New course material on the LMS ("Lec-23 (PDF) added").

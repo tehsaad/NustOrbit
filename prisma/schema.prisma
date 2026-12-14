@@ -402,6 +402,8 @@ model Assignment {
   title            String
   description      String?
   dueAt            DateTime?
+  /** When the LMS starts taking submissions ("Opens"), if it says. */
+  opensAt          DateTime?
   maxMarks         Float?
   weightPct        Float?
   url              String?

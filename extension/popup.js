@@ -21,7 +21,7 @@ async function render() {
   $("account").textContent = s.account || "Orbit";
   const r = s.lastResult;
   const f = r && r.found;
-  const found = f ? ` Found ${f.courses} courses, ${f.assignments} assignments, ${f.grades} grades${f.calendar ? " and your calendar" : ", no calendar"}.` : "";
+  const found = f ? ` Found ${f.courses} courses, ${f.assignments} assignments${f.materials != null ? `, ${f.materials} files and activities` : ""}${f.calendar ? " and your calendar" : ""}${f.seconds != null ? ` in ${f.seconds}s` : ""}.` : "";
   $("last").textContent = !r ? "Not synced yet. Open the LMS or click Sync now." : r.ok ? `Last sync ${ago(r.at)}: ${r.created} new, ${r.updated} updated.${found}${r.otherSections ? ` Left out ${r.otherSections} for other sections.` : ""}` : `Last try ${ago(r.at)} failed: ${r.error}`;
   lastLog = [`Orbit LMS Sync ${s.version}`, ...(s.lastLog || [])];
   const warnings = (r && r.ok && r.warnings) || [];

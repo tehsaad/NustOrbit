@@ -181,6 +181,74 @@
     return out;
   }
 
+
+  /**
+   * Activities from the LMS's own course-state request (core_courseformat_get_state), whose
+   * `data` is a JSON string {course, section[], cm[]}. Returns {cmid: {...}} like courseActivities.
+   * completion: "done" when Moodle marks it complete for this student, "todo" when tracked but not done.
+   */
+  function stateActivities(state) {
+    let st = state;
+    if (typeof st === "string") {
+      try {
+        st = JSON.parse(st);
+      } catch {
+        return {};
+      }
+    }
+    const out = {};
+    if (!st || !Array.isArray(st.cm)) return out;
+    const sections = new Map();
+    for (const sec of st.section || []) sections.set(String(sec.id), sec);
+    for (const cm of st.cm) {
+      if (!cm || cm.id == null || cm.uservisible === false) continue;
+      const sec = sections.get(String(cm.sectionid));
+      const tracked = cm.istrackeduser && cm.completionstate != null;
+      out[String(cm.id)] = {
+        name: clean(String(cm.name || "")),
+        // `module` is "assign"; `modname` is the display name ("Assignment") on newer Moodle.
+        modname: cm.module ? String(cm.module).toLowerCase() : cm.modname ? String(cm.modname).toLowerCase() : null,
+        section: sec && sec.title ? clean(String(sec.title)) : null,
+        sectionNum: cm.sectionnumber != null ? Number(cm.sectionnumber) : sec && sec.number != null ? Number(sec.number) : null,
+        fileType: null,
+        restriction: null,
+        unavailable: false,
+        completion: cm.isoverallcomplete === true || Number(cm.completionstate) >= 1 ? "done" : tracked ? "todo" : null,
+      };
+    }
+    return out;
+  }
+
+  /**
+   * Due items from the timeline request (core_calendar_get_action_events_by_timesort), by cmid.
+   * pending: the LMS still offers "Add submission" (or similar), so the student hasn't submitted.
+   */
+  function timelineItems(events) {
+    const out = {};
+    for (const ev of events || []) {
+      if (!ev) continue;
+      const cmid = ev.url ? idParam(String(ev.url), "id") : null;
+      const key = cmid || (ev.instance != null ? `${ev.modulename}:${ev.instance}` : null);
+      if (!key) continue;
+      const action = ev.action || {};
+      out[key] = {
+        cmid,
+        modname: ev.modulename ? String(ev.modulename) : null,
+        name: clean(String(ev.activityname || ev.name || "").replace(/\s+(is due|should be completed)$/i, "")),
+        courseId: ev.course && ev.course.id != null ? String(ev.course.id) : null,
+        dueAt: ev.timesort || ev.timestart ? new Date(Number(ev.timesort || ev.timestart) * 1000).toISOString() : null,
+        pending: Boolean(action.actionable) && /submi|attempt/i.test(String(action.name || "")),
+        overdue: Boolean(ev.overdue),
+      };
+    }
+    return out;
+  }
+
+  /** "CS-110-F'26 DE 2K26-BSCS-16" is a course; "Batch-Reps-2K26 batch" isn't. */
+  function looksLikeCourse(shortname) {
+    return /\b[A-Z]{2,5}\s?-?\d{3}[A-Z]?\b/i.test(String(shortname || ""));
+  }
+
   /** Assignments from a course's list (/mod/assign/index.php?id=COURSE): name, due date, submission, grade. */
   function assignIndex(doc, courseId, offsetMinutes) {
     const out = [];
@@ -227,11 +295,16 @@
         if (/^due:?/i.test(t)) dueAt = parseMoodleDate(t, offsetMinutes);
       }
     }
+    let opensAt = rows["allow submissions from"] ? parseMoodleDate(rows["allow submissions from"], offsetMinutes) : null;
+    for (const el of all(doc, '[data-region="activity-dates"] div, .activity-dates div')) {
+      const t = textOf(el);
+      if (/^open(ed|s)?:?/i.test(t)) opensAt = parseMoodleDate(t, offsetMinutes) || opensAt;
+    }
     const g = parseGrade(rows["grade"] || "");
     let status = submissionStatus(rows["submission status"] || "");
     if (g.grade != null) status = "GRADED";
     const lastModified = rows["last modified"] ? parseMoodleDate(rows["last modified"], offsetMinutes) : null;
-    return { status, dueAt, submittedAt: status === "SUBMITTED" || status === "GRADED" ? lastModified : null, grade: g.grade, maxMarks: g.max };
+    return { status, dueAt, opensAt, submittedAt: status === "SUBMITTED" || status === "GRADED" ? lastModified : null, grade: g.grade, maxMarks: g.max };
   }
 
   /** Grade items from a course's user report (/grade/report/user/index.php?id=COURSE). */
@@ -301,7 +374,7 @@
     return { action: form.getAttribute("action") || "", fields };
   }
 
-  const api = { parseMoodleDate, parseGrade, submissionStatus, pageConfig, sesskey, signedIn, courseLinks, courseActivities, overviewCourses, profileCourses, courseShortname, assignIndex, assignView, userGrades, calendarExportForm };
+  const api = { parseMoodleDate, parseGrade, submissionStatus, pageConfig, sesskey, signedIn, courseLinks, courseActivities, stateActivities, timelineItems, looksLikeCourse, overviewCourses, profileCourses, courseShortname, assignIndex, assignView, userGrades, calendarExportForm };
   root.OrbitLmsParse = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

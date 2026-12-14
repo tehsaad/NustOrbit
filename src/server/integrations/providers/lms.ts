@@ -34,6 +34,7 @@ export type LmsAssignment = {
   courseExternalId: string;
   title: string;
   dueAt: Date | null;
+  opensAt?: Date | null;
   url?: string;
   maxMarks?: number | null;
   submissionStatus?: "NOT_SUBMITTED" | "SUBMITTED" | "GRADED" | "UNKNOWN";
@@ -406,6 +407,7 @@ export async function importLmsData(userId: string, provider: LmsProvider): Prom
       title: a.title,
       courseId: courseIds.get(a.courseExternalId) ?? null,
       dueAt: a.dueAt,
+      ...(a.opensAt !== undefined ? { opensAt: a.opensAt } : {}),
       url: a.url ?? null,
       maxMarks: a.maxMarks ?? null,
       universityStatus: a.submissionStatus ?? "UNKNOWN",

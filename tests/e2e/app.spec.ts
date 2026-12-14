@@ -287,7 +287,7 @@ test("timetable and assignments are read-only; tasks and notes stay personal", a
 
   await page.goto("/assignments?filter=all");
   await expect(main.getByRole("heading", { name: "Lab report 1" })).toBeVisible();
-  await expect(main.getByText("University status unknown")).toBeVisible();
+  await expect(main.getByText("LMS status not checked yet")).toBeVisible();
   await expect(main.getByRole("button", { name: /Add assignment|Delete|Me:/ })).toHaveCount(0);
 
   await page.goto("/tasks");
