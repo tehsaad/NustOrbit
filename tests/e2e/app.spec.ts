@@ -169,9 +169,11 @@ test("overview has Sync now with last synced times, and the bell counts new upda
   await expect(page.getByRole("button", { name: "Notifications" }).last()).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "Notifications" }).last()).toBeVisible();
-  // Later tests expect Qalam not to be connected.
+  // Later tests expect Qalam not connected and their own assignments only.
   await seed(async (q) => {
     await q(`DELETE FROM "IntegrationConnection" WHERE id = 'e2e-qalam-conn'`);
+    await q(`DELETE FROM "Assignment" WHERE id = 'e2e-due1'`);
+    await q(`DELETE FROM "ActivityEvent" WHERE id = 'e2e-ev1'`);
   });
 });
 
