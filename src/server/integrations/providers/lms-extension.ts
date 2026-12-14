@@ -4,7 +4,10 @@ import { db } from "@/server/db";
 import { parseIcs, type ParsedEvent } from "@/domain/ics";
 import { importLmsData, lmsAllowedHosts, type LmsAssignment, type LmsCourse, type LmsDeadline, type LmsGradeItem, type LmsProvider } from "./lms";
 import type { SyncCounts } from "../sync";
-import { parseQalamSection, sectionForCourse, sectionVerdict } from "@/domain/lms-section";
+import { courseKey, parseQalamSection, sectionForCourse, sectionVerdict } from "@/domain/lms-section";
+import { MATERIAL_MODS, materialDrafts } from "@/domain/lms-material";
+import { summarize } from "@/domain/activity";
+import { sendPush } from "@/server/notify/channels";
 
 /**
  * Data the Orbit browser extension read from the LMS pages the student can see
@@ -41,6 +44,21 @@ export const extensionPayloadSchema = z.object({
   grades: z
     .array(z.object({ itemId: z.string().regex(/^[\w-]{1,40}$/), courseId: id, title: text(300), obtained: z.number().finite().nullable(), max: z.number().finite().positive(), weightPct: z.number().finite().min(0).max(100).nullable() }))
     .max(2000),
+  /** Items on the course pages (files, folders, links…), for "new material" alerts. */
+  materials: z
+    .array(
+      z.object({
+        cmid: id,
+        courseId: id,
+        name: text(300),
+        modname: z.string().regex(/^[a-z0-9_]{1,30}$/),
+        section: z.string().trim().max(200).nullable().optional(),
+        sectionNum: z.number().int().min(0).max(500).nullable().optional(),
+        fileType: z.string().regex(/^[a-z0-9]{1,10}$/i).nullable().optional(),
+      }),
+    )
+    .max(5000)
+    .default([]),
   /** The student's own calendar export (.ics), downloaded by the extension in their session. */
   ics: z.string().max(2_000_000).optional(),
 });
@@ -187,10 +205,56 @@ export async function importExtensionPayload(userId: string, p: ExtensionPayload
     await db.calendarEvent.deleteMany({ where: { userId, source: "LMS", externalId: { in: [...provider.otherSection.eventUids] } } });
   }
   counts.otherSections = provider.otherSection.cmids.size + provider.otherSection.eventUids.size;
+  await recordNewMaterial(userId, p, mySection);
   // A calendar-link sync stored "X is due" under the event's uid; that item now
   // lives under the assignment the pages showed, so drop the old copy.
   if (provider.mergedEventUids.size) {
     await db.assignment.deleteMany({ where: { userId, source: "LMS", externalId: { in: [...provider.mergedEventUids] } } });
   }
   return counts;
+}
+
+/**
+ * Remembers every course-page item and turns ones not seen before into "What's new"
+ * events (and one push). The first time a course is seen only sets its baseline.
+ * Items named for another section are skipped like other sections' submissions.
+ */
+export async function recordNewMaterial(userId: string, p: ExtensionPayload, mySection: (c: { id?: string; code?: string }) => string | null): Promise<number> {
+  const items = p.materials.filter((m) => MATERIAL_MODS.has(m.modname) && sectionVerdict({ title: m.name }, mySection({ id: m.courseId })).forMe);
+  if (!items.length) return 0;
+  const known = await db.lmsMaterial.findMany({ where: { userId, lmsCourseId: { in: [...new Set(items.map((m) => m.courseId))] } }, select: { cmid: true, lmsCourseId: true } });
+  const seen = new Set(known.map((k) => k.cmid));
+  const baselined = new Set(known.map((k) => k.lmsCourseId));
+  const fresh = items.filter((m) => !seen.has(m.cmid));
+  if (!fresh.length) return 0;
+  await db.lmsMaterial.createMany({
+    data: fresh.map((m) => ({ userId, lmsCourseId: m.courseId, cmid: m.cmid, name: m.name, modname: m.modname, section: m.section ?? null })),
+    skipDuplicates: true,
+  });
+  const newOnes = fresh.filter((m) => baselined.has(m.courseId));
+  if (!newOnes.length) return 0;
+  // Course labels as the student sees them (the Qalam course once merged).
+  const courses = await db.course.findMany({ where: { userId, OR: [{ source: "LMS", externalId: { in: newOnes.map((m) => m.courseId) } }, { source: "QALAM" }] }, select: { id: true, code: true, name: true, source: true, externalId: true } });
+  const lmsById = new Map(p.courses.map((c) => [c.id, c]));
+  const courseFor = (lmsCourseId: string) => {
+    const own = courses.find((c) => c.source === "LMS" && c.externalId === lmsCourseId);
+    const lms = lmsById.get(lmsCourseId);
+    const hay = courseKey(`${lms?.code ?? ""} ${lms?.name ?? ""}`);
+    const qalam = courses.find((c) => c.source === "QALAM" && c.code && courseKey(c.code).length >= 4 && hay.includes(courseKey(c.code)));
+    const c = qalam ?? own;
+    return { id: c?.id ?? null, label: c?.code ?? lms?.code ?? lms?.name ?? null };
+  };
+  const drafts = materialDrafts(newOnes.map((m) => ({ ...m, lmsCourseId: m.courseId })), courseFor, `https://${p.lmsHost}`);
+  if (!drafts.length) return 0;
+  await db.activityEvent.createMany({ data: drafts.map((d) => ({ userId, ...d })) });
+  const s = summarize(drafts);
+  if (s) {
+    try {
+      const r = await sendPush(userId, { title: s.title, body: s.body, url: "/dashboard" });
+      if (r.delivered > 0) await db.activityEvent.updateMany({ where: { userId, notifiedAt: null, kind: "NEW_MATERIAL" }, data: { notifiedAt: new Date() } });
+    } catch {
+      // A failed push leaves the events in the feed.
+    }
+  }
+  return drafts.length;
 }

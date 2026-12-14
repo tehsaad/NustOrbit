@@ -163,8 +163,17 @@
       const info = li.querySelector(".availabilityinfo, [data-region='availabilityinfo'], .activity-availability");
       const restriction = textOf(info);
       const name = textOf(li.querySelector(".instancename, .activityname, [data-activityname]")) || li.getAttribute("data-activityname") || "";
+      const mod = /modtype_([a-z0-9_]+)/.exec(li.getAttribute("class") || "");
+      const section = li.closest ? li.closest("li.section, [data-for='section']") : null;
+      const secNum = section ? /section-(\d+)/.exec(section.getAttribute("id") || "") || [null, section.getAttribute("data-number")] : null;
+      const icon = li.querySelector("img.activityicon, img.iconlarge, img.icon");
+      const ft = icon ? /\/f\/([a-z0-9]+)(?:-\d+)?(?:$|[?.])/i.exec(icon.getAttribute("src") || "") : null;
       out[cmid] = {
-        name: clean(name.replace(/\s+(Assignment|Quiz|File|URL|Page|Forum)$/i, "")),
+        name: clean(name.replace(/\s+(Assignment|Quiz|File|URL|Page|Forum|Folder|Book)$/i, "")),
+        modname: mod ? mod[1] : null,
+        section: section ? textOf(section.querySelector(".sectionname, h3, [data-for='section_title']")) || null : null,
+        sectionNum: secNum && secNum[1] != null && secNum[1] !== "" ? Number(secNum[1]) : null,
+        fileType: ft && !/^(unknown|document)$/i.test(ft[1]) ? ft[1].toLowerCase() : null,
         restriction: restriction ? restriction.slice(0, 500) : null,
         unavailable: Boolean(restriction) && /not available|unless/i.test(restriction),
       };

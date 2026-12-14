@@ -44,9 +44,10 @@ describe("extension LMS page readers", () => {
 
   it("reads which activities a course page restricts to another section's group", () => {
     expect(P.courseActivities(page("course.html"))).toEqual({
-      "5501": { name: "Lab 3 Submission link for section C", restriction: "Restricted Not available unless: You belong to BSCS-14C", unavailable: true },
-      "5502": { name: "Lab 3 Submission link for Section D", restriction: null, unavailable: false },
-      "5503": { name: "Quiz 1", restriction: null, unavailable: false },
+      "5501": { name: "Lab 3 Submission link for section C", modname: "assign", section: "12 January - 18 January", sectionNum: 6, fileType: null, restriction: "Restricted Not available unless: You belong to BSCS-14C", unavailable: true },
+      "5502": { name: "Lab 3 Submission link for Section D", modname: "assign", section: "12 January - 18 January", sectionNum: 6, fileType: null, restriction: null, unavailable: false },
+      "5503": { name: "Quiz 1", modname: "quiz", section: "12 January - 18 January", sectionNum: 6, fileType: null, restriction: null, unavailable: false },
+      "5504": { name: "Lec-23", modname: "resource", section: "12 January - 18 January", sectionNum: 6, fileType: "pdf", restriction: null, unavailable: false },
     });
   });
 

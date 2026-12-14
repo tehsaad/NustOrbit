@@ -157,12 +157,16 @@
     const recent = [...courses.values()].sort((a, b) => Number(b.id) - Number(a.id)).slice(0, MAX_COURSES);
     const assignments = [];
     const grades = [];
+    const materials = [];
     for (const c of recent) {
       // The course page says which activities are restricted to another section's group.
       const coursePage = await getPage(`/course/view.php?id=${c.id}`, log);
       const activities = coursePage ? P.courseActivities(coursePage) : {};
       const restricted = Object.values(activities).filter((x) => x.restriction).length;
       if (coursePage) log.add(`course ${c.id}: ${Object.keys(activities).length} activities, ${restricted} with restrictions`);
+      for (const [cmid, act] of Object.entries(activities)) {
+        if (act.modname && act.name && !act.unavailable) materials.push({ cmid, courseId: c.id, name: act.name.slice(0, 300), modname: act.modname, section: act.section ? act.section.slice(0, 200) : null, sectionNum: act.sectionNum, fileType: act.fileType });
+      }
       const doc = await getPage(`/mod/assign/index.php?id=${c.id}`, log);
       if (doc) {
         c.code = c.code || P.courseShortname(doc, c.id) || undefined;
@@ -177,12 +181,6 @@
         log.add(`course ${c.id}: ${found.length} assignments, shortname ${c.code || "?"}`);
         assignments.push(...found);
       } else warnings.push(`Assignments for ${c.name} didn't load.`);
-      const report = await getPage(`/grade/report/user/index.php?id=${c.id}`, log);
-      if (report) {
-        const found = P.userGrades(report, c.id);
-        log.add(`course ${c.id}: ${found.length} grade items`);
-        grades.push(...found);
-      }
     }
 
     // Open the assignment page only where the list left something out (submitted time,
@@ -225,6 +223,7 @@
           unavailable: Boolean(a.unavailable),
         })),
         grades,
+        materials,
         ics,
       },
       warnings,
