@@ -1,7 +1,8 @@
 "use client";
 
+import { useSync } from "@/components/sync/sync-provider";
 import Link from "next/link";
-import { CalendarClock, CheckCircle2, CircleDashed, Download, KeyRound, Link2, LogIn, Puzzle, RefreshCw, ShieldAlert, Unplug } from "lucide-react";
+import { CalendarClock, CheckCircle2, CircleDashed, Download, ExternalLink, KeyRound, Link2, LogIn, Puzzle, RefreshCw, ShieldAlert, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { FormDialog, SubmitButton, TextField, useFormAction } from "@/components/forms";
@@ -72,13 +73,20 @@ function DisconnectButton({ provider, purgeLabel }: { provider: string; purgeLab
 }
 
 function SyncButton({ provider }: { provider: string }) {
+  const { syncLms } = useSync();
   const { onSubmit, pending } = useFormAction(syncNow);
   return (
-    <form onSubmit={onSubmit}>
+    <form onSubmit={onSubmit} className="flex flex-wrap gap-2">
       <input type="hidden" name="provider" value={provider} />
       <Button type="submit" variant="outline" size="sm" disabled={pending}>
         <RefreshCw className={cn(pending && "animate-spin")} /> Sync now
       </Button>
+      {/* The extension syncs the LMS from an LMS tab, so open one. */}
+      {provider === "lms" ? (
+        <Button type="button" variant="outline" size="sm" onClick={syncLms}>
+          <ExternalLink /> Sync LMS
+        </Button>
+      ) : null}
     </form>
   );
 }

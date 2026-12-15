@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { ExternalLink, RefreshCw } from "lucide-react";
+import manifest from "../../../extension/manifest.json";
 import { Button } from "@/components/ui/button";
 import { freshness } from "@/domain/freshness";
 import { cn } from "@/lib/utils";
@@ -13,7 +15,8 @@ const DOT: Record<string, string> = { never: "bg-muted-foreground/40", fresh: "b
 
 /** "Sync now" with each source's last successful sync, ticking every minute. */
 export function SyncNowBar({ sources }: { sources: SourceState[] }) {
-  const { busy, syncNow } = useSync();
+  const { busy, syncNow, syncLms, extensionVersion } = useSync();
+  const outdated = extensionVersion != null && olderThan(extensionVersion, manifest.version);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -24,6 +27,10 @@ export function SyncNowBar({ sources }: { sources: SourceState[] }) {
       <Button size="sm" onClick={syncNow} disabled={busy} aria-busy={busy}>
         <RefreshCw className={cn("size-3.5", busy && "animate-spin")} aria-hidden="true" />
         {busy ? "Syncing…" : "Sync now"}
+      </Button>
+      <Button size="sm" variant="outline" onClick={syncLms} title="Opens the LMS in a tab; the Orbit extension syncs it from there">
+        <ExternalLink className="size-3.5" aria-hidden="true" />
+        Sync LMS
       </Button>
       {sources.length === 0 ? (
         <span className="text-muted-foreground">Connect Qalam or the LMS in Integrations to sync your records.</span>
@@ -42,6 +49,23 @@ export function SyncNowBar({ sources }: { sources: SourceState[] }) {
           );
         })
       )}
+      {outdated ? (
+        <Link href="/integrations/extension" className="font-medium text-warning hover:underline">
+          Update the Orbit extension ({extensionVersion} → {manifest.version})
+        </Link>
+      ) : null}
     </div>
   );
+}
+
+/** "1.2.0" < "1.4.0" */
+export function olderThan(a: string, b: string): boolean {
+  const pa = a.split(".").map(Number);
+  const pb = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x !== y) return x < y;
+  }
+  return false;
 }

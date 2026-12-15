@@ -18,8 +18,10 @@
   };
   // Tell Orbit the extension is here, so its "Sync now" can also sync the LMS.
   document.documentElement.setAttribute("data-orbit-extension", ext.runtime.getManifest().version);
-  window.addEventListener("orbit-extension-sync", () => {
-    ext.runtime.sendMessage({ type: "orbit:sync" }).catch(() => {});
+  // detail.foreground: Orbit's "Sync LMS" button, which opens (or shows) the LMS tab.
+  window.addEventListener("orbit-extension-sync", (e) => {
+    const foreground = Boolean(e && e.detail && e.detail.foreground);
+    ext.runtime.sendMessage({ type: "orbit:sync", foreground }).catch(() => {});
   });
   ext.runtime.onMessage.addListener((msg) => {
     if (msg && msg.type === "orbit:synced") window.dispatchEvent(new CustomEvent("orbit-extension-synced"));
