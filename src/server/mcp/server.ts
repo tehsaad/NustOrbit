@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { log } from "@/server/log";
 import { MCP_PLAN_SCOPE } from "@/server/oauth/config";
-import { addReminder, addTask, alertsText, classPostsText, assignmentsText, attendanceText, completeTask, consentBlock, courseInfoText, examsText, feesText, gpaText, marksText, noticesText, overviewText, tasksText, timetableText, whatsNewText } from "./tools";
+import { addReminder, addTask, alertsText, classPostsText, assignmentsText, attendanceText, completeTask, consentBlock, courseInfoText, examsText, feesText, gpaText, marksText, materialText, noticesText, notificationsText, overviewText, syncStatusText, tasksText, timetableText, whatsNewText } from "./tools";
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 const PLANNING = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
@@ -31,16 +31,16 @@ async function answer(tool: string, userId: string, read: () => Promise<string>)
 export function createOrbitMcpServer(userId: string, scopes: string[] = []): McpServer {
   const canPlan = scopes.includes(MCP_PLAN_SCOPE);
   const server = new McpServer(
-    { name: "orbit", title: "Orbit", version: "1.0.0" },
+    { name: "orbit", title: "Orbit", version: "1.1.0" },
     {
       instructions:
-        "Orbit holds one NUST student's own academic records, copied from Qalam and the LMS: courses, timetable (with make-up and cancelled classes Qalam announced), attendance, marks with Qalam weights and class averages, official course weightages and outlines, Qalam notices, fee invoices, assignments, quizzes and exams, GPA, plus their own tasks, reminders and study streak. Times are in the student's timezone. Marks and GPA are as their teachers published them; the transcript is official. Orbit never predicts quizzes or marks; only report dates it lists. For a scheduled check-in or a proactive message (Claude Duet, a scheduled task), call get_alerts and message the student only when it lists something. add_task, complete_task and add_reminder change only the student's own Orbit tasks and reminders.",
+        "Orbit holds one NUST student's own academic records, copied from Qalam and the LMS: courses, timetable (with make-up and cancelled classes Qalam announced), attendance, marks with Qalam weights and class averages, official course weightages and outlines, Qalam notices, fee invoices, LMS submissions for the student's own section (with Opens and Due times and the LMS's submitted/to-do status), new LMS course material, quizzes and exams, GPA, the notification bell, when Qalam and the LMS last synced, plus their own tasks, reminders and study streak. Times are in the student's timezone. Marks and attendance come only from Qalam; the LMS gives submissions, deadlines and material. Marks and GPA are as their teachers published them; the transcript is official. An LMS item whose status Orbit hasn't read yet is \"due date passed\", not overdue: don't tell the student they missed it. If records look out of date, check get_sync_status. Orbit never predicts quizzes or marks; only report dates it lists. For a scheduled check-in or a proactive message (Claude Duet, a scheduled task), call get_alerts and message the student only when it lists something. add_task, complete_task and add_reminder change only the student's own Orbit tasks and reminders.",
     },
   );
 
   server.registerTool(
     "get_overview",
-    { title: "Today at a glance", description: "Today's date, the next unsubmitted deadline, today's classes with rooms, and counts of assignments due in 7 days, overdue ones and unseen updates. Start here for questions like \"what's on today?\".", inputSchema: z.object({}), annotations: READ_ONLY },
+    { title: "Today at a glance", description: "Today's date, the next unsubmitted deadline, today's classes with rooms, counts of assignments due in 7 days, overdue ones and unseen updates, and when Qalam and the LMS last synced. Start here for questions like \"what's on today?\".", inputSchema: z.object({}), annotations: READ_ONLY },
     async () => answer("get_overview", userId, () => overviewText(userId)),
   );
 
@@ -48,9 +48,10 @@ export function createOrbitMcpServer(userId: string, scopes: string[] = []): Mcp
     "list_assignments",
     {
       title: "Assignments",
-      description: "Assignments from the LMS with course, due date, submission status and marks if graded. Use for \"what do I still have to submit?\", \"what's overdue?\" or \"what did I hand in?\".",
+      description:
+        "LMS submissions for the student's own section only (other sections' submission links are left out), with course, when submissions open, due date and the LMS's own status (submitted, to do, or not checked yet). Past-due items the LMS says are not submitted are \"overdue\"; past-due items whose status isn't known yet are \"due date passed\". Use for \"what do I still have to submit?\", \"what's overdue?\" or \"what did I hand in?\".",
       inputSchema: z.object({
-        filter: z.enum(["pending", "overdue", "submitted", "all"]).optional().describe('"pending" (default): not submitted yet. "overdue": past due and not submitted. "submitted": submitted or graded. "all".'),
+        filter: z.enum(["pending", "overdue", "submitted", "all"]).optional().describe('"pending" (default): not submitted yet. "overdue": past due and the LMS says not submitted. "submitted": submitted or graded. "all".'),
         limit: z.number().int().min(1).max(50).optional().describe("How many to list, soonest due first. Default 10."),
         detail,
       }),
@@ -63,7 +64,8 @@ export function createOrbitMcpServer(userId: string, scopes: string[] = []): Mcp
     "get_marks",
     {
       title: "Marks and class averages",
-      description: "Per course: the student's weighted percentage so far, how much of the course is graded, and the class average on the same assessments. With detail \"full\", every assessment's marks, weight and class average. Use for \"how am I doing in CS-212?\" or comparing with the class.",
+      description:
+        "Per course, from Qalam only: the student's weighted percentage so far (from each item's weight, or Qalam's category weights split evenly over a category's items), the share of the course graded and points earned, the class average on the same graded share, what's still to be graded and the most still possible. With detail \"full\", every assessment's marks, weight and class average. Use for \"how am I doing in CS-212?\" or comparing with the class.",
       inputSchema: z.object({ course, detail }),
       annotations: READ_ONLY,
     },
@@ -96,8 +98,11 @@ export function createOrbitMcpServer(userId: string, scopes: string[] = []): Mcp
     "whats_new",
     {
       title: "Recent updates",
-      description: "The latest new marks (with weightage and class average), changed marks, official grades and newly posted assignments, newest first, marking which the student hasn't seen in Orbit yet.",
-      inputSchema: z.object({ limit: z.number().int().min(1).max(50).optional().describe("How many updates. Default 10.") }),
+      description: "The latest updates Orbit found in a sync, newest first, marking which the student hasn't seen: new and changed marks (with weightage and class average), official grades, new assignments, new LMS material, Qalam notices, class changes, fee invoices and class representative posts.",
+      inputSchema: z.object({
+        limit: z.number().int().min(1).max(50).optional().describe("How many updates. Default 10."),
+        kind: z.enum(["marks", "assignments", "material", "notices", "classes", "fees", "posts"]).optional().describe("Only one kind of update. Leave out for all."),
+      }),
       annotations: READ_ONLY,
     },
     async (a) => answer("whats_new", userId, () => whatsNewText(userId, a)),
@@ -119,7 +124,7 @@ export function createOrbitMcpServer(userId: string, scopes: string[] = []): Mcp
     {
       title: "What needs attention now",
       description:
-        "Everything the student should be told about soon: quizzes and exams, unsubmitted deadlines, their reminders and tasks in the next N hours (default 48), plus overdue work, unseen new marks and a streak about to break. Built for scheduled check-ins (Claude Duet, scheduled tasks): if it says nothing needs attention, don't message the student.",
+        "Everything the student should be told about soon: quizzes and exams, unsubmitted deadlines, LMS submissions that open soon, their reminders and tasks in the next N hours (default 48), plus overdue work, unseen new marks and a streak about to break. Built for scheduled check-ins (Claude Duet, scheduled tasks): if it says nothing needs attention, don't message the student.",
       inputSchema: z.object({ hours: z.number().int().min(1).max(168).optional().describe("Look-ahead window in hours. Default 48.") }),
       annotations: READ_ONLY,
     },
@@ -191,6 +196,42 @@ export function createOrbitMcpServer(userId: string, scopes: string[] = []): Mcp
       annotations: READ_ONLY,
     },
     async (a) => answer("list_tasks", userId, () => tasksText(userId, a)),
+  );
+
+  server.registerTool(
+    "get_new_material",
+    {
+      title: "New LMS material",
+      description: "Lecture slides, files, folders and links teachers newly added on the LMS for the student's courses (their own section's), newest first, with links. Use for \"did the teacher upload the slides?\" or \"anything new on the LMS for CS-110?\".",
+      inputSchema: z.object({ course, days: z.number().int().min(1).max(120).optional().describe("How many days back. Default 14.") }),
+      annotations: READ_ONLY,
+    },
+    async (a) => answer("get_new_material", userId, () => materialText(userId, a)),
+  );
+
+  server.registerTool(
+    "get_notifications",
+    {
+      title: "Notification bell",
+      description: "What Orbit's notification bell shows: deadlines due within a day and quizzes or exams within three days, then recent updates (marks, assignments, material, notices, class changes) with which ones are unseen.",
+      inputSchema: z.object({
+        unseenOnly: z.boolean().optional().describe("Only updates the student hasn't seen. Default false."),
+        limit: z.number().int().min(1).max(25).optional().describe("How many updates. Default 15."),
+      }),
+      annotations: READ_ONLY,
+    },
+    async (a) => answer("get_notifications", userId, () => notificationsText(userId, a)),
+  );
+
+  server.registerTool(
+    "get_sync_status",
+    {
+      title: "Sync status",
+      description: "When Qalam and the LMS last synced into Orbit, whether a connection needs attention, and how syncing works. Use when records look out of date, or for \"is Orbit up to date?\".",
+      inputSchema: z.object({}),
+      annotations: READ_ONLY,
+    },
+    async () => answer("get_sync_status", userId, () => syncStatusText(userId)),
   );
 
   const when = z.string().max(40);
