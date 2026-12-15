@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { exchangeCode, issueAuthorizationCode, registerClient, validateAuthorizeRequest } from "@/server/oauth/core";
-import { assignmentsText, attendanceText, DEFAULT_CHARS, gpaText, marksText, overviewText, timetableText, whatsNewText } from "@/server/mcp/tools";
+import { alertsText, assignmentsText, attendanceText, DEFAULT_CHARS, gpaText, marksText, materialText, notificationsText, overviewText, syncStatusText, timetableText, whatsNewText } from "@/server/mcp/tools";
 import { POST, OPTIONS } from "@/app/api/mcp/route";
 import { GET as protectedResource } from "@/app/api/oauth/discovery/protected-resource/route";
 import { GET as authServer } from "@/app/api/oauth/discovery/authorization-server/route";
@@ -84,14 +84,14 @@ describe("MCP endpoint", () => {
     expect((await OPTIONS()).status).toBe(204);
   });
 
-  it("lists fourteen read-only tools and three planning tools", async () => {
+  it("lists seventeen read-only tools and three planning tools", async () => {
     const token = await tokenFor(await makeUser("mcp-list"));
     const { res, json } = await rpc(token, "tools/list");
     expect(res.status).toBe(200);
     const tools = json.result.tools as { name: string; annotations?: { readOnlyHint?: boolean } }[];
     const read = tools.filter((t) => t.annotations?.readOnlyHint === true).map((t) => t.name).sort();
     const plan = tools.filter((t) => t.annotations?.readOnlyHint === false).map((t) => t.name).sort();
-    expect(read).toEqual(["get_alerts", "get_attendance", "get_class_posts", "get_course_info", "get_exams", "get_fees", "get_gpa", "get_marks", "get_notices", "get_overview", "get_timetable", "list_assignments", "list_tasks", "whats_new"]);
+    expect(read).toEqual(["get_alerts", "get_attendance", "get_class_posts", "get_course_info", "get_exams", "get_fees", "get_gpa", "get_marks", "get_new_material", "get_notices", "get_notifications", "get_overview", "get_sync_status", "get_timetable", "list_assignments", "list_tasks", "whats_new"]);
     expect(plan).toEqual(["add_reminder", "add_task", "complete_task"]);
   });
 
@@ -178,7 +178,7 @@ describe("MCP tool answers", () => {
     expect(await assignmentsText(userId, { filter: "submitted" })).toContain("LMS: graded; marks 9/10");
 
     const marks = await marksText(userId, {});
-    expect(marks).toBe("CS-212 Data Structures carol: you 64.0% weighted on 50% of the course graded; class average 68.0% vs your 64.0% on the same 2 assessments.");
+    expect(marks).toBe("CS-212 Data Structures carol: you 64.0% weighted on 50% of the course graded; class average 68.0% vs your 64.0% on the same 2 assessments; 50% still to be graded, at most 82% possible.");
     expect(await marksText(userId, { course: "cs-212", detail: "full" })).toContain("  - Quiz 1: 8/10 (80.0%), weight 10%, class avg 6");
     expect(await marksText(userId, { course: "MATH" })).toBe('No course matches "MATH".');
 
@@ -194,6 +194,54 @@ describe("MCP tool answers", () => {
     expect(gpa).toContain("Fall 2026: SGPA 3.50 over 4 credit hours.");
     expect(gpa).toContain("CGPA: 3.50 over 4 credit hours.");
     expect(gpa).toContain("the official CGPA is the one on the transcript");
+  });
+
+  it("cover LMS sections, Opens times, unknown status, material, the bell, sync status and Qalam category weights", async () => {
+    const userId = await makeUser("mcp-new", {});
+    const c = await db.course.create({ data: { userId, name: "Fundamentals of Programming", code: "CS-110", source: "QALAM" } });
+    const day = 86400_000;
+    await db.assignment.create({ data: { userId, courseId: c.id, title: "Lab 3 submission link for section D", section: "D", opensAt: new Date(Date.now() + 3600_000), dueAt: new Date(Date.now() + 10 * 3600_000), universityStatus: "NOT_SUBMITTED", source: "LMS", externalId: "a1" } });
+    await db.assignment.create({ data: { userId, courseId: c.id, title: "Lab 1", dueAt: new Date(Date.now() - day), universityStatus: "UNKNOWN", source: "LMS", externalId: "a2" } });
+    await db.assignment.create({ data: { userId, courseId: c.id, title: "Lab 2", dueAt: new Date(Date.now() - day), universityStatus: "NOT_SUBMITTED", source: "LMS", externalId: "a3" } });
+    await db.assignment.create({ data: { userId, courseId: c.id, title: "Lab 0", dueAt: new Date(Date.now() - 2 * day), universityStatus: "SUBMITTED", source: "LMS", externalId: "a4" } });
+    const list = await assignmentsText(userId, { filter: "all" });
+    expect(list).toMatch(/Lab 3 submission link for section D \(CS-110\): opens .*; due .*; LMS: not submitted; not open yet; for section D/);
+    expect(list).toMatch(/Lab 1 \(CS-110\): due .*; LMS: LMS status not checked yet; due date passed/);
+    expect(list).toMatch(/Lab 2 \(CS-110\): due .*; LMS: not submitted; overdue/);
+    expect(list).toMatch(/Lab 0 \(CS-110\): due .*; LMS: submitted$/m);
+    const overdue = await assignmentsText(userId, { filter: "overdue" });
+    expect(overdue).toContain("Lab 2");
+    expect(overdue).not.toContain("Lab 1");
+    expect(await alertsText(userId, { hours: 24 })).toMatch(/Deadline: Lab 3 submission link for section D \(CS-110\) due .*, not submitted yet \(submissions open .*\)\./);
+    expect(await alertsText(userId, { hours: 1 })).toMatch(/Submission opens: Lab 3 submission link for section D \(CS-110\) opens .*, due /);
+
+    // Qalam gradebook: items carry no weights, categories do (Quiz 10%: 2 items, one graded).
+    await db.assessment.create({ data: { userId, courseId: c.id, title: "Quiz 1", categoryName: "Quiz", categoryWeightPct: 10, obtainedMarks: 8, maxMarks: 10, classAverage: 6, source: "QALAM", externalId: "q1" } });
+    await db.assessment.create({ data: { userId, courseId: c.id, title: "Quiz 2", categoryName: "Quiz", categoryWeightPct: 10, maxMarks: 10, source: "QALAM", externalId: "q2" } });
+    await db.assessment.create({ data: { userId, courseId: c.id, title: "Final", categoryName: "Final", categoryWeightPct: 90, maxMarks: 100, source: "QALAM", externalId: "f" } });
+    const marks = await marksText(userId, { course: "CS-110" });
+    expect(marks).toMatch(/^CS-110 Fundamentals of Programming: you 80\.0% weighted by Qalam's category weights on the 5% of the course graded \(4 of 5 points\); class average 60\.0% on the same graded share/);
+
+    await db.activityEvent.create({ data: { userId, kind: "NEW_MATERIAL", source: "LMS", courseId: c.id, entityKey: "LMS:material:9", title: "CS-110: Lec-23 (PDF) added on the LMS", url: "https://lms.nust.edu.pk/mod/resource/view.php?id=9" } });
+    await db.activityEvent.create({ data: { userId, kind: "NEW_NOTICE", source: "QALAM", entityKey: "n1", title: "Quiz on Monday", seenAt: new Date() } });
+    expect(await materialText(userId, { course: "cs-110" })).toMatch(/\(unseen\): CS-110: Lec-23 \(PDF\) added on the LMS \(https:\/\/lms\.nust\.edu\.pk\/mod\/resource\/view\.php\?id=9\)/);
+    expect(await materialText(userId, { course: "MATH" })).toBe('No course matches "MATH".');
+    const onlyMaterial = await whatsNewText(userId, { kind: "material" });
+    expect(onlyMaterial).toContain("Lec-23");
+    expect(onlyMaterial).not.toContain("Quiz on Monday");
+
+    const bell = await notificationsText(userId, {});
+    expect(bell).toContain("1 unseen update.");
+    expect(bell).toMatch(/Coming up:\n- Due in \d+h: Lab 3 submission link for section D/);
+    expect(await notificationsText(userId, { unseenOnly: true })).not.toContain("Quiz on Monday");
+
+    expect(await syncStatusText(userId)).toContain("aren't connected to Orbit yet");
+    await db.integrationConnection.create({ data: { userId, provider: "qalam", status: "CONNECTED", lastSuccessAt: new Date(Date.now() - 20 * 60_000) } });
+    await db.integrationConnection.create({ data: { userId, provider: "lms", status: "CONNECTED", config: { method: "extension" }, lastSuccessAt: null } });
+    const sync = await syncStatusText(userId);
+    expect(sync).toMatch(/- Qalam: synced 20m ago \(.*\)\./);
+    expect(sync).toContain("- LMS: never synced; via the Orbit browser extension.");
+    expect(await overviewText(userId)).toMatch(/Last synced: Qalam: synced 20m ago .* LMS: never synced/);
   });
 
   it("stay within about 1,500 tokens by default, even for a long history", async () => {

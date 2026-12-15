@@ -5,16 +5,19 @@ import { getOverview } from "@/server/queries/overview";
 import { coursesWithStats } from "@/server/queries/courses";
 import { classOccurrences } from "@/server/queries/schedule";
 import { loadGpa } from "@/server/queries/gpa";
-import { categoryBreakdown, classComparison, computeStanding } from "@/domain/grades";
+import { categoryBreakdown, classComparison, computeStanding, standingFromCategories } from "@/domain/grades";
 import { attendanceOutlook } from "@/domain/attendance";
 import { isConfirmedSubmitted, isOverdue, matchesFilter , overdueWhere } from "@/domain/deadlines";
 import { dayBounds, weekBounds, zonedWallTime } from "@/domain/time";
 import { daysUntil } from "@/domain/alerts";
 import { progressFor } from "@/server/queries/productivity";
-import { NOTIFY_KINDS } from "@/domain/activity";
+import { NOTIFY_KINDS, type ActivityKind } from "@/domain/activity";
 import { pct } from "@/lib/format";
 import { upcomingClassPosts } from "@/server/class-hub";
 import { KIND_LABEL, courseText, postWhen, type PostKind } from "@/domain/class-hub";
+import { freshness } from "@/domain/freshness";
+import { bellFor } from "@/server/queries/notifications";
+import { extensionOnly } from "@/server/integrations/providers/lms";
 
 /**
  * The connector's answers, as short plain text. Each function takes the user
@@ -59,7 +62,33 @@ const fmt = (d: Date, tz: string, o: Intl.DateTimeFormatOptions) => new Intl.Dat
 const hm = (d: Date, tz: string) => fmt(d, tz, { hour: "2-digit", minute: "2-digit", hour12: false });
 const when = (d: Date, tz: string) => fmt(d, tz, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 const short = (c: { code: string | null; name: string } | null | undefined) => (c ? (c.code ?? c.name) : "no course");
-const UNI: Record<string, string> = { UNKNOWN: "status unknown", NOT_SUBMITTED: "not submitted", SUBMITTED: "submitted", GRADED: "graded" };
+const UNI: Record<string, string> = { UNKNOWN: "LMS status not checked yet", NOT_SUBMITTED: "not submitted", SUBMITTED: "submitted", GRADED: "graded" };
+
+/**
+ * Where a deadline stands, as the Assignments page shows it. An LMS item whose
+ * status Orbit hasn't read yet is never called overdue: its due date has passed,
+ * that's all Orbit knows.
+ */
+function dueState(a: Parameters<typeof isOverdue>[0] & { opensAt?: Date | null }, now: Date): "not open yet" | "overdue" | "due date passed" | null {
+  if (isConfirmedSubmitted(a)) return null;
+  if (a.opensAt && a.opensAt > now) return "not open yet";
+  if (isOverdue(a, now)) return "overdue";
+  if (a.dueAt && a.dueAt < now) return "due date passed";
+  return null;
+}
+
+const SOURCE_NAME: Record<string, string> = { qalam: "Qalam", lms: "LMS" };
+
+/** One line per Qalam/LMS connection: when it last synced successfully and whether it is healthy. */
+async function syncLines(userId: string, now: Date, tz: string): Promise<string[]> {
+  const conns = await db.integrationConnection.findMany({ where: { userId, provider: { in: ["qalam", "lms"] }, status: { not: "DISCONNECTED" } }, orderBy: { provider: "desc" } });
+  return conns.map((c) => {
+    const f = freshness(c.lastSuccessAt, now);
+    const problem = c.status === "NEEDS_REAUTH" ? "needs reconnecting in Orbit's Integrations" : c.status === "ERROR" ? "the last sync failed" : c.status === "PAUSED" ? "syncing is paused" : null;
+    const at = c.lastSuccessAt ? ` (${when(c.lastSuccessAt, tz)})` : "";
+    return `${SOURCE_NAME[c.provider] ?? c.provider}: ${f.label.replace(/^Synced/, "synced").replace(/^Never synced/, "never synced")}${at}${problem ? `; ${problem}` : ""}${extensionOnly(c) ? "; via the Orbit browser extension" : ""}.`;
+  });
+}
 
 function courseFilter(course?: string) {
   const q = course?.trim();
@@ -82,6 +111,8 @@ export async function overviewText(userId: string, now = new Date()): Promise<st
     ...o.classesToday.map((c) => `- ${hm(c.startsAt, tz)}–${hm(c.endsAt, tz)} ${c.title}${c.room ? `, ${c.room}` : ""}${c.status !== "SCHEDULED" ? ` (${c.status.toLowerCase()})` : ""}`),
     `Due in the next 7 days: ${due7}. Overdue: ${o.overdueCount}. Unseen updates (new marks or assignments): ${unseen}.`,
   ];
+  const sync = await syncLines(userId, now, tz);
+  if (sync.length) lines.push(`Last synced: ${sync.join(" ")}`);
   return fit(lines, DEFAULT_CHARS);
 }
 
@@ -97,10 +128,16 @@ export async function assignmentsText(userId: string, args: { filter?: Assignmen
   if (list.length === 0) return `No ${filter === "all" ? "" : `${filter} `}assignments.`;
   const shown = list.slice(0, limit);
   const lines = [
-    `${list.length} ${filter} assignment${list.length === 1 ? "" : "s"}${list.length > shown.length ? `, showing ${shown.length}` : ""} (times in ${tz}):`,
+    `${list.length} ${filter} assignment${list.length === 1 ? "" : "s"}${list.length > shown.length ? `, showing ${shown.length}` : ""} (times in ${tz}; LMS items are only the student's own section's):`,
     ...shown.map((a) => {
-      const bits = [a.dueAt ? `due ${when(a.dueAt, tz)}` : "no due date", `LMS: ${UNI[a.universityStatus]}`];
-      if (isOverdue(a, now)) bits.push("overdue");
+      const bits = [
+        ...(a.opensAt ? [`opens ${when(a.opensAt, tz)}`] : []),
+        a.dueAt ? `due ${when(a.dueAt, tz)}` : "no due date",
+        a.source === "LMS" ? `LMS: ${UNI[a.universityStatus]}` : `status: ${a.universityStatus === "UNKNOWN" ? "not from a university source" : UNI[a.universityStatus]}`,
+      ];
+      const state = dueState(a, now);
+      if (state) bits.push(state);
+      if (a.section) bits.push(`for section ${a.section.replace(/,/g, ", ")}`);
       if (a.obtainedMarks != null) bits.push(`marks ${a.obtainedMarks}${a.maxMarks ? `/${a.maxMarks}` : ""}`);
       if (args.detail === "full" && a.weightPct != null) bits.push(`${a.weightPct}% of course`);
       return `- ${a.title} (${short(a.course)}): ${bits.join("; ")}`;
@@ -121,14 +158,25 @@ export async function marksText(userId: string, args: { course?: string; detail?
   for (const c of courses) {
     const s = computeStanding(c.assessments);
     const vs = classComparison(c.assessments);
-    const you = s.gradedCount ? `you ${pct(s.weightedPctSoFar ?? s.rawPct)} ${s.weightedPctSoFar != null ? "weighted" : "raw"} on ${s.gradedWeight}% of the course graded` : "no marks yet";
-    const cls = vs ? `class average ${pct(vs.classPct)} vs your ${pct(vs.youPct)} on the same ${vs.count} assessment${vs.count === 1 ? "" : "s"}` : "class average not published";
     const cats = categoryBreakdown(c.assessments);
-    const qalam =
-      s.weightedPctSoFar == null && cats?.estimatedPct != null
-        ? `; ${pct(cats.estimatedPct)} by Qalam's category weights on the ${cats.gradedShare}% graded (${cats.earnedPoints} of ${cats.gradedShare} points${cats.classEstimatedPct != null ? `, class ${pct(cats.classEstimatedPct)} on the same` : ""})`
-        : "";
-    lines.push(`${c.code ? `${c.code} ` : ""}${c.name}: ${you}; ${cls}${qalam}.`);
+    // Qalam items rarely carry weights of their own; its category weights do (as the marks card shows).
+    const w = standingFromCategories(s, cats);
+    const byCategory = w !== s && cats != null;
+    const graded = byCategory ? cats.rows.some((r) => r.graded > 0) : s.gradedCount > 0;
+    const you = !graded
+      ? "no marks yet"
+      : byCategory
+        ? `you ${pct(w.weightedPctSoFar)} weighted by Qalam's category weights on the ${w.gradedWeight}% of the course graded (${w.earnedPoints} of ${w.gradedWeight} points)`
+        : `you ${pct(s.weightedPctSoFar ?? s.rawPct)} ${s.weightedPctSoFar != null ? "weighted" : "raw"} on ${s.gradedWeight}% of the course graded`;
+    const cls = byCategory
+      ? cats.classEstimatedPct != null
+        ? `class average ${pct(cats.classEstimatedPct)} on the same graded share${cats.classPoints != null ? ` (${cats.classPoints} points)` : ""}`
+        : "class average not published for every graded category"
+      : vs
+        ? `class average ${pct(vs.classPct)} vs your ${pct(vs.youPct)} on the same ${vs.count} assessment${vs.count === 1 ? "" : "s"}`
+        : "class average not published";
+    const left = graded && w.remainingWeight > 0 ? `; ${w.remainingWeight}% still to be graded${w.maxAttainablePct != null ? `, at most ${w.maxAttainablePct}% possible` : ""}` : "";
+    lines.push(`${c.code ? `${c.code} ` : ""}${c.name}: ${you}; ${cls}${left}.`);
     if (cats) lines.push(`  Qalam weights: ${cats.rows.map((r) => `${r.name} ${r.weightPct != null ? `${r.weightPct}%` : "?"}${r.classPct != null ? ` (you ${pct(r.youPct)}, class ${pct(r.classPct)})` : r.youPct != null ? ` (you ${pct(r.youPct)})` : ""}`).join("; ")}`);
     if (args.detail === "full") {
       for (const a of c.assessments) {
@@ -180,11 +228,23 @@ export async function timetableText(userId: string, args: { day?: TimetableDay }
 }
 
 // 6. whats_new
-export async function whatsNewText(userId: string, args: { limit?: number }): Promise<string> {
+export type UpdateKind = "marks" | "assignments" | "material" | "notices" | "classes" | "fees" | "posts";
+const UPDATE_KINDS: Record<UpdateKind, ActivityKind[]> = {
+  marks: ["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED"],
+  assignments: ["NEW_ASSIGNMENT"],
+  material: ["NEW_MATERIAL"],
+  notices: ["NEW_NOTICE"],
+  classes: ["CLASS_CHANGED"],
+  fees: ["INVOICE_POSTED"],
+  posts: ["CLASS_POST"],
+};
+
+export async function whatsNewText(userId: string, args: { limit?: number; kind?: UpdateKind }): Promise<string> {
   const tz = (await getPrefs(userId)).timezone;
   const limit = Math.min(Math.max(args.limit ?? 10, 1), 50);
-  const events = await db.activityEvent.findMany({ where: { userId, kind: { in: [...NOTIFY_KINDS] } }, orderBy: { createdAt: "desc" }, take: limit });
-  if (events.length === 0) return "No new marks, grades or assignments yet.";
+  const kinds = args.kind ? UPDATE_KINDS[args.kind] : [...NOTIFY_KINDS];
+  const events = await db.activityEvent.findMany({ where: { userId, kind: { in: kinds } }, orderBy: { createdAt: "desc" }, take: limit });
+  if (events.length === 0) return args.kind ? `No ${args.kind} updates yet.` : "No new marks, grades, assignments, material or notices yet.";
   const lines = events.map((e) => `- ${when(e.createdAt, tz)}${e.seenAt ? "" : " (unseen)"}: ${e.title}${e.detail ? `. ${e.detail}` : ""}`);
   return fit([`Latest ${events.length} update${events.length === 1 ? "" : "s"}, newest first:`, ...lines], DEFAULT_CHARS);
 }
@@ -217,7 +277,7 @@ export async function alertsText(userId: string, args: { hours?: number }, now =
   const hours = Math.min(Math.max(args.hours ?? 48, 1), 168);
   const until = new Date(now.getTime() + hours * 3600_000);
   const today = dayBounds(now, tz);
-  const [exams, due, overdue, reminders, tasks, overdueTasks, unseen, progress, classChanges, unpaid, crNotices] = await Promise.all([
+  const [exams, due, overdue, reminders, tasks, overdueTasks, unseen, progress, classChanges, unpaid, crNotices, opening] = await Promise.all([
     db.calendarEvent.findMany({ where: { userId, kind: { in: ["QUIZ", "EXAM"] }, startsAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { startsAt: "asc" }, take: 20 }),
     db.assignment.findMany({ where: { userId, universityStatus: { notIn: ["SUBMITTED", "GRADED"] }, dueAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { dueAt: "asc" }, take: 20 }),
     db.assignment.count({ where: { userId, dueAt: { lt: now }, ...overdueWhere } }),
@@ -229,6 +289,7 @@ export async function alertsText(userId: string, args: { hours?: number }, now =
     db.classSession.findMany({ where: { userId, source: { in: ["QALAM", "CLASS_HUB"] }, startsAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { startsAt: "asc" }, take: 20 }),
     db.invoice.findMany({ where: { userId, state: "UNPAID", OR: [{ dueDate: null }, { dueDate: { lte: until } }] }, orderBy: { dueDate: "asc" }, take: 10 }),
     db.classPost.findMany({ where: { kind: "NOTICE", hiddenAt: null, createdAt: { gte: new Date(now.getTime() - 48 * 3600_000) }, hub: { members: { some: { userId } } } }, include: { hub: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 5 }),
+    db.assignment.findMany({ where: { userId, universityStatus: { notIn: ["SUBMITTED", "GRADED"] }, opensAt: { gt: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { opensAt: "asc" }, take: 10 }),
   ]);
   const lines = [`Alerts for the next ${hours} hours (now ${when(now, tz)}, ${tz}). Only dates Orbit actually has; nothing is predicted.`];
   for (const e of exams) lines.push(`- ${e.kind === "QUIZ" ? "Quiz" : "Exam"}: ${e.title} (${short(e.course)}) ${when(e.startsAt, tz)}, ${daysLabel(daysUntil(e.startsAt, now, tz))}.`);
@@ -236,12 +297,13 @@ export async function alertsText(userId: string, args: { hours?: number }, now =
     lines.push(`- ${c.status === "CANCELLED" ? "Cancelled class" : "Make-up/rescheduled class"}: ${c.title ?? short(c.course)} (${short(c.course)}) ${when(c.startsAt, tz)}${c.room ? `, ${c.room}` : ""}, ${c.source === "CLASS_HUB" ? "as the class representative posted" : "as a Qalam notice said"}.`);
   for (const n of crNotices) lines.push(`- Class representative notice in ${n.hub.name}: ${n.title}${n.body ? `. ${n.body.slice(0, 200)}` : ""} (posted ${when(n.createdAt, tz)}).`);
   for (const i of unpaid) lines.push(`- Unpaid ${i.category === "MESS" ? "mess" : "fee"} invoice ${i.challanId}${i.amount != null ? ` (Rs ${i.amount.toLocaleString("en-PK")})` : ""}${i.dueDate ? `, due ${fmt(i.dueDate, tz, { weekday: "short", day: "numeric", month: "short" })}${i.dueDate < now ? " (past due)" : ""}` : ""}.`);
-  for (const a of due) lines.push(`- Deadline: ${a.title} (${short(a.course)}) due ${when(a.dueAt!, tz)}, not submitted yet.`);
+  for (const a of due) lines.push(`- Deadline: ${a.title} (${short(a.course)}) due ${when(a.dueAt!, tz)}, ${a.universityStatus === "UNKNOWN" && a.source === "LMS" ? "LMS status not checked yet" : "not submitted yet"}${a.opensAt && a.opensAt > now ? ` (submissions open ${when(a.opensAt, tz)})` : ""}.`);
+  for (const a of opening) if (!due.some((d) => d.id === a.id)) lines.push(`- Submission opens: ${a.title} (${short(a.course)}) opens ${when(a.opensAt!, tz)}${a.dueAt ? `, due ${when(a.dueAt, tz)}` : ""}.`);
   for (const r of reminders) lines.push(`- Reminder${r.remindAt < now ? " (due now)" : ""}: ${r.title}${r.body ? `. ${r.body}` : ""}, ${when(r.remindAt < now ? now : r.remindAt, tz)}.`);
   for (const t of tasks) lines.push(`- Task: ${t.title}${t.course ? ` (${short(t.course)})` : ""} due ${when(t.dueAt!, tz)}.`);
   if (overdue) lines.push(`- ${overdue} assignment${overdue === 1 ? " is" : "s are"} overdue and not submitted.`);
   if (overdueTasks) lines.push(`- ${overdueTasks} task${overdueTasks === 1 ? " is" : "s are"} past due.`);
-  if (unseen) lines.push(`- ${unseen} new update${unseen === 1 ? "" : "s"} (marks, assignments, Qalam notices, class changes or class representative posts) the student hasn't seen (ask whats_new).`);
+  if (unseen) lines.push(`- ${unseen} new update${unseen === 1 ? "" : "s"} (marks, assignments, new LMS material, Qalam notices, class changes or class representative posts) the student hasn't seen (ask whats_new).`);
   const s = progress.streak;
   if (s.current && !s.today && now >= new Date(today.start.getTime() + 18 * 3600_000)) lines.push(`- Study streak of ${s.current} day${s.current === 1 ? "" : "s"} ends at midnight unless they finish a task or focus session today.`);
   if (lines.length === 1) lines.push("Nothing needs the student's attention in this window. Don't send a message.");
@@ -420,6 +482,51 @@ export async function classPostsText(userId: string, args: { days?: number }, no
         return `- [${p.hub.name}] ${KIND_LABEL[kind]}${course ? ` (${course})` : ""}: ${p.title}${whenLine ? `, ${whenLine}` : ""}${p.body ? `. ${p.body.slice(0, 300)}` : ""}`;
       }),
     ],
+    DEFAULT_CHARS,
+  );
+}
+
+// 18. get_sync_status — when Qalam and the LMS last synced
+export async function syncStatusText(userId: string, now = new Date()): Promise<string> {
+  const tz = (await getPrefs(userId)).timezone;
+  const lines = await syncLines(userId, now, tz);
+  if (lines.length === 0) return "Qalam and the LMS aren't connected to Orbit yet, so nothing has synced. The student connects them in Orbit under Integrations.";
+  return [
+    `Sync status (now ${when(now, tz)}, ${tz}):`,
+    ...lines.map((l) => `- ${l}`),
+    "Orbit syncs Qalam about every hour and whenever the student opens Orbit, if the last sync is over 15 minutes old. The LMS syncs through the browser extension while an LMS tab is open. Sync now on Orbit's home page syncs both. Marks and attendance are only as fresh as the Qalam sync.",
+  ].join("\n");
+}
+
+// 19. get_notifications — the notification bell
+export async function notificationsText(userId: string, args: { limit?: number; unseenOnly?: boolean }, now = new Date()): Promise<string> {
+  const limit = Math.min(Math.max(args.limit ?? 15, 1), 25);
+  const { tz, items } = await bellFor(userId, now);
+  const upcoming = items.filter((i) => i.upcoming);
+  const updates = items.filter((i) => !i.upcoming && (!args.unseenOnly || !i.seen)).slice(0, limit);
+  if (upcoming.length === 0 && updates.length === 0) return args.unseenOnly ? "No unseen notifications in Orbit's bell." : "Orbit's notification bell is empty.";
+  const unseen = items.filter((i) => !i.upcoming && !i.seen).length;
+  const lines = [`Orbit's notification bell (times in ${tz}). ${unseen} unseen update${unseen === 1 ? "" : "s"}.`];
+  if (upcoming.length) lines.push("Coming up:", ...upcoming.map((i) => `- ${i.title}${i.detail ? ` (${i.detail})` : ""}, ${when(new Date(i.at), tz)}`));
+  if (updates.length) lines.push(args.unseenOnly ? "Unseen updates, newest first:" : "Updates, newest first:", ...updates.map((i) => `- ${when(new Date(i.at), tz)}${i.seen ? "" : " (unseen)"}: ${i.title}${i.detail ? `. ${i.detail}` : ""}`));
+  return fit(lines, DEFAULT_CHARS);
+}
+
+// 20. get_new_material — lecture slides, files and links newly added on the LMS
+export async function materialText(userId: string, args: { course?: string; days?: number }, now = new Date()): Promise<string> {
+  const tz = (await getPrefs(userId)).timezone;
+  const days = Math.min(Math.max(args.days ?? 14, 1), 120);
+  const courses = args.course ? await db.course.findMany({ where: { userId, ...courseFilter(args.course) }, select: { id: true } }) : null;
+  if (courses && courses.length === 0) return `No course matches "${args.course}".`;
+  const events = await db.activityEvent.findMany({
+    where: { userId, kind: "NEW_MATERIAL", createdAt: { gte: new Date(now.getTime() - days * 86400_000) }, ...(courses ? { courseId: { in: courses.map((c) => c.id) } } : {}) },
+    orderBy: { createdAt: "desc" },
+    take: 40,
+  });
+  if (events.length === 0)
+    return `No new LMS material${args.course ? ` for "${args.course}"` : ""} in the last ${days} days. Orbit notices material added after the extension's first LMS sync; what was already there then isn't listed.`;
+  return fit(
+    [`${events.length} new LMS material update${events.length === 1 ? "" : "s"} in the last ${days} days, newest first (only the student's own section's):`, ...events.map((e) => `- ${when(e.createdAt, tz)}${e.seenAt ? "" : " (unseen)"}: ${e.title}${e.detail ? `. ${e.detail}` : ""}${e.url ? ` (${e.url})` : ""}`)],
     DEFAULT_CHARS,
   );
 }
