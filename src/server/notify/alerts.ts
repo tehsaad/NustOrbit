@@ -1,3 +1,4 @@
+import { overdueWhere } from "@/domain/deadlines";
 import "server-only";
 import { db } from "@/server/db";
 import { log } from "@/server/log";
@@ -41,7 +42,7 @@ export async function weekAhead(userId: string, now: Date) {
     db.assignment.findMany({ where: { userId, universityStatus: { notIn: ["SUBMITTED", "GRADED"] }, dueAt: { gte: now, lte: end } }, select: { title: true, dueAt: true }, orderBy: { dueAt: "asc" } }),
     db.calendarEvent.findMany({ where: { userId, kind: { in: ["QUIZ", "EXAM"] }, startsAt: { gte: now, lte: end } }, select: { title: true, kind: true, startsAt: true }, orderBy: { startsAt: "asc" } }),
     db.task.findMany({ where: { userId, status: { not: "DONE" }, dueAt: { gte: now, lte: end } }, select: { title: true, dueAt: true }, orderBy: { dueAt: "asc" } }),
-    db.assignment.count({ where: { userId, universityStatus: { notIn: ["SUBMITTED", "GRADED"] }, dueAt: { lt: now }, personalStatus: { not: "DONE" } } }),
+    db.assignment.count({ where: { userId, dueAt: { lt: now }, ...overdueWhere } }),
   ]);
   return { assignments, exams, tasks, overdue };
 }

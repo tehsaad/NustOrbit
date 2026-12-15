@@ -4,7 +4,7 @@ import { ClipboardList, ExternalLink } from "lucide-react";
 import { requireUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { getTimezone } from "@/server/prefs";
-import { dueBucket, matchesFilter, type AssignmentFilter } from "@/domain/deadlines";
+import { dueBucket, isOverdue, matchesFilter, type AssignmentFilter } from "@/domain/deadlines";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { SourceBadge, SuggestedBadge } from "@/components/source-badge";
@@ -69,6 +69,8 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
           {list.map((a) => {
             const bucket = dueBucket(a.dueAt, now, tz);
             const confirmed = a.universityStatus === "SUBMITTED" || a.universityStatus === "GRADED";
+            const overdue = isOverdue(a, now);
+            const passed = !confirmed && !overdue && bucket === "overdue";
             return (
               <li key={a.id} className={cn("rounded-2xl border bg-card p-4", a.suggested && "border-dashed border-amber-500/50")}>
                 <div className="flex flex-wrap items-start gap-2">
@@ -86,8 +88,8 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
                   <div className="text-right text-sm">
                     {a.dueAt ? (
                       <>
-                        <p className={cn("font-medium", !confirmed && bucket === "overdue" && "text-destructive", !confirmed && bucket === "today" && "text-warning")}>
-                          {a.opensAt && a.opensAt > now ? <Countdown to={a.opensAt.toISOString()} prefix="opens in " /> : !confirmed && bucket === "overdue" ? "Overdue" : <Countdown to={a.dueAt.toISOString()} prefix="due in " />}
+                        <p className={cn("font-medium", overdue && "text-destructive", passed && "text-muted-foreground", !confirmed && bucket === "today" && "text-warning")}>
+                          {a.opensAt && a.opensAt > now ? <Countdown to={a.opensAt.toISOString()} prefix="opens in " /> : overdue ? "Overdue" : passed ? "Due date passed" : <Countdown to={a.dueAt.toISOString()} prefix="due in " />}
                         </p>
                         {a.opensAt ? <p className="text-xs text-muted-foreground">Opens {fmtDateTime(a.opensAt, tz)}</p> : null}
                         <p className="text-xs text-muted-foreground">Due {fmtDateTime(a.dueAt, tz)}</p>
