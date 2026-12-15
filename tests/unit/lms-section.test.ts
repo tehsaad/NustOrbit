@@ -6,6 +6,9 @@ describe("LMS sections", () => {
     expect(sectionLetters("Submission link for section D")).toEqual(["D"]);
     expect(sectionLetters("Submission Link for Section D")).toEqual(["D"]);
     expect(sectionLetters("Lab 3 (Sec-C)")).toEqual(["C"]);
+    expect(sectionLetters("Lab 10 Submission SectionE")).toEqual(["E"]);
+    expect(sectionLetters("Lab09 Submission SectionD")).toEqual(["D"]);
+    expect(sectionLetters("Sections overview")).toEqual([]);
     expect(sectionLetters("Lab 4 submission - Sections A & B")).toEqual(["A", "B"]);
     expect(sectionLetters("Quiz 2 for sections A, B and C")).toEqual(["A", "B", "C"]);
     expect(sectionLetters("D section lab report")).toEqual(["D"]);

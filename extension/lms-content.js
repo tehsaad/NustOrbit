@@ -14,7 +14,7 @@
   const PAUSE_MS = 250; // between page loads, to stay gentle on the LMS
   const MAX_COURSES = 15; // newest courses (highest ids) only
   const STATE_BATCH = 8; // courses per batched request
-  const MAX_DETAIL_PAGES = 60;
+  const MAX_DETAIL_PAGES = 150; // first sync only: settled answers are remembered
   const DETAIL_CONCURRENCY = 4;
   let running = false;
 

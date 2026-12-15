@@ -7,10 +7,31 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Button } from "@/components/ui/button";
 import type { BellItem } from "@/domain/notifications";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { useRouter } from "next/navigation";
 import { ORBIT_SYNCED } from "@/components/sync/sync-provider";
 
 const SEEN_KEY = "orbit-bell-seen-v1";
 const POLL_MS = 5 * 60_000;
+/** Items already shown as a pop-up on this device, so each pops up once. */
+const POPPED_KEY = "orbit-bell-popped-v1";
+const MAX_POPUPS = 3;
+
+function readPopped(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(POPPED_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
+function writePopped(keys: string[]) {
+  try {
+    localStorage.setItem(POPPED_KEY, JSON.stringify(keys.slice(-400)));
+  } catch {
+    /* blocked storage: pop-ups may repeat */
+  }
+}
 
 const ICON: Record<BellItem["kind"], typeof Bell> = {
   mark: PenLine,
@@ -64,6 +85,23 @@ export function NotificationBell({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const router = useRouter();
+
+  /** New unread items pop up (bottom corner) once each, while Orbit is in view. */
+  const popUp = useCallback(
+    (list: BellItem[]) => {
+      if (document.visibilityState !== "visible") return; // shown when the tab is next in view
+      const popped = readPopped();
+      const fresh = list.filter((i) => !i.seen && !popped.has(i.key));
+      if (!fresh.length) return;
+      for (const i of fresh.slice(0, MAX_POPUPS)) {
+        toast(i.title, { description: i.detail ?? undefined, duration: 8000, action: { label: "Open", onClick: () => router.push(i.url) } });
+      }
+      if (fresh.length > MAX_POPUPS) toast(`${fresh.length - MAX_POPUPS} more in your notifications`, { duration: 8000 });
+      writePopped([...popped, ...fresh.map((i) => i.key)]);
+    },
+    [router],
+  );
 
   const load = useCallback(async () => {
     try {
@@ -72,13 +110,15 @@ export function NotificationBell({ className }: { className?: string }) {
       const data = (await res.json()) as { tz: string; items: BellItem[] };
       const seen = readSeen();
       setTz(data.tz);
-      setItems(data.items.map((i) => (i.upcoming ? { ...i, seen: seen.has(i.key) } : i)));
+      const list = data.items.map((i) => (i.upcoming ? { ...i, seen: seen.has(i.key) } : i));
+      setItems(list);
+      popUp(list);
       setNow(Date.now());
       setLoaded(true);
     } catch {
       /* offline: keep what we have */
     }
-  }, []);
+  }, [popUp]);
 
   useEffect(() => {
     const first = window.setTimeout(() => void load(), 0);

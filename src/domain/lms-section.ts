@@ -16,6 +16,8 @@ export function sectionLetters(text: string | null | undefined): string[] {
   for (const m of t.matchAll(new RegExp(`\\bsec(?:tion)?s?\\b[\\s:.#-]*((?:${LETTER}\\b(?:\\s*(?:,|&|/|\\+|and|-)\\s*)?)+)`, "gi"))) {
     for (const l of m[1].match(new RegExp(`\\b${LETTER}\\b`, "gi")) ?? []) found.add(l.toUpperCase());
   }
+  // "SectionD", "SecE" (no space)
+  for (const m of t.matchAll(new RegExp(`\\bsec(?:tion)?(${LETTER})\\b`, "gi"))) found.add(m[1].toUpperCase());
   // "D section", "D-Section"
   for (const m of t.matchAll(new RegExp(`\\b(${LETTER})\\s*-?\\s*sec(?:tion)?\\b`, "gi"))) found.add(m[1].toUpperCase());
   // Programme groups such as "BSCS-14D", "BSCS 2026F-D", "BESE-14 A"

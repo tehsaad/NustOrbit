@@ -68,7 +68,8 @@ async function sendPayload(payload, warnings, found, log) {
   }
 }
 
-/* `background`: asked from Orbit's own "Sync now", so a new LMS tab opens without taking focus. */
+/* `background`: asked from Orbit's automatic "Sync now", so a new LMS tab opens without taking focus.
+   Orbit's "Sync LMS" button asks for a tab the student sees (focusing one that's already open). */
 async function syncNow(background = false) {
   const s = await get("token");
   if (!s.token) return { ok: false, error: "Pair the extension with Orbit first." };
@@ -77,6 +78,10 @@ async function syncNow(background = false) {
   for (const tab of tabs) {
     try {
       await set({ manualRequested: false, lockUntil: Date.now() + LOCK_MS, lastAttemptAt: Date.now() });
+      if (!background) {
+        ext.tabs.update(tab.id, { active: true }).catch(() => {});
+        if (tab.windowId != null) ext.windows.update(tab.windowId, { focused: true }).catch(() => {});
+      }
       return await ext.tabs.sendMessage(tab.id, { type: "lms:sync-now" });
     } catch {
       // The tab predates the extension or is still loading; try the next one.
@@ -116,7 +121,7 @@ ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       break;
     case "orbit:sync":
       // Orbit's "Sync now" button (pair-content.js forwards it).
-      if (fromOrbit) work = syncNow(true);
+      if (fromOrbit) work = syncNow(!msg.foreground);
       break;
     case "orbit:pair":
       // Only Orbit's own pairing page can hand over a token.

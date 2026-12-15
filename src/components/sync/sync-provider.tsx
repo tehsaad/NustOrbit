@@ -15,9 +15,12 @@ export const EXTENSION_SYNCED = "orbit-extension-synced";
 /** Re-check Qalam and the LMS this often while Orbit stays open and visible. */
 const AUTO_EVERY_MS = 15 * 60_000;
 
-type SyncState = { busy: boolean; manual: boolean; syncNow: () => void; extensionVersion: string | null };
+/** Where "Sync LMS" sends the student when the extension isn't there to do it. */
+export const LMS_URL = "https://lms.nust.edu.pk/my/";
 
-const Ctx = createContext<SyncState>({ busy: false, manual: false, syncNow: () => {}, extensionVersion: null });
+type SyncState = { busy: boolean; manual: boolean; syncNow: () => void; syncLms: () => void; extensionVersion: string | null };
+
+const Ctx = createContext<SyncState>({ busy: false, manual: false, syncNow: () => {}, syncLms: () => {}, extensionVersion: null });
 export const useSync = () => useContext(Ctx);
 
 function extensionVersion(): string | null {
@@ -90,6 +93,20 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       });
   }, [finish]);
 
+  /**
+   * "Sync LMS": the extension opens (or shows) an LMS tab and syncs it. Without the
+   * extension, the LMS opens in a new tab so the student can sign in there.
+   */
+  const syncLms = useCallback(() => {
+    if (extensionVersion()) {
+      window.dispatchEvent(new CustomEvent(EXTENSION_SYNC_REQUEST, { detail: { foreground: true } }));
+      toast.message("Opening the LMS: the Orbit extension syncs it there. Keep that tab open for a minute.");
+      return;
+    }
+    window.open(LMS_URL, "_blank", "noopener");
+    toast.message("Opened the LMS. To sync it into Orbit automatically, install the Orbit browser extension (Integrations → Browser extension).");
+  }, []);
+
   useEffect(() => {
     auto();
     const onVisible = () => {
@@ -113,5 +130,5 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     };
   }, [auto, router]);
 
-  return <Ctx.Provider value={{ busy, manual, syncNow, extensionVersion: ext }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ busy, manual, syncNow, syncLms, extensionVersion: ext }}>{children}</Ctx.Provider>;
 }
