@@ -7,7 +7,7 @@ import { classOccurrences } from "@/server/queries/schedule";
 import { loadGpa } from "@/server/queries/gpa";
 import { categoryBreakdown, classComparison, computeStanding } from "@/domain/grades";
 import { attendanceOutlook } from "@/domain/attendance";
-import { isConfirmedSubmitted, matchesFilter } from "@/domain/deadlines";
+import { isConfirmedSubmitted, isOverdue, matchesFilter , overdueWhere } from "@/domain/deadlines";
 import { dayBounds, weekBounds, zonedWallTime } from "@/domain/time";
 import { daysUntil } from "@/domain/alerts";
 import { progressFor } from "@/server/queries/productivity";
@@ -100,7 +100,7 @@ export async function assignmentsText(userId: string, args: { filter?: Assignmen
     `${list.length} ${filter} assignment${list.length === 1 ? "" : "s"}${list.length > shown.length ? `, showing ${shown.length}` : ""} (times in ${tz}):`,
     ...shown.map((a) => {
       const bits = [a.dueAt ? `due ${when(a.dueAt, tz)}` : "no due date", `LMS: ${UNI[a.universityStatus]}`];
-      if (!isConfirmedSubmitted(a) && a.dueAt && a.dueAt < now) bits.push("overdue");
+      if (isOverdue(a, now)) bits.push("overdue");
       if (a.obtainedMarks != null) bits.push(`marks ${a.obtainedMarks}${a.maxMarks ? `/${a.maxMarks}` : ""}`);
       if (args.detail === "full" && a.weightPct != null) bits.push(`${a.weightPct}% of course`);
       return `- ${a.title} (${short(a.course)}): ${bits.join("; ")}`;
@@ -220,7 +220,7 @@ export async function alertsText(userId: string, args: { hours?: number }, now =
   const [exams, due, overdue, reminders, tasks, overdueTasks, unseen, progress, classChanges, unpaid, crNotices] = await Promise.all([
     db.calendarEvent.findMany({ where: { userId, kind: { in: ["QUIZ", "EXAM"] }, startsAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { startsAt: "asc" }, take: 20 }),
     db.assignment.findMany({ where: { userId, universityStatus: { notIn: ["SUBMITTED", "GRADED"] }, dueAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { dueAt: "asc" }, take: 20 }),
-    db.assignment.count({ where: { userId, universityStatus: { notIn: ["SUBMITTED", "GRADED"] }, dueAt: { lt: now }, personalStatus: { not: "DONE" } } }),
+    db.assignment.count({ where: { userId, dueAt: { lt: now }, ...overdueWhere } }),
     db.reminder.findMany({ where: { userId, status: "ACTIVE", remindAt: { lte: until } }, orderBy: { remindAt: "asc" }, take: 20 }),
     db.task.findMany({ where: { userId, status: { not: "DONE" }, dueAt: { gte: now, lte: until } }, include: { course: { select: { code: true, name: true } } }, orderBy: { dueAt: "asc" }, take: 20 }),
     db.task.count({ where: { userId, status: { not: "DONE" }, dueAt: { lt: now } } }),

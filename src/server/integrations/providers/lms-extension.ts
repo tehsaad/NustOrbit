@@ -67,6 +67,8 @@ export const extensionPayloadSchema = z.object({
 export type ExtensionPayload = z.infer<typeof extensionPayloadSchema>;
 
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+/** Looser: ignores punctuation and dashes ("Assignment #2 – FCP" = "assignment 2 fcp"). */
+const loose = (s: string) => s.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const dueTitle = (s: string) => s.replace(/\s+is due$/i, "").replace(/\s+(closes|is due soon)$/i, "");
 
 export class ExtensionLmsProvider implements LmsProvider {
@@ -116,11 +118,21 @@ export class ExtensionLmsProvider implements LmsProvider {
     });
     // Match each calendar "X is due" to the assignment named X in the same course,
     // so one item isn't shown twice and the exact due time comes from the calendar.
-    const assignmentsByKey = new Map(p.assignments.map((a) => [`${courseKey(a.courseId)}|${norm(a.title)}`, a]));
+    // Matched by name in the same course, else by the same due time in that course
+    // (within 2 minutes), else by a name only one assignment has.
+    const assignmentsByKey = new Map(p.assignments.map((a) => [`${courseKey(a.courseId)}|${loose(a.title)}`, a]));
+    const byName = new Map<string, (typeof p.assignments)[number][]>();
+    for (const a of p.assignments) byName.set(loose(a.title), [...(byName.get(loose(a.title)) ?? []), a]);
     for (const e of this.events) {
       if (e.kind !== "DEADLINE") continue;
       const course = this.courseOf(e);
-      const a = course ? assignmentsByKey.get(`${course}|${norm(dueTitle(e.title))}`) : undefined;
+      const name = loose(dueTitle(e.title));
+      let a = course ? assignmentsByKey.get(`${course}|${name}`) : undefined;
+      if (!a && course) {
+        const sameTime = p.assignments.filter((x) => courseKey(x.courseId) === course && x.dueAt && Math.abs(Date.parse(x.dueAt) - e.startsAt.getTime()) <= 120_000);
+        if (sameTime.length === 1) a = sameTime[0];
+      }
+      if (!a && byName.get(name)?.length === 1) a = byName.get(name)![0];
       if (!a) continue;
       this.mergedEventUids.add(e.uid);
       this.dueFromCalendar.set(a.cmid, e.startsAt);
