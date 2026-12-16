@@ -3,7 +3,7 @@ import { db } from "@/server/db";
 import { SectionCard } from "@/components/section-card";
 import { ConfirmAction, InlineAction } from "@/components/forms";
 import { Button } from "@/components/ui/button";
-import { deleteReminder, setReminderStatus } from "@/server/actions/productivity";
+import { deleteReminder, setReminderStatus } from "@/server/actions/reminders";
 import { fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 

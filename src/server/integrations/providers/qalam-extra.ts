@@ -10,8 +10,6 @@ import {
   courseOutline,
   datesheet,
   gradePolicy,
-  invoiceState,
-  invoices as parseInvoices,
   notifications as parseNotifications,
   parseQalamDateTime,
   type ClassChange,
@@ -22,10 +20,10 @@ import type { QalamClient } from "./qalam-client";
 
 /**
  * The Qalam pages beyond marks/attendance/timetable/results: official
- * weightages and outline, quiz and exam dates, announcements, notifications,
- * the exam datesheet, fee and mess invoices, and the make-up, cancelled or
- * rescheduled classes those notices announce. Everything is stored as Qalam
- * shows it; rows Qalam no longer shows are removed.
+ * weightages and outline, quiz and exam dates, the exam datesheet, and the
+ * make-up, cancelled or rescheduled classes that announcements and
+ * notifications mention. Everything is stored as Qalam shows it; rows Qalam no
+ * longer shows are removed.
  */
 
 export type Ctx = {
@@ -162,31 +160,18 @@ export async function syncAssessmentDates(ctx: Ctx, c: CourseRef): Promise<void>
   await db.calendarEvent.deleteMany({ where: { userId, courseId: c.id, source: "QALAM", externalId: { startsWith: `qalam:asmt:${c.qalamId}:`, notIn: keep } } });
 }
 
-/** Course announcements, and any make-up/cancelled class they announce. */
-export async function syncAnnouncements(ctx: Ctx, c: CourseRef): Promise<void> {
-  const { userId, now, tz } = ctx;
+/**
+ * Reads a course's announcements only to find make-up, cancelled or rescheduled
+ * classes; the announcements themselves are not stored. Adds each announcement's
+ * id to `seen` so class changes from removed announcements can be pruned.
+ */
+export async function scanAnnouncements(ctx: Ctx, c: CourseRef, seen: string[]): Promise<void> {
   const list = courseAnnouncements(await ctx.client.page(`/student/course/info/${c.qalamId}`));
-  const keep: string[] = [];
   for (const a of list) {
-    const externalId = `qalam:ann:${c.qalamId}:${hash(a.subject, a.date, a.description)}`;
-    keep.push(externalId);
-    const posted = at(a.date, tz);
-    const data = { courseId: c.id, kind: "COURSE_ANNOUNCEMENT" as const, title: a.subject, body: a.description, postedAt: posted?.date ?? null, attachmentUrl: a.attachmentUrl, syncedAt: now };
-    await upsertNotice(ctx, externalId, data);
-    await applyClassChange(ctx, externalId, classChangeFromText(a.subject, a.description), c.id);
+    const id = `qalam:ann:${c.qalamId}:${hash(a.subject, a.date, a.description)}`;
+    seen.push(id);
+    await applyClassChange(ctx, id, classChangeFromText(a.subject, a.description), c.id);
   }
-  await db.notice.deleteMany({ where: { userId, courseId: c.id, source: "QALAM", kind: "COURSE_ANNOUNCEMENT", externalId: { notIn: keep } } });
-}
-
-async function upsertNotice(ctx: Ctx, externalId: string, data: Omit<Prisma.NoticeUncheckedCreateInput, "userId" | "externalId" | "source">) {
-  const where = { userId_source_externalId: { userId: ctx.userId, source: "QALAM" as const, externalId } };
-  ctx.tally(
-    await upsertBy(
-      () => db.notice.findUnique({ where, select: { id: true } }),
-      () => db.notice.create({ data: { userId: ctx.userId, source: "QALAM", externalId, ...data } }),
-      () => db.notice.update({ where, data }),
-    ),
-  );
 }
 
 // ── Make-up / cancelled / rescheduled classes ──────────
@@ -215,7 +200,7 @@ async function applyClassChange(ctx: Ctx, noticeId: string, change: ClassChange 
     const s = day[0];
     const startsAt = zonedWallTime(change.date, parseHm(s.startTime)!, s.timezone);
     const endsAt = zonedWallTime(change.date, parseHm(s.endTime)!, s.timezone);
-    await upsertSession(ctx, externalId, { timetableEntryId: s.id, courseId, startsAt, endsAt, status: "CANCELLED", title: s.title, room: s.room, note: "Cancelled (Qalam notice)" });
+    await upsertSession(ctx, externalId, { timetableEntryId: s.id, courseId, startsAt, endsAt, status: "CANCELLED", title: s.title, room: s.room, note: "Cancelled (Qalam announcement)" });
     return;
   }
   if (!change.start) {
@@ -224,7 +209,7 @@ async function applyClassChange(ctx: Ctx, noticeId: string, change: ClassChange 
   }
   const startMin = parseHm(change.start)!;
   let endMin = change.end ? parseHm(change.end)! : null;
-  let note = change.kind === "MAKEUP" ? "Make-up class (Qalam notice)" : "Rescheduled class (Qalam notice)";
+  let note = change.kind === "MAKEUP" ? "Make-up class (Qalam announcement)" : "Rescheduled class (Qalam announcement)";
   if (endMin == null) {
     const usual = slots[0];
     endMin = usual ? startMin + (parseHm(usual.endTime)! - parseHm(usual.startTime)!) : startMin + 60;
@@ -255,18 +240,14 @@ function courseInText(text: string, courses: CourseRef[]): string | null {
 
 // ── Portal-wide pages ──────────────────────────────────
 
-export async function syncNotifications(ctx: Ctx, courses: CourseRef[]): Promise<void> {
-  const { userId, now, tz } = ctx;
+/** Same as scanAnnouncements, for Qalam's portal-wide notifications page. */
+export async function scanNotifications(ctx: Ctx, courses: CourseRef[], seen: string[]): Promise<void> {
   const list = parseNotifications(await ctx.client.page("/student/notifications"));
-  const keep: string[] = [];
   for (const n of list) {
-    const externalId = `qalam:notif:${hash(n.postedAt, n.title)}`;
-    keep.push(externalId);
-    const courseId = courseInText(`${n.title} ${n.body ?? ""}`, courses);
-    await upsertNotice(ctx, externalId, { courseId, kind: "NOTIFICATION", title: n.title, body: n.body, postedAt: at(n.postedAt, tz)?.date ?? null, attachmentUrl: null, syncedAt: now });
-    await applyClassChange(ctx, externalId, classChangeFromText(n.title, n.body), courseId);
+    const id = `qalam:notif:${hash(n.postedAt, n.title)}`;
+    seen.push(id);
+    await applyClassChange(ctx, id, classChangeFromText(n.title, n.body), courseInText(`${n.title} ${n.body ?? ""}`, courses));
   }
-  await db.notice.deleteMany({ where: { userId, source: "QALAM", kind: "NOTIFICATION", externalId: { notIn: keep } } });
 }
 
 export async function syncDatesheet(ctx: Ctx, courses: CourseRef[]): Promise<void> {
@@ -308,46 +289,7 @@ export async function syncDatesheet(ctx: Ctx, courses: CourseRef[]): Promise<voi
   await db.calendarEvent.deleteMany({ where: { userId, source: "QALAM", externalId: { startsWith: "qalam:exam:", notIn: keep } } });
 }
 
-export async function syncInvoices(ctx: Ctx, category: "FEE" | "MESS"): Promise<void> {
-  const { userId, now, tz } = ctx;
-  const list = parseInvoices(await ctx.client.page(category === "FEE" ? "/student/invoices" : "/student/messinvoices"));
-  const keep: string[] = [];
-  const day = (s: string | null) => {
-    const d = s ? parseQalamDate(s) : null;
-    return d ? zonedWallTime(d, 12 * 60, tz) : null;
-  };
-  for (const inv of list) {
-    const externalId = `qalam:inv:${category.toLowerCase()}:${inv.challanId}`;
-    keep.push(externalId);
-    const data = {
-      challanId: inv.challanId,
-      category,
-      type: inv.type,
-      term: inv.term,
-      semester: inv.semester,
-      invoiceDate: day(inv.invoiceDate),
-      dueDate: day(inv.dueDate),
-      paidDate: day(inv.paidDate),
-      amount: inv.amount,
-      scholarshipPct: inv.scholarshipPct,
-      statusText: inv.status,
-      state: invoiceState(inv),
-      syncedAt: now,
-    };
-    const where = { userId_source_externalId: { userId, source: "QALAM" as const, externalId } };
-    ctx.tally(
-      await upsertBy(
-        () => db.invoice.findUnique({ where, select: { id: true } }),
-        () => db.invoice.create({ data: { userId, source: "QALAM", externalId, ...data } }),
-        () => db.invoice.update({ where, data }),
-      ),
-    );
-  }
-  await db.invoice.deleteMany({ where: { userId, source: "QALAM", category, externalId: { notIn: keep } } });
-}
-
-/** Removes make-up/cancelled classes whose notice is no longer on Qalam. */
-export async function pruneClassChanges(userId: string) {
-  const live = await db.notice.findMany({ where: { userId, source: "QALAM" }, select: { externalId: true } });
-  await db.classSession.deleteMany({ where: { userId, source: "QALAM", externalId: { notIn: live.map((n) => `qalam:cls:${n.externalId}`) } } });
+/** Removes make-up/cancelled classes whose announcement or notification is no longer on Qalam. */
+export async function pruneClassChanges(userId: string, seen: string[]) {
+  await db.classSession.deleteMany({ where: { userId, source: "QALAM", externalId: { startsWith: "qalam:cls:", notIn: seen.map((id) => `qalam:cls:${id}`) } } });
 }

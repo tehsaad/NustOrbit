@@ -1,12 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/server/db";
 import { requireUser } from "@/server/auth/session";
 import { recordAudit } from "@/server/audit";
-import { googleConfigured } from "@/server/env";
 import type { ActionResult } from "@/lib/action-result";
 import { putCredential, deleteCredentials } from "@/server/integrations/credentials";
 import { runSync } from "@/server/integrations/sync";
@@ -14,7 +12,6 @@ import { SYNC_HANDLERS } from "@/server/integrations/handlers";
 import { getProvider } from "@/server/integrations/registry";
 import { EXTENSION_SYNC_HINT, exchangeMoodleToken, extensionOnly, lmsAllowedHosts, lmsBaseUrl } from "@/server/integrations/providers/lms";
 import { QalamClient } from "@/server/integrations/providers/qalam-client";
-import { beginGoogleAuth, pushDeadlinesToGoogle, pushEventToGoogle, revokeGoogle } from "@/server/integrations/providers/google";
 import { describeError } from "@/server/integrations/errors";
 import { sendPush } from "@/server/notify/channels";
 import { setDataConsent } from "@/server/consent";
@@ -147,45 +144,6 @@ export async function connectQalamLogin(_: ActionResult, fd: FormData): Promise<
   return { ok: true, message: `Qalam connected as ${parsed.data.username}. ${"created" in r ? r.created : 0} items imported.${partial}` };
 }
 
-export async function startGoogleConnect(fd: FormData): Promise<void> {
-  const user = await requireUser();
-  const provider = z.enum(["gmail", "google-calendar"]).parse(fd.get("provider"));
-  if (!googleConfigured()) redirect(`/integrations?error=${encodeURIComponent("Google OAuth is not configured on this deployment.")}`);
-  const url = await beginGoogleAuth(user.id, provider);
-  redirect(url);
-}
-
-export async function pushEventToGoogleAction(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  const user = await requireUser();
-  const conn = await db.integrationConnection.findUnique({ where: { userId_provider: { userId: user.id, provider: "google-calendar" } } });
-  if (!conn || conn.status !== "CONNECTED") return { ok: false, error: "Connect Google Calendar first." };
-  try {
-    await pushEventToGoogle(conn, String(fd.get("id") ?? ""));
-    await recordAudit({ userId: user.id, action: "calendar.pushed_to_google", targetType: "event", targetId: String(fd.get("id")) });
-    return finish("Event saved to Google Calendar");
-  } catch (e) {
-    return { ok: false, error: describeError(e) };
-  }
-}
-
-/** Turns on (and runs now) or off copying deadlines, quizzes and tasks into Google Calendar with reminders. */
-export async function setGoogleDeadlines(_: ActionResult, fd: FormData): Promise<ActionResult> {
-  const user = await requireUser();
-  const on = fd.get("on") === "true";
-  const conn = await db.integrationConnection.findUnique({ where: { userId_provider: { userId: user.id, provider: "google-calendar" } } });
-  if (!conn || conn.status !== "CONNECTED") return { ok: false, error: "Connect Google Calendar first." };
-  const config = { ...((conn.config as Record<string, unknown> | null) ?? {}), pushDeadlines: on };
-  const updated = await db.integrationConnection.update({ where: { id: conn.id }, data: { config } });
-  await recordAudit({ userId: user.id, action: on ? "calendar.deadlines_on" : "calendar.deadlines_off", targetType: "integration", targetId: "google-calendar" });
-  if (!on) return finish("Orbit will stop adding deadlines to Google Calendar. Events already there stay.");
-  try {
-    const r = await pushDeadlinesToGoogle(updated);
-    return finish(`Google Calendar updated: ${r.created} added, ${r.updated} changed, ${r.removed} removed. Google will remind you 2 days and 1 hour before each.`);
-  } catch (e) {
-    return { ok: false, error: describeError(e) };
-  }
-}
-
 // ── Common ───────────────────────────────────────────────
 
 export async function syncNow(_: ActionResult, fd: FormData): Promise<ActionResult> {
@@ -210,11 +168,10 @@ export async function disconnectIntegration(_: ActionResult, fd: FormData): Prom
   const purge = fd.get("purge") === "on";
   const conn = await db.integrationConnection.findUnique({ where: { userId_provider: { userId: user.id, provider } } });
   if (!conn) return { ok: false, error: "Not connected." };
-  if (provider === "gmail" || provider === "google-calendar") await revokeGoogle(conn);
-  else await deleteCredentials(conn.id);
+  await deleteCredentials(conn.id);
   await db.integrationConnection.update({ where: { id: conn.id }, data: { status: "DISCONNECTED", grantedScopes: [], lastError: null, syncLockedUntil: null } });
   if (purge) {
-    const sources = (provider === "lms" ? ["LMS"] : provider === "google-calendar" ? ["GOOGLE_CALENDAR"] : provider === "qalam" ? ["QALAM", "IMPORT"] : []) as ("LMS" | "GOOGLE_CALENDAR" | "QALAM" | "IMPORT")[];
+    const sources = (provider === "lms" ? ["LMS"] : provider === "qalam" ? ["QALAM", "IMPORT"] : []) as ("LMS" | "QALAM" | "IMPORT")[];
     if (sources.length) {
       const source = { in: sources };
       await db.$transaction([
@@ -225,8 +182,6 @@ export async function disconnectIntegration(_: ActionResult, fd: FormData): Prom
         db.timetableEntry.deleteMany({ where: { userId: user.id, source } }),
         db.grade.deleteMany({ where: { userId: user.id, source } }),
         db.classSession.deleteMany({ where: { userId: user.id, source } }),
-        db.notice.deleteMany({ where: { userId: user.id, source } }),
-        db.invoice.deleteMany({ where: { userId: user.id, source } }),
         db.courseWeightage.deleteMany({ where: { userId: user.id, source } }),
         ...(provider === "qalam" ? [db.course.deleteMany({ where: { userId: user.id, source: "QALAM" } })] : []),
       ]);

@@ -3,7 +3,7 @@ import type { OAuthMetadata } from "@modelcontextprotocol/server";
 
 /** Read the student's own Orbit data through the MCP connector (required). */
 export const MCP_SCOPE = "orbit:read";
-/** Add tasks and reminders and tick tasks off in Orbit. Never touches Qalam or the LMS. */
+/** Add reminders in Orbit. Never touches Qalam or the LMS. */
 export const MCP_PLAN_SCOPE = "orbit:plan";
 export const MCP_SCOPES = [MCP_SCOPE, MCP_PLAN_SCOPE] as const;
 

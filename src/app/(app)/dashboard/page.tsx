@@ -1,20 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
-import { Bell, BookOpen, CheckSquare, ClipboardList, GraduationCap, Mail, NotebookPen, Pin, UserCheck } from "lucide-react";
+import { Bell, BookOpen, ClipboardList, GraduationCap, UserCheck } from "lucide-react";
 import { requireUser } from "@/server/auth/session";
 import { getOverview } from "@/server/queries/overview";
 import { db } from "@/server/db";
-import { readInboxSummary } from "@/server/integrations/providers/google";
-import { describeError } from "@/server/integrations/errors";
-import { googleConfigured } from "@/server/env";
 import { SectionCard, Muted } from "@/components/section-card";
-import { ConnectPrompt } from "@/components/connect-prompt";
 import { SourceBadge, SuggestedBadge } from "@/components/source-badge";
 import { FreshnessBadge } from "@/components/freshness-badge";
 import { QalamDownNote } from "@/components/qalam-status";
 import { Countdown } from "@/components/live-clock";
-import { Skeleton } from "@/components/ui/skeleton";
 import { courseLabel, fmtDate, fmtDateTime } from "@/lib/format";
 import { getProvider } from "@/server/integrations/registry";
 import { cn } from "@/lib/utils";
@@ -27,9 +21,7 @@ import { TodaySky, type SkyItem } from "@/components/overview/today-sky";
 import { DataConsentButton } from "@/components/privacy/data-consent";
 import { daysUntil } from "@/domain/alerts";
 import { currentCoursePct } from "@/domain/grades";
-import { progressFor } from "@/server/queries/productivity";
 import { coursesWithStats } from "@/server/queries/courses";
-import { StreakStrip } from "@/components/productivity/streak-strip";
 import { Target } from "lucide-react";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -45,7 +37,6 @@ export default async function OverviewPage() {
     db.integrationConnection.count({ where: { userId: user.id, provider: { in: ["qalam", "lms"] }, status: { in: ["CONNECTED", "ERROR"] } } }),
     coursesWithStats(user.id),
   ]);
-  const progress = await progressFor(user.id, o.tz, now);
   const defaultTarget = o.prefs.defaultTargetPct;
   const targets = courses
     .map((c) => {
@@ -54,7 +45,6 @@ export default async function OverviewPage() {
       return { id: c.id, label: courseLabel(c), target, current, classPct: c.standing.weightedPctSoFar == null && c.categories?.classEstimatedPct != null ? c.categories.classEstimatedPct : (c.vsClass?.classPct ?? null) };
     })
     .filter((t) => t.target != null);
-  const gmail = o.connections.find((c) => c.provider === "gmail");
   const sources: SourceState[] = o.connections
     .filter((c) => (c.provider === "qalam" || c.provider === "lms") && c.status !== "DISCONNECTED")
     .sort((a, b) => a.provider.localeCompare(b.provider) * -1)
@@ -88,15 +78,12 @@ export default async function OverviewPage() {
             <Count href="/timetable" n={classCount} label={classCount === 1 ? "class today" : "classes today"} />
             <Count href="/assignments?filter=week" n={o.assignments.length} label="due in the next 7 days" />
             <Count href="/assignments?filter=overdue" n={o.overdueCount} label="overdue" danger />
-            <Count href="/tasks" n={o.tasks.length} label={o.tasks.length === 1 ? "task for today" : "tasks for today"} />
           </div>
         }
       />
       <p className="-mt-3 px-2 text-[11px] text-muted-foreground">Class times come from your timetable, not confirmed attendance.</p>
 
       <SyncNowBar sources={sources} />
-
-      <StreakStrip p={progress} />
 
       <WhatsNew events={activity} tz={o.tz} connected={uniConnections > 0} autoSync={<AutoSync enabled={uniConnections > 0} />} />
 
@@ -247,56 +234,12 @@ export default async function OverviewPage() {
           )}
         </SectionCard>
 
-        {/* Tasks */}
-        <SectionCard title="Tasks due today" icon={CheckSquare} href="/tasks">
-          {o.tasks.length === 0 ? (
-            <Muted>No open tasks due today.</Muted>
-          ) : (
-            <ul className="space-y-1.5 text-sm">
-              {o.tasks.map((t) => (
-                <li key={t.id} className="flex items-center gap-2">
-                  <span className={cn("size-2 rounded-full", t.priority === 1 ? "bg-destructive" : t.priority === 2 ? "bg-warning" : "bg-muted-foreground/40")} aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate">{t.title}</span>
-                  {t.dueAt && t.dueAt < now ? <span className="text-xs text-destructive">overdue</span> : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </SectionCard>
-
-        {/* Email */}
-        <SectionCard title="Email" icon={Mail} meta={gmail?.status === "CONNECTED" ? <FreshnessBadge lastSuccessAt={gmail.lastSuccessAt} /> : undefined}>
-          {gmail?.status === "CONNECTED" ? (
-            <Suspense fallback={<Skeleton className="h-24" />}>
-              <InboxCard userId={user.id} />
-            </Suspense>
-          ) : gmail?.status === "NEEDS_REAUTH" ? (
-            <ConnectPrompt title="Gmail needs reconnecting" body="Google access expired or was revoked." cta="Reconnect" />
-          ) : (
-            googleConfigured() ? (
-              <ConnectPrompt title="Gmail not connected" body="Connect Gmail to see unread counts and suggested academic deadlines." />
-            ) : (
-              <ConnectPrompt
-                title="Gmail not available yet"
-                body="Google sign-in isn't configured on this deployment, so Gmail can't be connected. See docs/integrations.md."
-                cta="View integrations"
-              />
-            )
-          )}
-        </SectionCard>
-
-        {/* Notes & reminders */}
-        <SectionCard title="Notes & reminders" icon={NotebookPen} href="/notes">
-          {o.pinnedNotes.length === 0 && o.reminders.length === 0 && o.deliveries.length === 0 ? (
-            <Muted>Pin notes or schedule reminders to see them here.</Muted>
+        {/* Reminders */}
+        <SectionCard title="Reminders" icon={Bell} href="/calendar">
+          {o.reminders.length === 0 && o.deliveries.length === 0 ? (
+            <Muted>Schedule reminders on the Calendar to see them here.</Muted>
           ) : (
             <div className="space-y-3 text-sm">
-              {o.pinnedNotes.map((n) => (
-                <Link key={n.id} href={`/notes/${n.id}`} className="flex items-center gap-2 hover:underline">
-                  <Pin className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                  <span className="truncate">{n.title}</span>
-                </Link>
-              ))}
               {o.reminders.map((r) => (
                 <div key={r.id} className="flex items-center gap-2">
                   <Bell className="size-3.5 text-muted-foreground" aria-hidden="true" />
@@ -314,7 +257,6 @@ export default async function OverviewPage() {
                   ))}
                 </div>
               ) : null}
-              <p className="text-[11px] text-muted-foreground">Orbit reminders are notifications, not phone alarms.</p>
             </div>
           )}
         </SectionCard>
@@ -340,36 +282,6 @@ function Count({ href, n, label, danger }: { href: string; n: number; label: str
       <span className={cn("font-display text-2xl font-bold tabular-nums", danger && n > 0 && "text-destructive")}>{n}</span>
       <span className="text-sm text-muted-foreground group-hover:text-foreground group-hover:underline">{label}</span>
     </Link>
-  );
-}
-
-async function InboxCard({ userId }: { userId: string }) {
-  const conn = await db.integrationConnection.findUnique({ where: { userId_provider: { userId, provider: "gmail" } } });
-  if (!conn) return null;
-  let inbox: Awaited<ReturnType<typeof readInboxSummary>> | null = null;
-  let error: string | null = null;
-  try {
-    inbox = await readInboxSummary(conn, "is:unread newer_than:7d");
-  } catch (e) {
-    error = describeError(e);
-  }
-  if (!inbox) return <p className="text-sm text-destructive">Couldn&apos;t load Gmail: {error}</p>;
-  const academic = inbox.messages.filter((m) => m.signals.length > 0);
-  return (
-    <div className="space-y-2 text-sm">
-      <p>
-        <span className="text-2xl font-semibold tabular-nums">{inbox.unread}</span> <span className="text-muted-foreground">unread in inbox</span>
-      </p>
-      {academic.slice(0, 3).map((m) => (
-        <div key={m.id} className="rounded-md bg-muted/50 px-2 py-1.5">
-          <p className="truncate font-medium">{m.subject || "(no subject)"}</p>
-          <p className="truncate text-xs text-muted-foreground">Suggested: {m.signals.map((s) => s.kind).join(", ")}</p>
-        </div>
-      ))}
-      <Link href="/integrations/gmail" className="text-xs text-primary hover:underline">
-        Open inbox insights
-      </Link>
-    </div>
   );
 }
 

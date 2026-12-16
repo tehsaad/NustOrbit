@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, ChevronLeft, ChevronRight, CloudUpload, Download, ExternalLink, Trash2, X } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Download, ExternalLink, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SourceBadge, SuggestedBadge } from "@/components/source-badge";
 import { ConfirmAction } from "@/components/forms";
 import { addDaysYmd, ymdInZone, zonedWallTime, type Ymd } from "@/domain/time";
 import { deleteEvent, rescheduleEvent } from "@/server/actions/schedule";
-import { pushEventToGoogleAction } from "@/server/actions/integrations";
 import { fmtTime, toLocalInput } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { EventFormDialog } from "./event-forms";
@@ -27,7 +26,6 @@ export type CalItem = {
   cancelled?: boolean;
   suggested?: boolean;
   done?: boolean;
-  syncStatus?: string;
   location?: string | null;
   description?: string | null;
   courseId?: string | null;
@@ -40,7 +38,6 @@ const KIND_COLOR: Record<string, string> = {
   QUIZ: "border-l-warning bg-warning/10",
   DEADLINE: "border-l-destructive bg-destructive/10",
   STUDY: "border-l-chart-3 bg-chart-3/10",
-  TASK: "border-l-chart-3 bg-chart-3/10",
   REMINDER: "border-l-chart-5 bg-chart-5/10",
   PERSONAL: "border-l-chart-2 bg-chart-2/10",
   OTHER: "border-l-muted-foreground bg-muted",
@@ -57,7 +54,6 @@ export function CalendarView({
   anchorYmd,
   conflictIds,
   courses,
-  googleConnected,
   upcoming,
 }: {
   items: CalItem[];
@@ -68,7 +64,6 @@ export function CalendarView({
   anchorYmd: Ymd;
   conflictIds: string[];
   courses: { value: string; label: string }[];
-  googleConnected: boolean;
   upcoming: { id: string; title: string; dueAt: string }[];
 }) {
   const [selected, setSelected] = useState<CalItem | null>(null);
@@ -233,7 +228,7 @@ export function CalendarView({
             })}
           </div>
         )}
-        <p className="mt-2 text-xs text-muted-foreground">Drag Orbit events to another day to reschedule. LMS, Google and timetable items can&apos;t be moved from here.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Drag Orbit events to another day to reschedule. LMS and timetable items can&apos;t be moved from here.</p>
       </div>
 
       <aside className="space-y-4">
@@ -248,7 +243,6 @@ export function CalendarView({
             <div className="mt-1 flex flex-wrap gap-1">
               <SourceBadge source={selected.source} />
               {selected.suggested ? <SuggestedBadge /> : null}
-              {selected.syncStatus && selected.source === "ORBIT" ? <span className="text-[11px] text-muted-foreground">{selected.syncStatus === "SYNCED" ? "in Google" : "Orbit only"}</span> : null}
             </div>
             <p className="mt-2 text-sm">
               {selected.allDay ? "All day" : `${fmtTime(new Date(selected.start), tz)}${selected.end !== selected.start ? `–${fmtTime(new Date(selected.end), tz)}` : ""}`}
@@ -288,25 +282,11 @@ export function CalendarView({
                       description: selected.description ?? null,
                     }}
                   />
-                  {googleConnected ? (
-                    <ConfirmAction
-                      action={pushEventToGoogleAction}
-                      hidden={{ id: selected.eventId }}
-                      title={selected.syncStatus === "SYNCED" ? "Update this event in Google Calendar?" : "Add this event to Google Calendar?"}
-                      description={`“${selected.title}” will be ${selected.syncStatus === "SYNCED" ? "updated in" : "created in"} your primary Google Calendar. If it was changed in Google since the last sync, Orbit will stop instead of overwriting it.`}
-                      confirmLabel={selected.syncStatus === "SYNCED" ? "Update in Google" : "Add to Google"}
-                      trigger={
-                        <Button size="xs" variant="ghost">
-                          <CloudUpload /> Google
-                        </Button>
-                      }
-                    />
-                  ) : null}
                   <ConfirmAction
                     action={deleteEvent}
                     hidden={{ id: selected.eventId }}
                     title="Delete event?"
-                    description="It will be removed from Orbit. A copy already pushed to Google Calendar is not deleted."
+                    description="It will be removed from Orbit."
                     trigger={
                       <Button size="xs" variant="ghost">
                         <Trash2 /> Delete

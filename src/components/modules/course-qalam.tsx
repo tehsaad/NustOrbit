@@ -1,21 +1,20 @@
-import { BookMarked, CalendarClock, Megaphone, Scale } from "lucide-react";
+import { BookMarked, CalendarClock, Scale } from "lucide-react";
 import { SectionCard } from "@/components/section-card";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 
 type Weightage = { id: string; component: string; type: string; weightPct: number | null; rangeMinPct: number | null; rangeMaxPct: number | null; consideration: string | null; considerTop: number | null };
 type Outline = { component: string; books?: { kind: string; title: string; authors: string | null; edition: string | null; year: string | null }[]; clos?: { code: string; description: string | null; domain: string | null }[]; weeks?: { week: string; contents: string | null }[] }[];
 type Dated = { id: string; title: string; kind: string; startsAt: Date; allDay: boolean };
-type Notice = { id: string; title: string; body: string | null; postedAt: Date | null; attachmentUrl: string | null };
 
 const n = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
 
-/** What Qalam publishes about a course besides marks: official weightages, quiz/exam dates, announcements and the outline. */
-export function CourseQalam({ weightages, outline, dates, notices, tz }: { weightages: Weightage[]; outline: unknown; dates: Dated[]; notices: Notice[]; tz: string }) {
+/** What Qalam publishes about a course besides marks: official weightages, quiz/exam dates and the outline. */
+export function CourseQalam({ weightages, outline, dates, tz }: { weightages: Weightage[]; outline: unknown; dates: Dated[]; tz: string }) {
   const comps = [...new Set(weightages.map((w) => w.component))];
   const o = (Array.isArray(outline) ? outline : []) as Outline;
   const books = o.flatMap((x) => (x.books ?? []).map((b) => ({ ...b, component: x.component })));
   const clos = o.flatMap((x) => (x.clos ?? []).map((c) => ({ ...c, component: x.component })));
-  if (!weightages.length && !dates.length && !notices.length && !books.length && !clos.length) return null;
+  if (!weightages.length && !dates.length && !books.length && !clos.length) return null;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {weightages.length ? (
@@ -58,30 +57,6 @@ export function CourseQalam({ weightages, outline, dates, notices, tz }: { weigh
                 <span className={d.kind === "EXAM" ? "text-xs font-medium text-warning" : "text-xs font-medium text-primary"}>{d.kind === "EXAM" ? "exam" : "quiz"}</span>
                 <span className="min-w-0 flex-1 truncate">{d.title}</span>
                 <span className="text-xs text-muted-foreground">{d.allDay ? fmtDate(d.startsAt, tz) : fmtDateTime(d.startsAt, tz)}</span>
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-      ) : null}
-
-      {notices.length ? (
-        <SectionCard title="Announcements" icon={Megaphone} href="/notices">
-          <ul className="space-y-2 text-sm">
-            {notices.map((a) => (
-              <li key={a.id}>
-                <p className="font-medium">{a.title}</p>
-                {a.body ? <p className="line-clamp-3 whitespace-pre-line text-muted-foreground">{a.body}</p> : null}
-                <p className="text-xs text-muted-foreground">
-                  {a.postedAt ? fmtDate(a.postedAt, tz, { day: "numeric", month: "short", year: "numeric" }) : null}
-                  {a.attachmentUrl ? (
-                    <>
-                      {" · "}
-                      <a href={a.attachmentUrl} target="_blank" rel="noreferrer noopener" className="underline">
-                        Attachment on Qalam
-                      </a>
-                    </>
-                  ) : null}
-                </p>
               </li>
             ))}
           </ul>

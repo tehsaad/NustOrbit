@@ -84,27 +84,22 @@ describe("MCP endpoint", () => {
     expect((await OPTIONS()).status).toBe(204);
   });
 
-  it("lists seventeen read-only tools and three planning tools", async () => {
+  it("lists thirteen read-only tools and one planning tool", async () => {
     const token = await tokenFor(await makeUser("mcp-list"));
     const { res, json } = await rpc(token, "tools/list");
     expect(res.status).toBe(200);
     const tools = json.result.tools as { name: string; annotations?: { readOnlyHint?: boolean } }[];
     const read = tools.filter((t) => t.annotations?.readOnlyHint === true).map((t) => t.name).sort();
     const plan = tools.filter((t) => t.annotations?.readOnlyHint === false).map((t) => t.name).sort();
-    expect(read).toEqual(["get_alerts", "get_attendance", "get_class_posts", "get_course_info", "get_exams", "get_fees", "get_gpa", "get_marks", "get_new_material", "get_notices", "get_notifications", "get_overview", "get_sync_status", "get_timetable", "list_assignments", "list_tasks", "whats_new"]);
-    expect(plan).toEqual(["add_reminder", "add_task", "complete_task"]);
+    expect(read).toEqual(["get_alerts", "get_attendance", "get_course_info", "get_exams", "get_gpa", "get_marks", "get_new_material", "get_notifications", "get_overview", "get_sync_status", "get_timetable", "list_assignments", "whats_new"]);
+    expect(plan).toEqual(["add_reminder"]);
   });
 
-  it("lets Claude add and tick off tasks and set reminders only with the planning scope", async () => {
+  it("lets Claude set reminders only with the planning scope", async () => {
     const userId = await seedStudent("planner");
     const token = await tokenFor(userId);
-    expect(await callText(token, "add_task", { title: "Revise trees", due: "2099-01-05 18:00", course: "CS-212", priority: "high" })).toMatch(/^Added to Orbit tasks: Revise trees \(CS-212\), due Mon 5 Jan, 18:00/);
     expect(await callText(token, "add_reminder", { title: "Start lab report", at: "2099-01-04 20:00" })).toMatch(/^Reminder set in Orbit for Sun 4 Jan, 20:00/);
     expect(await callText(token, "add_reminder", { title: "Past", at: "2000-01-01 10:00" })).toMatch(/already passed/);
-    expect(await callText(token, "list_tasks")).toContain("- Revise trees (CS-212): due Mon 5 Jan, 18:00, high priority");
-    expect(await callText(token, "complete_task", { title: "revise" })).toBe("Marked done: Revise trees. It counts towards today's streak.");
-    expect(await db.task.findFirstOrThrow({ where: { userId } })).toMatchObject({ status: "DONE" });
-    expect(await callText(token, "list_tasks")).toMatch(/^Streak: 1 day \(today done\)/);
 
     // A connection approved for reading only can't change anything.
     const { client_id } = await registerClient({ client_name: "Reader", redirect_uris: [REDIRECT] });
@@ -113,8 +108,8 @@ describe("MCP endpoint", () => {
     if (!check.ok) throw new Error("authorize failed");
     const code = new URL(await issueAuthorizationCode(userId, check.value)).searchParams.get("code")!;
     const readOnly = (await exchangeCode({ code, client_id, redirect_uri: REDIRECT, code_verifier: verifier })).access_token;
-    expect(await callText(readOnly, "add_task", { title: "Nope" })).toMatch(/can only read Orbit/);
-    expect(await db.task.count({ where: { userId, title: "Nope" } })).toBe(0);
+    expect(await callText(readOnly, "add_reminder", { title: "Nope", at: "2099-01-04 20:00" })).toMatch(/can only read Orbit/);
+    expect(await db.reminder.count({ where: { userId, title: "Nope" } })).toBe(0);
   });
 
   it("gives scheduled check-ins only real, upcoming things", async () => {
@@ -137,7 +132,7 @@ describe("MCP endpoint", () => {
   it("returns no data until the student allows Orbit to store their records", async () => {
     const userId = await seedStudent("noconsent", { consent: false });
     const token = await tokenFor(userId);
-    for (const name of ["get_overview", "list_assignments", "get_marks", "get_attendance", "get_timetable", "whats_new", "get_gpa", "get_alerts", "get_exams", "list_tasks"]) {
+    for (const name of ["get_overview", "list_assignments", "get_marks", "get_attendance", "get_timetable", "whats_new", "get_gpa", "get_alerts", "get_exams"]) {
       const text = await callText(token, name);
       expect(text).toContain("Orbit isn't storing this student's academic records yet");
       expect(text).not.toContain("noconsent");
@@ -223,7 +218,7 @@ describe("MCP tool answers", () => {
     expect(marks).toMatch(/^CS-110 Fundamentals of Programming: you 80\.0% weighted by Qalam's category weights on the 5% of the course graded \(4 of 5 points\); class average 60\.0% on the same graded share/);
 
     await db.activityEvent.create({ data: { userId, kind: "NEW_MATERIAL", source: "LMS", courseId: c.id, entityKey: "LMS:material:9", title: "CS-110: Lec-23 (PDF) added on the LMS", url: "https://lms.nust.edu.pk/mod/resource/view.php?id=9" } });
-    await db.activityEvent.create({ data: { userId, kind: "NEW_NOTICE", source: "QALAM", entityKey: "n1", title: "Quiz on Monday", seenAt: new Date() } });
+    await db.activityEvent.create({ data: { userId, kind: "CLASS_CHANGED", source: "QALAM", entityKey: "n1", title: "Quiz on Monday", seenAt: new Date() } });
     expect(await materialText(userId, { course: "cs-110" })).toMatch(/\(unseen\): CS-110: Lec-23 \(PDF\) added on the LMS \(https:\/\/lms\.nust\.edu\.pk\/mod\/resource\/view\.php\?id=9\)/);
     expect(await materialText(userId, { course: "MATH" })).toBe('No course matches "MATH".');
     const onlyMaterial = await whatsNewText(userId, { kind: "material" });

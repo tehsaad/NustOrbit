@@ -8,9 +8,9 @@
  */
 
 export type Layout = { w: number; h: number; wide: boolean; family: string };
-export type ShapeName = "dune" | "building" | "orbit" | "bars" | "bell" | "focus" | "chat" | "lit";
+export type ShapeName = "dune" | "building" | "orbit" | "bars" | "bell" | "chat" | "lit";
 /** Story order. "building" and "lit" are the Main Office (3D); "lit" has every window glowing. */
-export const SHAPES: ShapeName[] = ["dune", "building", "orbit", "bars", "bell", "focus", "chat", "lit"];
+export const SHAPES: ShapeName[] = ["dune", "building", "orbit", "bars", "bell", "chat", "lit"];
 export const IS_BUILDING = SHAPES.map((s) => s === "building" || s === "lit");
 
 export function rng(seed: number) {
@@ -124,26 +124,6 @@ const DRAW: Record<Drawn, (ctx: Ctx, l: Layout) => void> = {
     ctx.textBaseline = "middle";
     ctx.fillText("2", bx, by + br * 0.06);
     ctx.globalCompositeOperation = "source-over";
-  },
-  focus(ctx, l) {
-    const { cx, cy, s } = featureBox(l);
-    const r = s * 0.42;
-    ctx.lineCap = "round";
-    ctx.strokeStyle = WHITE;
-    ctx.lineWidth = s * 0.018;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = RED;
-    ctx.lineWidth = s * 0.07;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * 0.72);
-    ctx.stroke();
-    ctx.fillStyle = WHITE;
-    ctx.font = `800 ${s * 0.22}px ${l.family}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("25:00", cx, cy + s * 0.01);
   },
   chat(ctx, l) {
     const { cx, cy, s } = featureBox(l);

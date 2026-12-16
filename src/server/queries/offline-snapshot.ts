@@ -8,7 +8,7 @@ import { loadGpa } from "./gpa";
 /**
  * A compact copy of the student's last synced data, saved on their own device
  * so Orbit's offline page can show it when there is no connection or Orbit
- * can't be reached. Only what the offline page shows: no notes, tasks, emails
+ * can't be reached. Only what the offline page shows: no emails
  * or tokens. Times are ISO strings; the page formats them in `tz`.
  */
 export type OfflineSnapshot = {

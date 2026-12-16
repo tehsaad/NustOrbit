@@ -27,10 +27,8 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
       assignments: { orderBy: { dueAt: "asc" } },
       timetable: { orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }] },
       attendance: { orderBy: { date: "desc" } },
-      notes: { where: { archived: false }, orderBy: { updatedAt: "desc" }, take: 10, select: { id: true, title: true } },
       weightages: { orderBy: [{ component: "asc" }, { weightPct: "desc" }] },
       events: { where: { source: "QALAM", kind: { in: ["QUIZ", "EXAM"] }, startsAt: { gte: new Date(now.getTime() - 86400_000) } }, orderBy: { startsAt: "asc" }, take: 12, select: { id: true, title: true, kind: true, startsAt: true, allDay: true } },
-      notices: { orderBy: [{ postedAt: { sort: "desc", nulls: "last" } }], take: 8, select: { id: true, title: true, body: true, postedAt: true, attachmentUrl: true } },
     },
   });
   if (!course) notFound();
@@ -63,7 +61,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
 
       <CourseMarks course={course} assessments={course.assessments} defaultTarget={prefs.defaultTargetPct} />
 
-      <CourseQalam weightages={course.weightages} outline={course.outline} dates={course.events} notices={course.notices} tz={tz} />
+      <CourseQalam weightages={course.weightages} outline={course.outline} dates={course.events} tz={tz} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <SectionCard title="Assignments" href="/assignments">
@@ -100,16 +98,6 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
               ))}
             </ul>
           )}
-          {course.notes.length ? (
-            <div className="mt-3 border-t pt-2">
-              <p className="text-xs font-medium text-muted-foreground">Notes</p>
-              {course.notes.map((n) => (
-                <Link key={n.id} href={`/notes/${n.id}`} className="block truncate text-sm hover:underline">
-                  {n.title}
-                </Link>
-              ))}
-            </div>
-          ) : null}
         </SectionCard>
       </div>
     </div>

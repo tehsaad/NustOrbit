@@ -16,9 +16,7 @@ type Prefs = {
   weekStartsOn: number;
   defaultReminderMinutes: number;
   notifyPush: boolean;
-  notifyEmail: boolean;
   weeklyDigest: boolean;
-  classReflection: boolean;
   gradeScale: string | null;
   gradeScaleNote: string | null;
   gradeRepeatPolicy: string;
@@ -134,13 +132,7 @@ export function PreferencesForm({ prefs, qalamSection }: { prefs: Prefs; qalamSe
         <input type="checkbox" name="notifyPush" defaultChecked={prefs.notifyPush} className="size-4" /> Push notifications
       </label>
       <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="notifyEmail" defaultChecked={prefs.notifyEmail} className="size-4" /> Email notifications (if configured)
-      </label>
-      <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="weeklyDigest" defaultChecked={prefs.weeklyDigest} className="size-4" /> Sunday 7 PM summary of the week ahead
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="classReflection" defaultChecked={prefs.classReflection} className="size-4" /> After each class, ask what I learnt (opens a note)
       </label>
       <div className="sm:col-span-2">
         <SubmitButton pending={pending}>Save preferences</SubmitButton>

@@ -3,7 +3,7 @@ import { requireUser } from "@/server/auth/session";
 import { db } from "@/server/db";
 import { PROVIDERS } from "@/server/integrations/registry";
 import { lmsAllowedHosts } from "@/server/integrations/providers/lms";
-import { emailConfigured, googleConfigured, pushConfigured } from "@/server/env";
+import { pushConfigured } from "@/server/env";
 import { PageHeader } from "@/components/page-header";
 import { IntegrationCard } from "./integration-card";
 
@@ -20,12 +20,12 @@ export default async function IntegrationsPage({ searchParams }: { searchParams:
     db.syncRun.findMany({ where: { userId: user.id }, orderBy: { startedAt: "desc" }, take: 30 }),
     db.pushSubscription.count({ where: { userId: user.id } }),
   ]);
-  const env = { google: googleConfigured(), push: pushConfigured(), email: emailConfigured() };
+  const env = { push: pushConfigured() };
 
   const groups: { title: string; ids: string[] }[] = [
     { title: "University", ids: ["lms", "qalam"] },
-    { title: "Google", ids: ["google-calendar", "gmail", "google-tasks", "google-keep"] },
-    { title: "Notifications & devices", ids: ["web-push", "email", "android-companion"] },
+    { title: "Notifications", ids: ["web-push"] },
+    { title: "AI assistant", ids: ["claude"] },
   ];
 
   return (

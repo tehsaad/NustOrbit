@@ -2,7 +2,7 @@
  * Parsers for the Qalam pages Orbit reads beyond the dashboard, attendance,
  * gradebook, timetable and results: course outline and grading policy
  * (official weightages), the per-course assessment schedule, course
- * announcements, portal notifications, the exam datesheet and fee invoices.
+ * announcements, portal notifications and the exam datesheet.
  *
  * Layouts were taken from the live portal (Dec 2026): per-course pages use
  * UIkit tabs (`#tabs_anim1`, one tab per component such as Lecture or Lab) and
@@ -52,12 +52,6 @@ export function parseQalamDateTime(s: string | null | undefined): { date: Ymd; m
   const [h, m] = hm.split(":").map(Number);
   // Qalam writes "00:00" when only a day was set.
   return { date, minutes: h === 0 && m === 0 ? null : h * 60 + m };
-}
-
-/** "Rs. 125,400", "125400.00" → 125400; anything else → null. */
-export function money(s: string | null | undefined): number | null {
-  const v = clean(s).replace(/^(?:rs\.?|pkr)\s*/i, "").replace(/,/g, "");
-  return /^\d+(?:\.\d+)?$/.test(v) ? Number(v) : null;
 }
 
 /** The text after an `<h5>` heading up to the next table, i.e. the table a heading introduces. */
@@ -350,70 +344,6 @@ export function datesheet(html: string): QalamExam[] {
   }
   if (tables === 0) throw new QalamPageError("PORTAL_CHANGED", "The Qalam datesheet could not be read. The layout may have changed.");
   return out;
-}
-
-// ── Invoices (/student/invoices) ───────────────────────
-
-export type QalamInvoice = {
-  challanId: string;
-  invoiceDate: string | null;
-  dueDate: string | null;
-  term: string | null;
-  semester: string | null;
-  type: string | null;
-  scholarshipPct: number | null;
-  amount: number | null;
-  status: string | null;
-  paidDate: string | null;
-};
-
-export function invoices(html: string): QalamInvoice[] {
-  const d = doc(html);
-  const content = d.querySelector("#page_content_inner, .page_content_inner") ?? d;
-  const table = content.querySelectorAll("table").find((t) => {
-    const heads = t.querySelectorAll("th").map(txt);
-    return heads.some((h) => /challan|invoice/i.test(h)) && heads.some((h) => /amount/i.test(h));
-  });
-  if (!table) throw new QalamPageError("PORTAL_CHANGED", "The Qalam invoices list could not be read. The layout may have changed.");
-  const { headers, rows } = tableRows(table);
-  const iId = headerIndex(headers, /challan\s*(?:id|no)|invoice\s*(?:id|no)/i);
-  const iInv = headerIndex(headers, /invoice\s*date/i);
-  const iDue = headerIndex(headers, /due/i);
-  const iTerm = headerIndex(headers, /^term$/i);
-  const iSem = headerIndex(headers, /semester/i);
-  const iType = headerIndex(headers, /challan\s*type|^type$/i);
-  const iSch = headerIndex(headers, /scholarship/i);
-  const iAmt = headerIndex(headers, /payable|amount/i);
-  const iStatus = headerIndex(headers, /status/i);
-  const iPaid = headerIndex(headers, /paid\s*date/i);
-  const out: QalamInvoice[] = [];
-  for (const r of rows) {
-    const challanId = pick(r.cells, iId);
-    if (!challanId) continue;
-    const paid = pick(r.cells, iPaid);
-    out.push({
-      challanId,
-      invoiceDate: pick(r.cells, iInv),
-      dueDate: pick(r.cells, iDue),
-      term: pick(r.cells, iTerm),
-      semester: pick(r.cells, iSem),
-      type: pick(r.cells, iType),
-      scholarshipPct: iSch != null ? num(r.cells[iSch]) : null,
-      amount: iAmt != null ? money(r.cells[iAmt]) : null,
-      status: pick(r.cells, iStatus),
-      paidDate: paid && parseQalamDate(paid) ? paid : null,
-    });
-  }
-  return out;
-}
-
-/** PAID / UNPAID / CANCELLED / OTHER from Qalam's status text (and a paid date). */
-export function invoiceState(inv: Pick<QalamInvoice, "status" | "paidDate">): "PAID" | "UNPAID" | "CANCELLED" | "OTHER" {
-  const s = (inv.status ?? "").toLowerCase();
-  if (/cancel/.test(s)) return "CANCELLED";
-  if (/un\s*paid|not\s*paid|pending|due|open|overdue|draft/.test(s)) return "UNPAID";
-  if (/paid|clear|settled|posted/.test(s) || inv.paidDate) return "PAID";
-  return "OTHER";
 }
 
 // ── Make-up, cancelled and rescheduled classes ─────────

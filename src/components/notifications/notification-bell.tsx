@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Bell, BookOpen, CalendarClock, ClipboardList, GraduationCap, Megaphone, PenLine, Receipt, Users } from "lucide-react";
+import { Bell, BookOpen, CalendarClock, ClipboardList, GraduationCap, PenLine } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import type { BellItem } from "@/domain/notifications";
@@ -37,10 +37,7 @@ const ICON: Record<BellItem["kind"], typeof Bell> = {
   mark: PenLine,
   grade: GraduationCap,
   assignment: ClipboardList,
-  notice: Megaphone,
   class: CalendarClock,
-  invoice: Receipt,
-  post: Users,
   deadline: ClipboardList,
   exam: GraduationCap,
   update: BookOpen,
@@ -75,7 +72,7 @@ function when(iso: string, tz: string): string {
 }
 
 /**
- * The bell at the top right: new marks, notices and other updates from syncs,
+ * The bell at the top right: new marks and other updates from syncs,
  * plus deadlines due within a day and quizzes or exams within three days. The
  * red count clears when the list is opened, like YouTube's.
  */
@@ -179,7 +176,7 @@ export function NotificationBell({ className }: { className?: string }) {
           {!loaded ? (
             <p className="px-4 py-6 text-center text-sm text-muted-foreground">Loading…</p>
           ) : items.length === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-muted-foreground">No notifications yet. New marks, notices, deadlines and exams will show up here.</p>
+            <p className="px-4 py-6 text-center text-sm text-muted-foreground">No notifications yet. New marks, deadlines and exams will show up here.</p>
           ) : (
             <>
               {upcoming.length ? <Group label="Coming up" items={upcoming} tz={tz} now={now} onPick={() => setOpen(false)} /> : null}

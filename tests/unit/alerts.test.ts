@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysUntil, digestText, examAlertFor, lastDigestTime, milestoneDates, nextDigestTimes, reflectionFor, streak } from "@/domain/alerts";
+import { daysUntil, digestText, examAlertFor, lastDigestTime, nextDigestTimes } from "@/domain/alerts";
 import { categoryBreakdown } from "@/domain/grades";
 
 const TZ = "Asia/Karachi";
@@ -35,44 +35,8 @@ describe("weekly digest", () => {
     expect(lastDigestTime(d("2026-12-13T13:00:00Z"), TZ)).toEqual(d("2026-12-06T14:00:00Z"));
   });
   it("summarises only what's actually pending", () => {
-    expect(digestText({ assignments: [], exams: [], tasks: [], overdue: 0 }, TZ).body).toMatch(/Nothing pending/);
-    expect(digestText({ assignments: [{ title: "A1", dueAt: null }], exams: [{ title: "Quiz 1", kind: "QUIZ", startsAt: d("2026-12-15T05:00:00Z") }], tasks: [], overdue: 2 }, TZ).body).toBe("This week: 1 quiz/exam (Quiz 1 Tue), 1 assignment due, 2 overdue.");
-  });
-});
-
-describe("post-class prompt", () => {
-  it("opens a note for the course five minutes after class", () => {
-    const r = reflectionFor({ title: "DS", endsAt: d("2026-12-14T06:00:00Z"), course: { id: "c1", code: "CS-212", name: "DS" } });
-    expect(r.at).toEqual(d("2026-12-14T06:05:00Z"));
-    expect(r.url).toBe("/notes/new?course=c1");
-    expect(r.title).toBe("What did you learn in CS-212 today?");
-  });
-});
-
-describe("streaks", () => {
-  const now = d("2026-12-12T12:00:00Z");
-  it("counts consecutive days ending today", () => {
-    expect(streak([d("2026-12-12T08:00:00Z"), d("2026-12-11T08:00:00Z"), d("2026-12-10T08:00:00Z"), d("2026-12-08T08:00:00Z")], now, TZ)).toEqual({ current: 3, best: 3, today: true });
-  });
-  it("stays alive until the day ends", () => {
-    expect(streak([d("2026-12-11T08:00:00Z"), d("2026-12-10T08:00:00Z")], now, TZ)).toEqual({ current: 2, best: 2, today: false });
-  });
-  it("breaks after a missed day but remembers the best", () => {
-    expect(streak([d("2026-12-09T08:00:00Z"), d("2026-12-08T08:00:00Z"), d("2026-12-07T08:00:00Z")], now, TZ)).toEqual({ current: 0, best: 3, today: false });
-  });
-});
-
-describe("milestones", () => {
-  it("spreads steps before the deadline, the last 6 hours early", () => {
-    const now = d("2026-12-12T07:00:00Z");
-    const due = d("2026-12-18T18:59:00Z");
-    const m = milestoneDates(now, due, 3, TZ);
-    expect(m).toHaveLength(3);
-    expect(m[2]).toEqual(d("2026-12-18T12:59:00Z"));
-    expect(m[0] > now && m[0] < m[1] && m[1] < m[2]).toBe(true);
-  });
-  it("refuses when there isn't enough time", () => {
-    expect(milestoneDates(d("2026-12-12T07:00:00Z"), d("2026-12-12T14:00:00Z"), 3, TZ)).toEqual([]);
+    expect(digestText({ assignments: [], exams: [], overdue: 0 }, TZ).body).toMatch(/Nothing pending/);
+    expect(digestText({ assignments: [{ title: "A1", dueAt: null }], exams: [{ title: "Quiz 1", kind: "QUIZ", startsAt: d("2026-12-15T05:00:00Z") }], overdue: 2 }, TZ).body).toBe("This week: 1 quiz/exam (Quiz 1 Tue), 1 assignment due, 2 overdue.");
   });
 });
 

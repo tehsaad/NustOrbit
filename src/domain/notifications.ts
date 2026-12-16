@@ -6,7 +6,7 @@
 export type BellItem = {
   /** Stable per item; an alert's key changes if its date moves, so it shows again. */
   key: string;
-  kind: "mark" | "notice" | "assignment" | "class" | "grade" | "invoice" | "post" | "deadline" | "exam" | "update";
+  kind: "mark" | "assignment" | "class" | "grade" | "deadline" | "exam" | "update";
   title: string;
   detail: string | null;
   url: string;
@@ -26,10 +26,7 @@ const KIND: Record<string, BellItem["kind"]> = {
   GRADE_POSTED: "grade",
   SUBMISSION_CHANGED: "assignment",
   NEW_ASSIGNMENT: "assignment",
-  NEW_NOTICE: "notice",
   CLASS_CHANGED: "class",
-  INVOICE_POSTED: "invoice",
-  CLASS_POST: "post",
 };
 
 type Course = { code: string | null; name: string } | null;

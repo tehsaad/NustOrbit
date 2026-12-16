@@ -52,10 +52,8 @@ export function fakeQalam(opts: FakeOpts = {}) {
       "/student/course/outline/9102": "outline.html",
       "/student/course/gradepoints/9102": "gradepoints.html",
       "/student/course/assessment/9102": "assessment_empty.html",
-      "/student/messinvoices": "invoices.html",
       "/student/notifications": "notifications.html",
       "/student/exam/datesheet": "datesheet.html",
-      "/student/invoices": "invoices.html",
     };
     const custom = opts.override?.(url.pathname);
     if (custom) return html(custom);

@@ -27,11 +27,10 @@ const MORPH = 0.68; // share of each step spent moving; the rest holds the shape
 
 type Panel = { key: string; rail: string; title: string; body: string; note?: string; cta?: boolean };
 const PANELS: Panel[] = [
-  { key: "building", rail: "Campus", title: "Every grain, gathered.", body: "Qalam, the LMS and your own plans, together in one place. Built by NUST students, for the semester you're living now." },
+  { key: "building", rail: "Campus", title: "Every grain, gathered.", body: "Qalam and the LMS, together in one place. Built by NUST students, for the semester you're living now." },
   { key: "orbit", rail: "Your day", title: "Your day, in orbit", body: "Today's classes, labs and deadlines on one screen, each course keeping its own colour everywhere you see it." },
   { key: "bars", rail: "Marks", title: "Marks, weighed the way Qalam weighs them", body: "Every quiz, assignment and exam next to the class average, and what you need on the rest to reach your target." },
   { key: "bell", rail: "Alerts", title: "Two days' warning", body: "A reminder on your phone two days before each quiz and exam, with a countdown to the day itself." },
-  { key: "focus", rail: "Focus", title: "Lock in", body: "A focus timer that keeps your study streak going, with a short quote to start each session." },
   { key: "chat", rail: "Claude", title: "Ask Claude about your semester", body: "Connect Orbit to Claude and ask what's due this week, how your marks compare with the class, or how many classes you can still miss." },
   { key: "lit", rail: "Start", title: "Your semester, in one orbit.", body: "Sign in with the NUST email and password you use for Qalam.", cta: true },
 ];

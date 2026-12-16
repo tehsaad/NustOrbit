@@ -15,29 +15,22 @@ export type Capability =
   | "timetable"
   | "results"
   | "events.read"
-  | "events.write"
-  | "email.read"
-  | "tasks.read"
-  | "notes"
   | "notifications"
-  | "alarms";
+  | "read-only access";
 
-export type ConnectMethod = "oauth" | "secret-url" | "api-token" | "password" | "file-import" | "built-in" | "unavailable";
+export type ConnectMethod = "oauth" | "secret-url" | "api-token" | "password" | "file-import" | "built-in";
 
-export type ProviderId = "lms" | "qalam" | "google-calendar" | "gmail" | "google-tasks" | "google-keep" | "web-push" | "email" | "android-companion";
+export type ProviderId = "lms" | "qalam" | "web-push" | "claude";
 
 export type ProviderDefinition = {
   id: ProviderId;
   name: string;
-  category: "university" | "google" | "notifications" | "device";
+  category: "university" | "notifications" | "assistant";
   description: string;
   methods: ConnectMethod[];
   capabilities: Capability[];
-  /** OAuth scopes requested, with a plain-language reason for each. */
-  scopes?: { scope: string; reason: string; sensitive?: boolean }[];
-  supportsRefresh?: boolean;
   /** Honest availability note shown on the card. */
-  availability: "available" | "needs-configuration" | "import-only" | "planned" | "not-available";
+  availability: "available" | "needs-configuration";
   note: string;
   docs?: string;
 };
@@ -67,62 +60,6 @@ export const PROVIDERS: ProviderDefinition[] = [
       "Sign in with your NUST username and password. Qalam has no public API or tokens, so Orbit signs in like a browser and reads your student pages (courses, attendance, marks with class averages, timetable, results). Your login is stored encrypted so Orbit can sign in again when Qalam's session expires; disconnect to delete it. CSV import remains available.",
   },
   {
-    id: "google-calendar",
-    name: "Google Calendar",
-    category: "google",
-    description: "Show your Google events, push Orbit events, and copy deadlines, quizzes and tasks into Google with reminders 2 days and 1 hour before (works on iPhone too).",
-    methods: ["oauth"],
-    capabilities: ["events.read", "events.write"],
-    scopes: [
-      { scope: "https://www.googleapis.com/auth/calendar.events", reason: "Read your events and create/update events you explicitly push from Orbit." },
-    ],
-    supportsRefresh: true,
-    availability: "needs-configuration",
-    note: "Requires GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET for an OAuth client you own.",
-    docs: "https://developers.google.com/workspace/calendar/api/guides/overview",
-  },
-  {
-    id: "gmail",
-    name: "Gmail",
-    category: "google",
-    description: "Unread counts, university messages and suggested deadlines from your inbox.",
-    methods: ["oauth"],
-    capabilities: ["email.read"],
-    scopes: [
-      {
-        scope: "https://www.googleapis.com/auth/gmail.readonly",
-        reason: "Read message headers and snippets to count unread mail and spot academic notices. Orbit never sends or deletes mail.",
-        sensitive: true,
-      },
-    ],
-    supportsRefresh: true,
-    availability: "needs-configuration",
-    note: "Restricted scope: while the OAuth app is in Testing mode only listed test users can connect, and Google may expire grants after 7 days.",
-    docs: "https://developers.google.com/workspace/gmail/api/guides",
-  },
-  {
-    id: "google-tasks",
-    name: "Google Tasks",
-    category: "google",
-    description: "Two-way task sync with Google Tasks.",
-    methods: ["oauth"],
-    capabilities: ["tasks.read"],
-    availability: "planned",
-    note: "The Google Tasks API is available; the adapter is planned but not built yet. Orbit's own task list works today.",
-    docs: "https://developers.google.com/workspace/tasks",
-  },
-  {
-    id: "google-keep",
-    name: "Google Keep",
-    category: "google",
-    description: "Import notes from Keep.",
-    methods: ["unavailable"],
-    capabilities: ["notes"],
-    availability: "not-available",
-    note: "The Google Keep API is limited to Google Workspace administrators (domain-wide delegation) and is not usable for personal accounts. Orbit uses its own notes.",
-    docs: "https://developers.google.com/workspace/keep/api/guides",
-  },
-  {
     id: "web-push",
     name: "Browser notifications",
     category: "notifications",
@@ -133,26 +70,15 @@ export const PROVIDERS: ProviderDefinition[] = [
     note: "Enable per device. On Android, notifications arrive through Chrome even when Orbit is closed.",
   },
   {
-    id: "email",
-    name: "Email reminders",
-    category: "notifications",
-    description: "Reminder emails sent to your account address.",
-    methods: ["built-in"],
-    capabilities: ["notifications"],
-    availability: "needs-configuration",
-    note: "Requires RESEND_API_KEY and EMAIL_FROM.",
-  },
-  {
-    id: "android-companion",
-    name: "Samsung / Android alarms",
-    category: "device",
-    description: "Create real alarms in the phone's clock app.",
-    methods: ["unavailable"],
-    capabilities: ["alarms"],
-    availability: "planned",
-    note:
-      "Samsung Clock has no public cloud API and websites cannot set device alarms. Real alarms need a small Android companion app using AlarmClock.ACTION_SET_ALARM. Until then, use Orbit push reminders or download .ics events with alerts.",
-    docs: "https://developer.android.com/reference/android/provider/AlarmClock",
+    id: "claude",
+    name: "Claude",
+    category: "assistant",
+    description: "Ask Claude about your deadlines, marks, attendance and timetable, or have it check Orbit for you every day.",
+    methods: ["oauth"],
+    capabilities: ["read-only access", "notifications"],
+    availability: "available",
+    note: "Orbit is an MCP connector: Claude signs in to Orbit with OAuth and can only read your own records (plus add reminders if you allow it). It can't change anything on Qalam or the LMS.",
+    docs: "https://modelcontextprotocol.io",
   },
 ];
 

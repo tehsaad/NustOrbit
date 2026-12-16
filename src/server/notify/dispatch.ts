@@ -1,14 +1,13 @@
 import "server-only";
 import { db } from "@/server/db";
 import { nextOccurrence, MAX_DELIVERY_ATTEMPTS, retryDelayMs } from "@/domain/reminders";
-import { sendPush, sendReminderEmail, type Payload } from "./channels";
+import { sendPush, type Payload } from "./channels";
 import { log } from "@/server/log";
 import type { Reminder } from "@/generated/prisma/client";
 
 async function deliver(channel: string, userId: string, payload: Payload): Promise<{ delivered: number; error?: string }> {
   // Phones already hold reminders as exact local notifications (Android app), so only browsers get them here.
   if (channel === "PUSH") return sendPush(userId, payload, { phones: false });
-  if (channel === "EMAIL") return sendReminderEmail(userId, payload);
   // IN_APP deliveries are shown in Orbit's notification list; recording them is the delivery.
   return { delivered: 1 };
 }

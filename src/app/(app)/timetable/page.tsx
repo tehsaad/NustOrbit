@@ -42,7 +42,7 @@ export default async function TimetablePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Timetable" description="Your weekly classes as Qalam lists them, with make-up and cancelled classes that Qalam notices announce. Orbit doesn't send class alerts; tap the alarm icon on a class if you want one." />
+      <PageHeader title="Timetable" description="Your weekly classes as Qalam lists them, with make-up and cancelled classes that Qalam announces. Orbit doesn't send class alerts; tap the alarm icon on a class if you want one." />
 
       {conflicts.length ? (
         <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm" role="status">

@@ -4,7 +4,7 @@ import { Bell, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FormDialog, SelectField, TextAreaField, TextField } from "@/components/forms";
 import { saveEvent } from "@/server/actions/schedule";
-import { saveReminder } from "@/server/actions/productivity";
+import { saveReminder } from "@/server/actions/reminders";
 
 const KINDS = ["STUDY", "EXAM", "QUIZ", "DEADLINE", "CLASS", "PERSONAL", "OTHER"].map((k) => ({ value: k, label: k.charAt(0) + k.slice(1).toLowerCase() }));
 
@@ -26,7 +26,7 @@ export function EventFormDialog({ courses, ev, defaultOpen, tz }: { courses: { v
         )
       }
       title={ev ? "Edit event" : "New Orbit event"}
-      description={`Times are in ${tz}. Orbit events stay in Orbit unless you explicitly push them to Google.`}
+      description={`Times are in ${tz}. Events you add here stay in Orbit.`}
       action={saveEvent}
       wide
     >
@@ -85,9 +85,6 @@ export function ReminderFormDialog() {
             </label>
             <label className="flex items-center gap-2">
               <input type="checkbox" name="channels" value="IN_APP" defaultChecked className="size-4" /> In Orbit
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" name="channels" value="EMAIL" className="size-4" /> Email (if configured)
             </label>
           </fieldset>
         </div>
