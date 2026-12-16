@@ -59,9 +59,7 @@ export default async function SettingsPage() {
             weekStartsOn: prefs.weekStartsOn,
             defaultReminderMinutes: prefs.defaultReminderMinutes,
             notifyPush: prefs.notifyPush,
-            notifyEmail: prefs.notifyEmail,
             weeklyDigest: prefs.weeklyDigest,
-            classReflection: prefs.classReflection,
             gradeScale: prefs.gradeScale,
             gradeScaleNote: prefs.gradeScaleNote,
             gradeRepeatPolicy: prefs.gradeRepeatPolicy,
@@ -128,10 +126,10 @@ export default async function SettingsPage() {
           </ul>
           <pre className="select-all whitespace-pre-wrap rounded-xl border bg-muted/40 p-3 text-xs">
             {
-              "Every day at 8 AM and 8 PM, use the Orbit connector's get_alerts tool. If it lists anything, send me a short message with each quiz, exam, deadline, reminder and task, soonest first. If it says nothing needs attention, don't message me."
+              "Every day at 8 AM and 8 PM, use the Orbit connector's get_alerts tool. If it lists anything, send me a short message with each quiz, exam, deadline and reminder, soonest first. If it says nothing needs attention, don't message me."
             }
           </pre>
-          <p className="text-[11px] text-muted-foreground">Claude can also add tasks and reminders for you (&ldquo;remind me Sunday at 9 PM to start the lab report&rdquo;). Everything it reads is your own Orbit data; it can&apos;t change marks or anything on Qalam or the LMS.</p>
+          <p className="text-[11px] text-muted-foreground">Claude can also add reminders for you (&ldquo;remind me Sunday at 9 PM to start the lab report&rdquo;). Everything it reads is your own Orbit data; it can&apos;t change marks or anything on Qalam or the LMS.</p>
         </div>
       </SectionCard>
       <SectionCard title="Your data">
@@ -156,11 +154,6 @@ export default async function SettingsPage() {
           <Button asChild variant="outline" size="sm">
             <a href="/api/export/backup">
               <Download /> Full backup (JSON)
-            </a>
-          </Button>
-          <Button asChild variant="outline" size="sm">
-            <a href="/api/export/backup?scope=notes&format=md">
-              <Download /> Notes (Markdown)
             </a>
           </Button>
           <Button asChild variant="outline" size="sm">

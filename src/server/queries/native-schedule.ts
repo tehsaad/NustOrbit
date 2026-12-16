@@ -4,14 +4,13 @@ import { getPrefs } from "@/server/prefs";
 import { nextOccurrence, type Recurrence } from "@/domain/reminders";
 import { NOTIFY_KINDS } from "@/domain/activity";
 import { DUE_ALERT_MS, dueAlertFor } from "@/domain/due-alerts";
-import { EXAM_ALERT_MS, digestText, examAlertFor, nextDigestTimes, reflectionFor } from "@/domain/alerts";
-import { classOccurrences } from "./schedule";
+import { EXAM_ALERT_MS, digestText, examAlertFor, nextDigestTimes } from "@/domain/alerts";
 import { weekAhead } from "@/server/notify/alerts";
 
 export type NativeNotification = {
   /** Stable key so the app can replace instead of duplicating. */
   key: string;
-  kind: "reminder" | "deadline" | "update" | "exam" | "digest" | "reflection" | "class";
+  kind: "reminder" | "deadline" | "update" | "exam" | "digest" | "class";
   title: string;
   body: string;
   /** When the phone should show the notification (ISO, UTC). */
@@ -25,7 +24,7 @@ export type NativeNotification = {
  * these few on purpose: new marks and new assignments (right away), an alert two
  * days before each unsubmitted assignment is due, two days before each quiz or
  * exam on the calendar, reminders the student set themselves, the Sunday week
- * summary, and (opt-in) a note prompt after each class. The app replaces its whole schedule with
+ * summary. The app replaces its whole schedule with
  * this list each time it syncs, so changes in Orbit reach the phone.
  */
 export async function nativeSchedule(userId: string, now = new Date(), days = 14): Promise<NativeNotification[]> {
@@ -45,11 +44,11 @@ export async function nativeSchedule(userId: string, now = new Date(), days = 14
   };
 
   // Make-up / rescheduled classes Qalam announced: a heads-up an hour before, since they're off the usual timetable.
-  const extra = await db.classSession.findMany({ where: { userId, source: { in: ["QALAM", "CLASS_HUB"] }, status: "SCHEDULED", startsAt: { gt: now, lte: new Date(horizon.getTime() + 3600_000) } }, include: { course: { select: { code: true, name: true } } } });
+  const extra = await db.classSession.findMany({ where: { userId, source: "QALAM", status: "SCHEDULED", startsAt: { gt: now, lte: new Date(horizon.getTime() + 3600_000) } }, include: { course: { select: { code: true, name: true } } } });
   for (const c of extra) {
     const name = c.course ? (c.course.code ?? c.course.name) : (c.title ?? "Class");
     const time = new Intl.DateTimeFormat("en-GB", { timeZone: prefs.timezone, hour: "2-digit", minute: "2-digit", hour12: false }).format(c.startsAt);
-    push({ key: `makeup:${c.id}:${c.startsAt.getTime()}`, kind: "class", title: `Make-up class at ${time}: ${name}`, body: `${c.title ?? name}${c.room ? `, ${c.room}` : ""}. ${c.source === "CLASS_HUB" ? "Posted by your CR." : "Announced on Qalam."}`, at: new Date(c.startsAt.getTime() - 3600_000).toISOString(), url: "/timetable" });
+    push({ key: `makeup:${c.id}:${c.startsAt.getTime()}`, kind: "class", title: `Make-up class at ${time}: ${name}`, body: `${c.title ?? name}${c.room ? `, ${c.room}` : ""}. Announced on Qalam.`, at: new Date(c.startsAt.getTime() - 3600_000).toISOString(), url: "/timetable" });
   }
 
   for (const a of assignments) {
@@ -66,15 +65,8 @@ export async function nativeSchedule(userId: string, now = new Date(), days = 14
   if (prefs.weeklyDigest) {
     const d = digestText(await weekAhead(userId, now), prefs.timezone);
     nextDigestTimes(now, prefs.timezone, 2).forEach((t, i) =>
-      push({ key: `digest:${t.getTime()}`, kind: "digest", title: d.title, body: i === 0 ? d.body : "Open Orbit to see what's pending this week.", at: t.toISOString(), url: "/tasks" }),
+      push({ key: `digest:${t.getTime()}`, kind: "digest", title: d.title, body: i === 0 ? d.body : "Open Orbit to see what's pending this week.", at: t.toISOString(), url: "/assignments" }),
     );
-  }
-  if (prefs.classReflection) {
-    for (const c of await classOccurrences(userId, now, new Date(Math.min(horizon.getTime(), now.getTime() + 7 * 86400_000)))) {
-      if (c.status === "CANCELLED") continue;
-      const r = reflectionFor(c);
-      push({ key: `reflect:${c.slotId}:${c.startsAt.getTime()}`, kind: "reflection", title: r.title, body: r.body, at: r.at.toISOString(), url: r.url });
-    }
   }
   for (const r of reminders) {
     let at: Date | null = r.remindAt;

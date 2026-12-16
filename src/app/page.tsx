@@ -21,7 +21,7 @@ const SOURCES = [
   },
   {
     name: "You",
-    items: ["Tasks, notes and reminders of your own", "A personal calendar next to your classes", "Reminders on your phone before a deadline"],
+    items: ["Reminders of your own", "A personal calendar next to your classes", "Browser notifications before a deadline"],
   },
 ];
 

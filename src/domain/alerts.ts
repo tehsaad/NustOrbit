@@ -1,4 +1,4 @@
-import { addDaysYmd, dayBounds, formatInZone, ymdDayOfWeek, ymdInZone, zonedWallTime, type Ymd } from "./time";
+import { addDaysYmd, formatInZone, ymdDayOfWeek, ymdInZone, zonedWallTime, type Ymd } from "./time";
 
 /**
  * Alerts built only from dates Orbit actually has: a quiz or exam on the LMS
@@ -67,7 +67,6 @@ export function lastDigestTime(now: Date, tz: string): Date {
 export type DigestInput = {
   assignments: { title: string; dueAt: Date | null }[];
   exams: { title: string; kind: string; startsAt: Date }[];
-  tasks: { title: string; dueAt: Date | null }[];
   overdue: number;
 };
 
@@ -75,80 +74,7 @@ export function digestText(d: DigestInput, tz: string): { title: string; body: s
   const parts: string[] = [];
   if (d.exams.length) parts.push(`${d.exams.length} quiz/exam${d.exams.length === 1 ? "" : "s"} (${d.exams.slice(0, 2).map((e) => `${e.title} ${formatInZone(e.startsAt, tz, { weekday: "short" })}`).join(", ")})`);
   if (d.assignments.length) parts.push(`${d.assignments.length} assignment${d.assignments.length === 1 ? "" : "s"} due`);
-  if (d.tasks.length) parts.push(`${d.tasks.length} task${d.tasks.length === 1 ? "" : "s"} planned`);
   if (d.overdue) parts.push(`${d.overdue} overdue`);
   const body = parts.length ? `This week: ${parts.join(", ")}.` : "Nothing pending on Orbit for the coming week.";
   return { title: "Your week ahead", body };
-}
-
-// ── Post-class reflection ─────────────────────────────
-
-export const REFLECTION_DELAY_MS = 5 * 60_000;
-
-export function reflectionFor(c: { title: string; endsAt: Date; course?: { id: string; code: string | null; name: string } | null }) {
-  const name = c.course ? (c.course.code ?? c.course.name) : c.title;
-  const q = c.course ? `?course=${encodeURIComponent(c.course.id)}` : "";
-  return { at: new Date(c.endsAt.getTime() + REFLECTION_DELAY_MS), title: `What did you learn in ${name} today?`, body: "Two lines now save an hour before the quiz. Tap to write a quick note.", url: `/notes/new${q}` };
-}
-
-// ── Streaks ───────────────────────────────────────────
-
-/**
- * Consecutive days (in the student's timezone) with at least one finished task
- * or completed focus session, ending today, or yesterday when nothing is done
- * yet today (the streak is still alive until the day ends).
- */
-export function streak(doneAt: Date[], now: Date, tz: string): { current: number; best: number; today: boolean } {
-  const key = (y: Ymd) => `${y.y}-${y.m}-${y.d}`;
-  const days = new Set(doneAt.map((d) => key(ymdInZone(d, tz))));
-  const todayYmd = ymdInZone(now, tz);
-  const today = days.has(key(todayYmd));
-  let current = 0;
-  let day = today ? todayYmd : addDaysYmd(todayYmd, -1);
-  while (days.has(key(day))) {
-    current++;
-    day = addDaysYmd(day, -1);
-  }
-  // Best run over the recorded days.
-  const sorted = [...days].map((k) => k.split("-").map(Number)).map(([y, m, d]) => Date.UTC(y, m - 1, d)).sort((a, b) => a - b);
-  let best = 0;
-  let run = 0;
-  for (let i = 0; i < sorted.length; i++) {
-    run = i > 0 && sorted[i] - sorted[i - 1] === 86400_000 ? run + 1 : 1;
-    best = Math.max(best, run);
-  }
-  return { current, best: Math.max(best, current), today };
-}
-
-// ── Milestones ────────────────────────────────────────
-
-export const MILESTONE_PRESETS: Record<number, string[]> = {
-  2: ["First draft", "Final check and submit"],
-  3: ["Understand the task and gather material", "Complete a full draft", "Review, polish and submit"],
-  4: ["Understand the task and gather material", "Do the first half", "Finish the draft", "Review, polish and submit"],
-};
-
-/**
- * Splits the time until a deadline into `n` milestones, evenly, each due at
- * 21:00 local on its day. The last one is due 6 hours before the deadline so
- * there is room to submit. Returns [] when there isn't enough time for n steps.
- */
-export function milestoneDates(now: Date, dueAt: Date, n: number, tz: string): Date[] {
-  const end = new Date(dueAt.getTime() - 6 * 3600_000);
-  const span = end.getTime() - now.getTime();
-  if (n < 1 || span < n * 3600_000) return [];
-  const out: Date[] = [];
-  for (let i = 1; i <= n; i++) {
-    const raw = new Date(now.getTime() + (span * i) / n);
-    if (i === n) {
-      out.push(end);
-      continue;
-    }
-    const evening = zonedWallTime(ymdInZone(raw, tz), 21 * 60, tz);
-    const { start } = dayBounds(raw, tz);
-    out.push(evening > now && evening < end && evening >= start ? evening : raw);
-  }
-  // Keep them strictly increasing.
-  for (let i = 1; i < out.length; i++) if (out[i] <= out[i - 1]) out[i] = new Date(out[i - 1].getTime() + 3600_000);
-  return out;
 }

@@ -32,13 +32,11 @@ export type AssignmentSnap = {
 
 export type GradeSnap = { key: string; source: Source; courseId: string | null; course: string | null; term: string | null; letter: string | null; points: number | null };
 
-export type NoticeSnap = { key: string; source: Source; courseId: string | null; course: string | null; kind: "NOTIFICATION" | "COURSE_ANNOUNCEMENT"; title: string };
 export type SessionSnap = { key: string; source: Source; courseId: string | null; course: string | null; status: string; startsAt: Date; endsAt: Date; room: string | null };
-export type InvoiceSnap = { key: string; source: Source; challanId: string; category: string; state: string; amount: number | null; dueDate: Date | null };
 
-export type Snapshot = { marks: MarkSnap[]; assignments: AssignmentSnap[]; grades: GradeSnap[]; notices?: NoticeSnap[]; sessions?: SessionSnap[]; invoices?: InvoiceSnap[] };
+export type Snapshot = { marks: MarkSnap[]; assignments: AssignmentSnap[]; grades: GradeSnap[]; sessions?: SessionSnap[] };
 
-export type ActivityKind = "NEW_MARK" | "MARK_CHANGED" | "NEW_ASSIGNMENT" | "SUBMISSION_CHANGED" | "GRADE_POSTED" | "NEW_NOTICE" | "CLASS_CHANGED" | "INVOICE_POSTED" | "CLASS_POST" | "NEW_MATERIAL";
+export type ActivityKind = "NEW_MARK" | "MARK_CHANGED" | "NEW_ASSIGNMENT" | "SUBMISSION_CHANGED" | "GRADE_POSTED" | "CLASS_CHANGED" | "NEW_MATERIAL";
 
 export type ActivityDraft = { kind: ActivityKind; source: Source; courseId: string | null; entityKey: string; title: string; detail: string | null; url: string };
 
@@ -140,12 +138,6 @@ export function diffSnapshots(before: Snapshot, after: Snapshot, tz = "Asia/Kara
     }
   }
 
-  const prevNotices = new Set((before.notices ?? []).map((n) => n.key));
-  for (const n of after.notices ?? []) {
-    if (prevNotices.has(n.key)) continue;
-    out.push({ kind: "NEW_NOTICE", source: n.source, courseId: n.courseId, entityKey: n.key, title: `${prefix(n.course)}${n.kind === "COURSE_ANNOUNCEMENT" ? "Announcement" : "Qalam notification"}: ${n.title}`, detail: null, url: "/notices" });
-  }
-
   const prevSessions = new Map((before.sessions ?? []).map((x) => [x.key, x]));
   for (const x of after.sessions ?? []) {
     const p = prevSessions.get(x.key);
@@ -162,29 +154,12 @@ export function diffSnapshots(before: Snapshot, after: Snapshot, tz = "Asia/Kara
     });
   }
 
-  const prevInv = new Map((before.invoices ?? []).map((i) => [i.key, i]));
-  for (const i of after.invoices ?? []) {
-    const p = prevInv.get(i.key);
-    if (p && p.state === i.state) continue;
-    if (!p && i.state !== "UNPAID") continue;
-    const label = i.category === "MESS" ? "Mess invoice" : "Fee invoice";
-    const amount = i.amount != null ? `Rs ${i.amount.toLocaleString("en-PK")}` : "Amount not shown";
-    out.push({
-      kind: "INVOICE_POSTED",
-      source: i.source,
-      courseId: null,
-      entityKey: `${i.key}:${i.state}`,
-      title: p ? `${label} ${i.challanId}: ${i.state === "PAID" ? "paid" : i.state.toLowerCase()}` : `New ${label.toLowerCase()} ${i.challanId}`,
-      detail: [amount, i.dueDate ? `due ${when.format(i.dueDate)}` : null].filter(Boolean).join(" · "),
-      url: "/fees",
-    });
-  }
   return out;
 }
 
 /** One push/notification line summarising a batch. */
 /** Only these reach the phone: marks uploaded or changed, official grades, and new assignments. Submission updates stay in the feed. */
-export const NOTIFY_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED", "NEW_ASSIGNMENT", "NEW_NOTICE", "CLASS_CHANGED", "INVOICE_POSTED", "CLASS_POST", "NEW_MATERIAL"]);
+export const NOTIFY_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED", "NEW_ASSIGNMENT", "CLASS_CHANGED", "NEW_MATERIAL"]);
 const MARK_KINDS: ReadonlySet<ActivityKind> = new Set<ActivityKind>(["NEW_MARK", "MARK_CHANGED", "GRADE_POSTED"]);
 
 /** One notification for a sync's notifiable updates, or null when there are none. */
@@ -200,32 +175,24 @@ export function summarize(events: Pick<ActivityDraft, "kind" | "title">[]): { ti
           ? "Grade posted"
           : e.kind === "MARK_CHANGED"
             ? "Mark updated"
-            : e.kind === "NEW_NOTICE"
-              ? "New Qalam notice"
-              : e.kind === "CLASS_CHANGED"
-                ? "Class schedule change"
-                : e.kind === "INVOICE_POSTED"
-                  ? "Fee invoice update"
-                  : e.kind === "NEW_MATERIAL"
-                    ? "New course material"
-                    : "New mark uploaded";
+            : e.kind === "CLASS_CHANGED"
+              ? "Class schedule change"
+              : e.kind === "NEW_MATERIAL"
+                ? "New course material"
+                : "New mark uploaded";
     return { title, body: e.title };
   }
   const marks = list.filter((e) => MARK_KINDS.has(e.kind)).length;
   const asg = list.filter((e) => e.kind === "NEW_ASSIGNMENT").length;
   const classes = list.filter((e) => e.kind === "CLASS_CHANGED").length;
-  const notices = list.filter((e) => e.kind === "NEW_NOTICE").length;
-  const fees = list.filter((e) => e.kind === "INVOICE_POSTED").length;
   const material = list.filter((e) => e.kind === "NEW_MATERIAL").length;
   const parts = [
     classes && `${classes} class change${classes > 1 ? "s" : ""}`,
     marks && `${marks} mark${marks > 1 ? "s" : ""}`,
     asg && `${asg} new assignment${asg > 1 ? "s" : ""}`,
-    notices && `${notices} notice${notices > 1 ? "s" : ""}`,
-    fees && `${fees} fee update${fees > 1 ? "s" : ""}`,
     material && `${material} new course material update${material > 1 ? "s" : ""}`,
   ].filter(Boolean) as string[];
   const body = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
-  const title = parts.length > 1 ? (marks && asg && !classes && !notices && !fees ? "New marks and assignments" : "New on Qalam and the LMS") : classes ? "Class schedule changes" : marks ? "New marks uploaded" : asg ? "New assignments uploaded" : notices ? "New Qalam notices" : material ? "New course material" : "Fee invoice updates";
+  const title = parts.length > 1 ? (marks && asg && !classes ? "New marks and assignments" : "New on Qalam and the LMS") : classes ? "Class schedule changes" : marks ? "New marks uploaded" : asg ? "New assignments uploaded" : "New course material";
   return { title, body: `${body}. Open Orbit to see them.` };
 }

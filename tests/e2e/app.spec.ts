@@ -105,7 +105,7 @@ test("overview shows onboarding, never sample data, and asks before storing reco
   // "Not now" snoozes the prompt; a banner offers to allow it instead.
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("Your semester isn't here yet")).toBeVisible();
-  await expect(page.getByText("Gmail not available yet")).toBeVisible();
+  await expect(page.getByText(/Gmail/)).toHaveCount(0);
   await expect(page.getByText("No graded assessments yet.")).toBeVisible();
   await expect(page.getByText(/Sign in with NUST or connect Qalam\/LMS/)).toBeVisible();
   await expect(page.getByText("Nothing due in the next 7 days.")).toBeVisible();
@@ -300,7 +300,7 @@ test("Qalam card offers account sign-in with an explicit storage consent", async
   await expect(page.getByRole("button", { name: /Import CSV|Import \.ics/ })).toHaveCount(0);
 });
 
-test("timetable and assignments are read-only; tasks and notes stay personal", async ({ page }) => {
+test("timetable and assignments are read-only; removed features are gone", async ({ page }) => {
   await seed(async (q, userId) => {
     await q(`INSERT INTO "TimetableEntry" (id, "userId", "courseId", title, "dayOfWeek", "startTime", "endTime", room, source, "updatedAt") VALUES ('e2e-slot', $1, 'e2e-dsa', 'Data Structures', 1, '10:00', '10:50', 'CR-12', 'QALAM', now())`, [userId]);
     await q(`INSERT INTO "Assignment" (id, "userId", "courseId", title, "dueAt", source, "updatedAt") VALUES ('e2e-lab1', $1, 'e2e-dsa', 'Lab report 1', '2030-01-15T18:59:00Z', 'LMS', now())`, [userId]);
@@ -316,60 +316,13 @@ test("timetable and assignments are read-only; tasks and notes stay personal", a
   await expect(main.getByText("LMS status not checked yet")).toBeVisible();
   await expect(main.getByRole("button", { name: /Add assignment|Delete|Me:/ })).toHaveCount(0);
 
-  await page.goto("/tasks");
-  await page.getByRole("button", { name: "New task" }).click();
-  const d = page.getByRole("dialog");
-  await d.getByLabel("Task").fill("Read chapter 4");
-  await d.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Read chapter 4")).toBeVisible();
-  await page.getByRole("button", { name: "Complete Read chapter 4" }).click();
-  await expect(page.getByText("No open tasks")).toBeVisible();
-
-  await page.goto("/notes");
-  await page.getByRole("button", { name: "New note" }).first().click();
-  await expect(page).toHaveURL(/\/notes\/.+/);
-  await page.getByLabel("Title").fill("Lecture 5");
-  await page.getByLabel("Note content").fill("# Heaps\n- insert is O(log n)");
-  await expect(page.getByText(/Saved \d/)).toBeVisible({ timeout: 10_000 });
-  await page.getByRole("tab", { name: "preview" }).click();
-  await expect(page.getByRole("heading", { name: "Heaps" })).toBeVisible();
-  await page.goto("/notes?q=heaps");
-  await expect(page.getByText("Lecture 5")).toBeVisible();
-
-  await page.goto("/notes/new");
-  await expect(page).toHaveURL(/\/notes\/(?!new)[^/]+$/);
-  await expect(page.getByLabel("Title").filter({ visible: true })).toHaveValue("Untitled");
-});
-
-test("streak, milestones and a focus session with lock-in", async ({ page }) => {
-  await seed(async (q, userId) => {
-    await q(`INSERT INTO "Assignment" (id, "userId", "courseId", title, "dueAt", source, "universityStatus", "updatedAt") VALUES ('e2e-lab2', $1, 'e2e-dsa', 'Lab report 2', '2030-01-20T18:59:00Z', 'LMS', 'NOT_SUBMITTED', now())`, [userId]);
-  });
-  await signIn(page);
-  const main = page.locator("#main");
-  // The streak counts the task finished in the earlier test.
-  await page.goto("/tasks");
-  await expect(main.getByText("Study streak")).toBeVisible();
-  await expect(main.getByText(/^1 day/)).toBeVisible();
-
-  await page.goto("/assignments?filter=all");
-  await main.getByRole("button", { name: "Split into milestones" }).first().click();
-  await page.getByRole("dialog").getByRole("button", { name: "Add to Tasks" }).click();
-  await expect(page.getByText("3 milestones added to Tasks")).toBeVisible();
-  await page.goto("/tasks");
-  await expect(main.getByText(/^3\/3 Review, polish and submit: Lab report \d$/)).toBeVisible();
-
-  await page.goto("/focus");
-  await main.getByRole("button", { name: "15 min" }).click();
-  await main.getByLabel("Working on").selectOption({ index: 1 });
-  await main.getByRole("button", { name: /Start 15-minute lock-in/ }).click();
-  await expect(main.getByText(/^1[45]:\d\d$/)).toBeVisible();
-  // Leaving the tab (here: the window losing focus) stops the timer and shows a line to come back.
-  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
-  await expect(main.getByText("You left the tab, so the timer stopped.")).toBeVisible();
-  await expect(main.getByText(/lock-in · left 1×/)).toBeVisible();
-  await main.getByRole("button", { name: "End early" }).click();
-  await expect(main.getByText("ended early")).toBeVisible();
+  // Tasks, Focus, Notes, the class hub, notices and fees were taken out completely.
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link", { name: /Tasks|Focus|Notes|Class hub|Notices|Fees/ })).toHaveCount(0);
+  for (const path of ["/tasks", "/focus", "/notes", "/class", "/notices", "/fees"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "This page drifted out of orbit" })).toBeVisible();
+  }
 });
 
 test("calendar event, reminder and conflict-free views render", async ({ page }) => {
@@ -385,32 +338,6 @@ test("calendar event, reminder and conflict-free views render", async ({ page })
     await page.goto(`/calendar?view=${v}`);
     await expect(page.getByRole("tab", { name: v })).toHaveAttribute("aria-selected", "true");
   }
-});
-
-test("class hub: a CR creates a class, shares the code and posts a quiz that lands on the calendar", async ({ page }) => {
-  await signIn(page);
-  await page.goto("/class");
-  await expect(page.getByText("You're not in a class hub yet")).toBeVisible();
-  await page.getByRole("button", { name: "Start a class hub" }).click();
-  await page.getByLabel("Class name").fill("BSCS-14 A");
-  await page.getByRole("button", { name: "Create" }).click();
-  await expect(page).toHaveURL(/\/class\/[a-z0-9]+$/);
-  await expect(page.getByRole("heading", { name: "BSCS-14 A" })).toBeVisible();
-  await expect(page.getByText(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/)).toBeVisible();
-
-  await page.getByRole("button", { name: "New post" }).click();
-  await page.getByLabel("What is it?").selectOption("QUIZ");
-  await page.getByLabel("Title").fill("Quiz 3 on trees");
-  await page.getByLabel("Course code").fill("CS-212");
-  const d = new Date(Date.now() + 5 * 86400_000);
-  await page.getByLabel("Date").fill(d.toISOString().slice(0, 10));
-  await page.getByLabel("Starts").fill("10:00");
-  await page.getByRole("button", { name: "Post", exact: true }).click();
-  await expect(page.getByText("Quiz 3 on trees")).toBeVisible();
-  await page.screenshot({ path: "test-results/class-hub.png", fullPage: true });
-
-  await page.goto(`/calendar?view=week&date=${d.toISOString().slice(0, 10)}`);
-  await expect(page.getByText(/Quiz 3 on trees \(CS-212\)/).first()).toBeVisible();
 });
 
 test("there is no search button or search palette", async ({ page }) => {
@@ -474,17 +401,12 @@ test("another user's data is not reachable", async ({ page }) => {
   const client = new pg.Client({ connectionString: DB });
   await client.connect();
   const otherUser = randomUUID();
-  const noteId = `other-${randomUUID()}`;
   await client.query(`INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") VALUES ($1, 'Other', $2, true, now(), now())`, [otherUser, `${otherUser}@example.test`]);
-  await client.query(`INSERT INTO "Note" (id, "userId", title, content, "createdAt", "updatedAt") VALUES ($1, $2, 'Secret of other user', 'classified', now(), now())`, [noteId, otherUser]);
+  await client.query(`INSERT INTO "Reminder" (id, "userId", title, body, "remindAt", "updatedAt") VALUES ($1, $2, 'Secret of other user', 'classified', '2030-02-01T04:00:00Z', now())`, [`other-${randomUUID()}`, otherUser]);
   await client.end();
 
   await signIn(page);
-  // Streaming responses commit a 200 before notFound() runs, so assert on content.
-  await page.goto(`/notes/${noteId}`);
-  await expect(page.getByRole("heading", { name: "This page drifted out of orbit" })).toBeVisible();
-  await expect(page.getByText("classified")).toHaveCount(0);
-  await page.goto("/notes?q=Secret");
+  await page.goto("/calendar?view=month&date=2030-02-01");
   await expect(page.getByText("Secret of other user")).toHaveCount(0);
   const backup = await page.request.get("/api/export/backup");
   expect(await backup.text()).not.toContain("classified");
@@ -502,7 +424,7 @@ test("sessions can be listed and revoked server-side", async ({ page, browser })
   await page.getByRole("button", { name: "Sign out others" }).click();
   await expect(page.getByText(/Signed out \d+ other session/)).toBeVisible();
 
-  await otherPage.goto("/tasks");
+  await otherPage.goto("/marks");
   await expect(otherPage).toHaveURL(/\/sign-in$/);
   await other.close();
 

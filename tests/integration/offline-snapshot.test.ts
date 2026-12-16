@@ -28,7 +28,7 @@ describe("offline copy of the last synced data", () => {
     await db.assignment.create({ data: { userId, title: "Maybe", dueAt: h(10), suggested: true } });
     await db.calendarEvent.create({ data: { userId, courseId: course.id, title: "Midterm", kind: "EXAM", startsAt: h(48), endsAt: h(50) } });
     await db.grade.create({ data: { userId, courseId: course.id, term: "Fall 2025", letter: "A", gradePoints: 4 } });
-    await db.note.create({ data: { userId, title: "Diary", content: "secret" } });
+    await db.reminder.create({ data: { userId, title: "secret", remindAt: h(5) } });
 
     const s = await buildOfflineSnapshot(userId, now);
     expect(s.v).toBe(1);

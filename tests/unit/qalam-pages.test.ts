@@ -9,9 +9,6 @@ import {
   courseOutline,
   datesheet,
   gradePolicy,
-  invoiceState,
-  invoices,
-  money,
   notifications,
   parseQalamDateTime,
   timeRange,
@@ -128,30 +125,6 @@ describe("datesheet", () => {
 
   it("refuses an unrecognisable page", () => {
     expect(() => datesheet("<html><body><div id='page_content_inner'><p>Maintenance</p></div></body></html>")).toThrow(/datesheet could not be read/);
-  });
-});
-
-describe("invoices", () => {
-  it("reads challans with amount, status and dates", () => {
-    const i = invoices(page("invoices.html"));
-    expect(i).toEqual([
-      { challanId: "100200300", invoiceDate: "2026-07-20", dueDate: "2026-08-05", term: "Fall 2026", semester: "Semester 3", type: "Semester Fee", scholarshipPct: 0, amount: 185600, status: "Paid", paidDate: "2026-08-01" },
-      { challanId: "100200301", invoiceDate: "2026-12-01", dueDate: "2026-12-20", term: "Spring 2027", semester: "Semester 4", type: "Semester Fee", scholarshipPct: 25, amount: 139200, status: "Unpaid", paidDate: null },
-    ]);
-    expect(i.map(invoiceState)).toEqual(["PAID", "UNPAID"]);
-  });
-
-  it("reads an empty list (the header-only table Qalam shows)", () => {
-    const empty = page("invoices.html").replace(/<tbody>[\s\S]*<\/tbody>/, "");
-    expect(invoices(empty)).toEqual([]);
-  });
-
-  it("parses money and states", () => {
-    expect(money("Rs. 125,400")).toBe(125400);
-    expect(money("-")).toBeNull();
-    expect(invoiceState({ status: "Cancelled", paidDate: null })).toBe("CANCELLED");
-    expect(invoiceState({ status: "Not Paid", paidDate: null })).toBe("UNPAID");
-    expect(invoiceState({ status: null, paidDate: "2026-01-01" })).toBe("PAID");
   });
 });
 

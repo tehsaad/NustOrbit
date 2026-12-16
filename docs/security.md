@@ -36,7 +36,7 @@
 
 - `proxy.ts` only does an optimistic redirect. Real checks run server-side: every page, server action and route handler calls `requireUser()`.
 - Every query filters by `userId`. Mutations use `updateMany`/`deleteMany` with `{ id, userId }`, so a guessed id belonging to someone else is a no-op. Linked ids (course, assignment, event) are ownership-checked before linking.
-- Externally owned records (LMS, Google) are read-only. Provider attendance can't be edited or deleted from the UI.
+- Externally owned records (Qalam, LMS) are read-only. Provider attendance can't be edited or deleted from the UI.
 - Covered by tests: `tests/integration/sync.test.ts` (isolation) and `tests/e2e/app.spec.ts` ("another user's data is not reachable").
 
 ## Integration credentials (vault)
@@ -44,8 +44,8 @@
 - AES-256-GCM with a random 96-bit IV per value and AAD bound to `connectionId:kind`, so ciphertext can't be swapped between rows.
 - Key: `ORBIT_VAULT_KEY` (32 random bytes, base64), with a version stored per row.
 - **Rotation**: set `ORBIT_VAULT_KEY_PREVIOUS` to the old key, `ORBIT_VAULT_KEY` to the new one, and bump `ORBIT_VAULT_KEY_VERSION`. Rows decrypt with either key and re-encrypt with the new key on the next write (token refresh, reconnect).
-- Stored kinds: Google refresh/access tokens, the LMS calendar URL (it contains an auth token), the LMS web-service token.
-- Never stored client-side and never logged. Disconnect deletes them; for Google, Orbit also calls Google's revoke endpoint.
+- Stored kinds: the Qalam login and session cookie, the LMS calendar URL (it contains an auth token), the LMS web-service token.
+- Never stored client-side and never logged. Disconnect deletes them.
 - **LMS**: the password is used once to get a Moodle token and never stored.
 - **Qalam**: Qalam has no token flow, so the student's Qalam login is stored in the vault (`qalam_login`, AES-256-GCM, bound to the connection by AAD) only after they tick an explicit consent box that states the risk. The session cookie is stored the same way (`session_cookie`) so Orbit signs in only when Qalam's session expires. The password is sent only to `https://qalam.nust.edu.pk/web/login`, never through a redirect, never logged and never returned to the browser. Disconnect deletes both.
 

@@ -48,14 +48,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     to = zonedWallTime(addDaysYmd(startYmd, days), 0, tz);
   }
 
-  const [classes, events, assignments, tasks, reminders, options, gcal] = await Promise.all([
+  const [classes, events, assignments, reminders, options] = await Promise.all([
     classOccurrences(user.id, from, to),
     db.calendarEvent.findMany({ where: { userId: user.id, startsAt: { lt: to }, endsAt: { gte: from } }, include: { course: { select: { name: true, code: true } } }, orderBy: { startsAt: "asc" } }),
     db.assignment.findMany({ where: { userId: user.id, dueAt: { gte: from, lt: to } }, include: { course: { select: { code: true, name: true } } } }),
-    db.task.findMany({ where: { userId: user.id, dueAt: { gte: from, lt: to }, status: { not: "DONE" } } }),
     db.reminder.findMany({ where: { userId: user.id, status: "ACTIVE", remindAt: { gte: from, lt: to } } }),
     courseOptions(user.id),
-    db.integrationConnection.findUnique({ where: { userId_provider: { userId: user.id, provider: "google-calendar" } }, select: { status: true } }),
   ]);
 
   const items: CalItem[] = [
@@ -71,14 +69,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       movable: e.source === "ORBIT" && !e.readOnly,
       allDay: e.allDay,
       suggested: e.suggested,
-      syncStatus: e.syncStatus,
       location: e.location,
       description: e.description,
       courseId: e.courseId,
       url: e.url,
     })),
     ...assignments.map((a) => ({ id: `assignment:${a.id}`, title: `Due: ${a.title}`, start: a.dueAt!.toISOString(), end: a.dueAt!.toISOString(), kind: "DEADLINE", source: a.source, movable: false, allDay: false, suggested: a.suggested, done: a.universityStatus === "SUBMITTED" || a.universityStatus === "GRADED" })),
-    ...tasks.map((t) => ({ id: `task:${t.id}`, title: t.title, start: t.dueAt!.toISOString(), end: t.dueAt!.toISOString(), kind: "TASK", source: t.source, movable: false, allDay: false })),
     ...reminders.map((r) => ({ id: `reminder:${r.id}`, title: r.title, start: r.remindAt.toISOString(), end: r.remindAt.toISOString(), kind: "REMINDER", source: "ORBIT", movable: false, allDay: false })),
   ];
 
@@ -98,7 +94,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     <div className="space-y-6">
       <PageHeader
         title="Calendar"
-        description="Classes, deadlines, exams, Google events, tasks and reminders in one place. Externally owned events are read-only here."
+        description="Classes, deadlines, exams and reminders in one place. Items from Qalam and the LMS are read-only here."
         actions={
           <>
             <ReminderFormDialog />
@@ -115,7 +111,6 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         anchorYmd={anchorYmd}
         conflictIds={conflictIds}
         courses={options}
-        googleConnected={gcal?.status === "CONNECTED"}
         upcoming={upcoming.map((u) => ({ id: u.id, title: u.title, dueAt: u.dueAt!.toISOString() }))}
       />
       <RemindersPanel userId={user.id} tz={tz} />

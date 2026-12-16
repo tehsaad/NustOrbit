@@ -37,30 +37,6 @@ What each external system actually allows, as investigated on 2026-10-29 (LMS re
 
 No official NUST source was found from this environment. A commonly quoted 75% figure appears only on third-party calculators. Orbit leaves the threshold **unset** until the student enters it, along with a note on where it comes from. LATE and LEAVE handling is configurable too.
 
-## Google Calendar and Gmail
-
-- Official REST APIs with OAuth 2.0 authorization-code flow and PKCE.
-- Scopes Orbit requests (one grant per service, least privilege):
-  - Calendar: `https://www.googleapis.com/auth/calendar.events` (read, plus create/update only when you explicitly push).
-  - Gmail: `https://www.googleapis.com/auth/gmail.readonly`. This is a **restricted** scope. A public production app would need Google verification and a security assessment, so a personal deployment keeps the OAuth app in *Testing* with yourself as a test user.
-- In *Testing* status, Google refresh tokens expire after **7 days**, so expect to reconnect weekly unless the app is published.
-- **Not available**: no Google OAuth client exists for this project yet. The code is implemented and tested with mocked Google responses only.
-
-## Google Tasks
-
-Official API exists. The adapter is **planned, not built**.
-
-## Google Keep
-
-The Keep API is for Google Workspace **enterprise administrators**, uses service accounts with domain-wide delegation, and does not accept consumer OAuth. **Not usable** for a personal Gmail account. Orbit uses its own notes; a `notes` provider slot exists for a future legitimate integration.
-
-## Samsung / Android alarms
-
-- Samsung Clock has **no public cloud API**. A website cannot create device alarms.
-- Android apps can request an alarm through `AlarmClock.ACTION_SET_ALARM`, which needs the `com.android.alarm.permission.SET_ALARM` permission and an installed app. That requires an Android companion app.
-- Chrome `intent://` links can only launch activities marked BROWSABLE. Clock apps' set-alarm activities are generally not, so a web link is not a reliable alarm mechanism and Orbit does not claim one.
-- **Implemented alternatives**: Orbit push reminders (Web Push through Chrome on Android) and `.ics` downloads with `VALARM` alerts that Samsung Calendar can import. The UI states clearly that these are **reminders, not Samsung Clock alarms**.
-
 ## MCP
 
 Orbit does not ship a generic MCP connector. Any future MCP-based integration should be evaluated per provider, read-only by default, with confirmation for externally visible actions.

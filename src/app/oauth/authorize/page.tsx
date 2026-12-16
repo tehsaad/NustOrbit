@@ -64,7 +64,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
                   <>
                     <p className="mt-3 font-semibold">It will also be able to</p>
                     <ul className="mt-1.5 list-disc space-y-1 pl-4 text-muted-foreground">
-                      <li>add tasks and reminders to your Orbit, and tick off tasks</li>
+                      <li>add reminders to your Orbit</li>
                     </ul>
                   </>
                 ) : null}

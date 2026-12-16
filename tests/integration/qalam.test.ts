@@ -7,7 +7,7 @@ import { itemWeights, perCreditPoints, syncQalam } from "@/server/integrations/p
 import { makeUser } from "./helpers";
 import { fakeQalam, page } from "./fake-qalam";
 import { classOccurrences } from "@/server/queries/schedule";
-import { alertsText, courseInfoText, feesText, noticesText } from "@/server/mcp/tools";
+import { alertsText, courseInfoText } from "@/server/mcp/tools";
 
 async function connect(label: string, password = "right") {
   const userId = await makeUser(label);
@@ -163,18 +163,10 @@ describe("Qalam sync: weightages, dates, notices, fees and class changes", () =>
     expect(ev[4].location).toBeNull();
   });
 
-  it("stores notices and turns announced make-up and cancelled classes into timetable changes", async () => {
+  it("turns announced make-up and cancelled classes into timetable changes without storing the notices", async () => {
     const q = fakeQalam();
     const { userId, conn } = await connect("qalam-notices");
     await syncQalam(conn, q.fetcher);
-    const notices = await db.notice.findMany({ where: { userId }, include: { course: true }, orderBy: { title: "asc" } });
-    expect(notices.map((n) => [n.kind, n.title, n.course?.code ?? null])).toEqual([
-      ["NOTIFICATION", "A new advisory session First Session has been scheduled", null],
-      ["COURSE_ANNOUNCEMENT", "Class cancelled", "CS-212"],
-      ["NOTIFICATION", "Linear Algebra make-up class", "MATH-121"],
-      ["COURSE_ANNOUNCEMENT", "Make-up class", "CS-212"],
-      ["COURSE_ANNOUNCEMENT", "Quiz 2 syllabus", "CS-212"],
-    ]);
     const sessions = await db.classSession.findMany({ where: { userId }, include: { course: true }, orderBy: { startsAt: "asc" } });
     expect(sessions.map((x) => [x.status, x.course?.code, x.startsAt.toISOString(), x.endsAt.toISOString(), x.room])).toEqual([
       ["CANCELLED", "CS-212", "2026-10-19T04:00:00.000Z", "2026-10-19T04:50:00.000Z", "CR-12"],
@@ -192,25 +184,10 @@ describe("Qalam sync: weightages, dates, notices, fees and class changes", () =>
     // When the teacher removes the announcement, the change goes too.
     const q2 = fakeQalam({ override: (p) => (p === "/student/course/info/9101" ? page("course_info_empty.html") : undefined) });
     await syncQalam(conn, q2.fetcher);
-    expect(await db.notice.count({ where: { userId, kind: "COURSE_ANNOUNCEMENT" } })).toBe(0);
     expect((await db.classSession.findMany({ where: { userId } })).map((x) => x.status)).toEqual(["SCHEDULED"]);
   });
 
-  it("stores fee and mess invoices", async () => {
-    const q = fakeQalam();
-    const { userId, conn } = await connect("qalam-fees");
-    await syncQalam(conn, q.fetcher);
-    const inv = await db.invoice.findMany({ where: { userId }, orderBy: [{ category: "asc" }, { challanId: "asc" }] });
-    expect(inv.map((i) => [i.category, i.challanId, i.amount, i.state, i.statusText])).toEqual([
-      ["FEE", "100200300", 185600, "PAID", "Paid"],
-      ["FEE", "100200301", 139200, "UNPAID", "Unpaid"],
-      ["MESS", "100200300", 185600, "PAID", "Paid"],
-      ["MESS", "100200301", 139200, "UNPAID", "Unpaid"],
-    ]);
-    expect(inv[1].scholarshipPct).toBe(25);
-  });
-
-  it("announces new notices, class changes and invoices after the first sync", async () => {
+  it("announces class changes after the first sync", async () => {
     let extra = false;
     const notif = () =>
       page("notifications.html").replace(
@@ -225,13 +202,13 @@ describe("Qalam sync: weightages, dates, notices, fees and class changes", () =>
     const fresh = await db.integrationConnection.findUniqueOrThrow({ where: { id: conn.id } });
     await runSync(fresh, "cron", (c) => syncQalam(c, q.fetcher));
     const ev = await db.activityEvent.findMany({ where: { userId }, orderBy: { kind: "asc" } });
-    expect(ev.map((e) => e.kind).sort()).toEqual(["CLASS_CHANGED", "NEW_NOTICE"]);
+    expect(ev.map((e) => e.kind)).toEqual(["CLASS_CHANGED"]);
     expect(ev.find((e) => e.kind === "CLASS_CHANGED")!.title).toMatch(/^CS-212 · Class cancelled: Mon 13 Dec/);
   });
 });
 
 describe("Qalam data through the Claude connector", () => {
-  it("answers weightages, notices, fees and make-up classes", async () => {
+  it("answers weightages and make-up classes", async () => {
     const q = fakeQalam();
     const { userId, conn } = await connect("qalam-mcp");
     await syncQalam(conn, q.fetcher);
@@ -239,12 +216,8 @@ describe("Qalam data through the Claude connector", () => {
     expect(info).toContain("Lecture weightages (Qalam): Final Term 50% (allowed 40–50%); Mid Term 30% (allowed 25–35%); Quiz 10% (allowed 10–15%), best 3 count");
     expect(info).toContain("Quiz on Qalam: Quiz 1, Wed 14 Oct, 09:00");
     expect(info).toContain("Lecture books: Example Algorithms Textbook by A. Author, B. Author, 4th ed.");
-    expect(await noticesText(userId, { course: "CS-212" })).toContain("[CS-212] Make-up class: A make-up lecture will be held on 23-Oct-2026");
-    const fees = await feesText(userId);
-    expect(fees).toContain("2 unpaid invoices.");
-    expect(fees).toContain("Fee 100200301 (Semester Fee), Spring 2027: Rs 139,200, due 20 Dec 2026, Unpaid, scholarship 25%");
     const alerts = await alertsText(userId, { hours: 48 }, new Date("2026-10-22T06:00:00Z"));
-    expect(alerts).toContain("Make-up/rescheduled class: CS-212 make-up class (CS-212) Fri 23 Oct, 10:00, CR-12, as a Qalam notice said.");
+    expect(alerts).toContain("Make-up/rescheduled class: CS-212 make-up class (CS-212) Fri 23 Oct, 10:00, CR-12, as a Qalam announcement said.");
   });
 });
 

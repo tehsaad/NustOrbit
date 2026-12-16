@@ -15,7 +15,7 @@ Functions run in **sin1 (Singapore)**, set in `vercel.json` (`regions`), next to
 
 ## Environment variables (names only)
 
-Set in Vercel → Project → Settings → Environment Variables. Values for everything below except Google/Resend were generated during provisioning.
+Set in Vercel → Project → Settings → Environment Variables. Values for everything below except Resend were generated during provisioning.
 
 | Name | Required | Notes |
 | --- | --- | --- |
@@ -28,8 +28,7 @@ Set in Vercel → Project → Settings → Environment Variables. Values for eve
 | `SESSION_IDLE_DAYS`, `SESSION_ABSOLUTE_DAYS`, `AUTH_SIGNIN_RATE_MAX` | no | Defaults 14 / 60 / 5 |
 | `LMS_ALLOWED_HOSTS` | no | Default `lms.nust.edu.pk` |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | for push | Configured |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google | **Not set**; see integrations.md |
-| `RESEND_API_KEY`, `EMAIL_FROM` | for email | **Not set** |
+| `RESEND_API_KEY`, `EMAIL_FROM` | for password-reset email | **Not set** |
 
 ## First-time setup
 

@@ -11,8 +11,6 @@ export async function setup() {
     BETTER_AUTH_URL: "http://localhost:3100",
     ORBIT_VAULT_KEY: randomBytes(32).toString("base64"),
     CRON_SECRET: randomBytes(32).toString("base64url"),
-    GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
-    GOOGLE_CLIENT_SECRET: "test-secret",
     LMS_ALLOWED_HOSTS: "lms.example.edu",
   });
 }

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 export type SkyItem = {
   id: string;
-  kind: "class" | "deadline" | "event" | "task" | "reminder" | "exam";
+  kind: "class" | "deadline" | "event" | "reminder" | "exam";
   title: string;
   /** ISO timestamps, so the item can cross the server/client boundary. */
   at: string;

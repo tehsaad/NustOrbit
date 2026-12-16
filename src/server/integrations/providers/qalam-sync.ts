@@ -22,7 +22,7 @@ import type { SyncCounts } from "../sync";
 import { QalamClient, QalamSessionExpired } from "./qalam-client";
 import { applyUniversityName } from "@/server/profile";
 import { foldLmsDuplicates } from "./lms";
-import { pruneClassChanges, syncAnnouncements, syncAssessmentDates, syncCourseOutline, syncDatesheet, syncInvoices, syncNotifications, type Ctx, type CourseRef } from "./qalam-extra";
+import { pruneClassChanges, scanAnnouncements, scanNotifications, syncAssessmentDates, syncCourseOutline, syncDatesheet, type Ctx, type CourseRef } from "./qalam-extra";
 
 /**
  * Qalam account sync (student opted in to storing their Qalam password, encrypted).
@@ -304,13 +304,17 @@ export async function syncQalam(connection: IntegrationConnection, fetcher?: typ
   }
 
   // Announcements and notifications (after the timetable, so make-up/cancelled classes can match it)
-  await mapLimit(refs, 4, (r) => syncAnnouncements(ctx, r).catch((e) => note(`${r.name} announcements`, e)));
-  await syncNotifications(ctx, refs).catch((e) => note("Notifications", e));
-  await pruneClassChanges(userId);
+  // Only scanned for class changes; prune only when every page was read, so a failed page doesn't drop its classes.
+  const seen: string[] = [];
+  let scanFailed = false;
+  const scanNote = (what: string) => (e: unknown) => {
+    scanFailed = true;
+    note(what, e);
+  };
+  await mapLimit(refs, 4, (r) => scanAnnouncements(ctx, r, seen).catch(scanNote(`${r.name} announcements`)));
+  await scanNotifications(ctx, refs, seen).catch(scanNote("Notifications"));
+  if (!scanFailed) await pruneClassChanges(userId, seen);
   await syncDatesheet(ctx, refs).catch((e) => note("Exam datesheet", e));
-  await syncInvoices(ctx, "FEE").catch((e) => note("Invoices", e));
-  // Mess invoices exist only for hostel students; the page's layout isn't confirmed, so a miss is logged, not shown.
-  await syncInvoices(ctx, "MESS").catch((e) => log.info("qalam.mess_invoices_skipped", { error: e instanceof Error ? e.message : String(e) }));
 
   // Results (official grades from previous terms)
   try {

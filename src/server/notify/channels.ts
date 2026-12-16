@@ -2,7 +2,6 @@ import "server-only";
 import webpush from "web-push";
 import { db } from "@/server/db";
 import { env, pushConfigured } from "@/server/env";
-import { sendEmail } from "@/server/email";
 import { log } from "@/server/log";
 import { sendFcm } from "./fcm";
 
@@ -49,11 +48,4 @@ export async function sendPush(userId: string, payload: Payload, opts: { phones?
   if (delivered > 0) return { delivered };
   const errors = [web.error, phone.error].filter(Boolean);
   return { delivered: 0, error: errors.length ? errors.join("; ") : "No devices have enabled notifications" };
-}
-
-export async function sendReminderEmail(userId: string, payload: Payload): Promise<{ delivered: number; error?: string }> {
-  const user = await db.user.findUnique({ where: { id: userId }, select: { email: true } });
-  if (!user) return { delivered: 0, error: "User not found" };
-  const ok = await sendEmail({ to: user.email, subject: `Reminder: ${payload.title}`, text: `${payload.title}\n\n${payload.body ?? ""}\n\n— Orbit` });
-  return ok ? { delivered: 1 } : { delivered: 0, error: "Email is not configured or failed" };
 }

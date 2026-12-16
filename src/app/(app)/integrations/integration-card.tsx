@@ -2,11 +2,11 @@
 
 import { useSync } from "@/components/sync/sync-provider";
 import Link from "next/link";
-import { CalendarClock, CheckCircle2, CircleDashed, Download, ExternalLink, KeyRound, Link2, LogIn, Puzzle, RefreshCw, ShieldAlert, Unplug } from "lucide-react";
+import { CheckCircle2, CircleDashed, ExternalLink, KeyRound, Link2, LogIn, Puzzle, RefreshCw, ShieldAlert, Unplug } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { FormDialog, SubmitButton, TextField, useFormAction } from "@/components/forms";
-import { connectLmsFeed, connectLmsLogin, connectLmsToken, connectQalamLogin, disconnectIntegration, setGoogleDeadlines, startGoogleConnect, syncNow } from "@/server/actions/integrations";
+import { FormDialog, TextField, useFormAction } from "@/components/forms";
+import { connectLmsFeed, connectLmsLogin, connectLmsToken, connectQalamLogin, disconnectIntegration, syncNow } from "@/server/actions/integrations";
 import type { ProviderDefinition } from "@/server/integrations/registry";
 import { freshness } from "@/domain/freshness";
 import { cn } from "@/lib/utils";
@@ -28,9 +28,6 @@ type Run = { id: string; status: string; trigger: string; startedAt: string; cre
 const AVAIL: Record<string, { label: string; className: string }> = {
   available: { label: "Available", className: "bg-success/15 text-success" },
   "needs-configuration": { label: "Needs server config", className: "bg-warning/15 text-warning" },
-  "import-only": { label: "Import only", className: "bg-chart-2/15 text-chart-2" },
-  planned: { label: "Planned", className: "bg-muted text-muted-foreground" },
-  "not-available": { label: "Not available", className: "bg-muted text-muted-foreground" },
 };
 
 function StatusLine({ conn }: { conn: Conn | null }) {
@@ -53,7 +50,7 @@ function DisconnectButton({ provider, purgeLabel }: { provider: string; purgeLab
         </Button>
       }
       title="Disconnect integration"
-      description="Stored credentials are deleted (and revoked at Google for Google services). Synchronization stops."
+      description="Stored credentials are deleted. Synchronization stops."
       action={disconnectIntegration}
       submitLabel="Disconnect"
     >
@@ -91,18 +88,6 @@ function SyncButton({ provider }: { provider: string }) {
   );
 }
 
-function GoogleDeadlinesToggle({ on }: { on: boolean }) {
-  const { onSubmit, pending } = useFormAction(setGoogleDeadlines);
-  return (
-    <form onSubmit={onSubmit}>
-      <input type="hidden" name="on" value={on ? "false" : "true"} />
-      <Button type="submit" variant={on ? "ghost" : "outline"} size="sm" disabled={pending}>
-        <CalendarClock /> {on ? "Stop adding deadlines" : "Add deadlines, quizzes & tasks with reminders"}
-      </Button>
-    </form>
-  );
-}
-
 export function IntegrationCard({
   def,
   connection,
@@ -114,12 +99,11 @@ export function IntegrationCard({
   def: ProviderDefinition;
   connection: Conn | null;
   runs: Run[];
-  env: { google: boolean; push: boolean; email: boolean };
+  env: { push: boolean };
   pushDevices: number;
   lmsHost: string;
 }) {
-  const avail = def.availability === "needs-configuration" && ((def.category === "google" && env.google) || (def.id === "email" && env.email)) ? "available" : def.availability;
-  const a = AVAIL[avail];
+  const a = AVAIL[def.availability];
   const connected = connection && connection.status !== "DISCONNECTED";
 
   return (
@@ -144,19 +128,6 @@ export function IntegrationCard({
 
       <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{def.note}</p>
 
-      {def.scopes?.length ? (
-        <details className="mt-2 text-xs">
-          <summary className="cursor-pointer text-muted-foreground">Permissions requested</summary>
-          <ul className="mt-1 space-y-1">
-            {def.scopes.map((s) => (
-              <li key={s.scope}>
-                <code className="text-[10px]">{s.scope.replace("https://www.googleapis.com/auth/", "")}</code>
-                {s.sensitive ? <span className="ml-1 text-warning">(sensitive)</span> : null} — {s.reason}
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
 
       <div className="mt-4 border-t pt-3">
         {def.id === "web-push" ? (
@@ -164,8 +135,15 @@ export function IntegrationCard({
             <span className="text-xs text-muted-foreground">{pushDevices} device{pushDevices === 1 ? "" : "s"} registered</span>
             <PushToggle configured={env.push} />
           </div>
-        ) : def.id === "email" ? (
-          <span className="text-xs text-muted-foreground">{env.email ? "Configured. Choose the Email channel when creating reminders." : "Not configured on this deployment."}</span>
+        ) : def.id === "claude" ? (
+          <div className="space-y-1 text-xs text-muted-foreground">
+            <p>
+              In Claude: Settings → Connectors → Add custom connector, with the address <code className="select-all text-[11px] text-foreground">https://nustorbit.vercel.app/api/mcp</code>
+            </p>
+            <p>
+              Manage which apps can read your data in <Link href="/settings" className="text-primary hover:underline">Settings</Link>.
+            </p>
+          </div>
         ) : (
           <>
             <StatusLine conn={connection} />
@@ -264,31 +242,6 @@ export function IntegrationCard({
               {connected ? <SyncButton provider="qalam" /> : null}
               {connection ? <DisconnectButton provider="qalam" purgeLabel="Also delete everything synced from Qalam" /> : null}
             </>
-          ) : def.category === "google" && def.methods.includes("oauth") && def.availability !== "planned" ? (
-            env.google ? (
-              <>
-                <form action={startGoogleConnect}>
-                  <input type="hidden" name="provider" value={def.id} />
-                  <SubmitButton pending={false}>{connected ? (connection?.status === "NEEDS_REAUTH" ? "Reconnect" : "Reauthorize") : `Connect ${def.name}`}</SubmitButton>
-                </form>
-                {connected && connection?.status !== "NEEDS_REAUTH" ? <SyncButton provider={def.id} /> : null}
-                {def.id === "google-calendar" && connected && connection?.status !== "NEEDS_REAUTH" ? <GoogleDeadlinesToggle on={Boolean(connection?.config?.pushDeadlines)} /> : null}
-                {def.id === "gmail" && connected ? (
-                  <Button asChild size="sm" variant="outline">
-                    <Link href="/integrations/gmail">Inbox insights</Link>
-                  </Button>
-                ) : null}
-                {connection ? <DisconnectButton provider={def.id} purgeLabel={def.id === "google-calendar" ? "Also remove Google events copied into Orbit" : undefined} /> : null}
-              </>
-            ) : (
-              <p className="text-xs text-muted-foreground">Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the server to enable. See docs/integrations.md.</p>
-            )
-          ) : def.id === "android-companion" ? (
-            <Button asChild size="sm" variant="outline">
-              <a href="/api/export/ics">
-                <Download /> Download upcoming .ics (with alerts)
-              </a>
-            </Button>
           ) : null}
         </div>
       </div>

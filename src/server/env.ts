@@ -14,8 +14,6 @@ const schema = z.object({
   SESSION_ABSOLUTE_DAYS: z.coerce.number().positive().default(60),
   LMS_LEGACY_TLS: z.enum(["0", "1"]).optional(),
   ORBIT_NUST_SIGNIN: z.string().optional(),
-  GOOGLE_CLIENT_ID: z.string().optional(),
-  GOOGLE_CLIENT_SECRET: z.string().optional(),
   FIREBASE_SERVICE_ACCOUNT: z.string().optional(),
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
@@ -49,11 +47,6 @@ export function appUrl(): string {
   if (e.VERCEL_PROJECT_PRODUCTION_URL) return `https://${e.VERCEL_PROJECT_PRODUCTION_URL}`;
   if (e.VERCEL_URL) return `https://${e.VERCEL_URL}`;
   return "http://localhost:3000";
-}
-
-export function googleConfigured(): boolean {
-  const e = env();
-  return Boolean(e.GOOGLE_CLIENT_ID && e.GOOGLE_CLIENT_SECRET);
 }
 
 export function pushConfigured(): boolean {

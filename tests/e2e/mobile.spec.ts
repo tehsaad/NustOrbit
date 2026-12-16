@@ -20,8 +20,8 @@ test("mobile bottom navigation and drawer", async ({ page }) => {
     await quick.getByRole("button", { name: "More" }).click();
     await expect(page.getByRole("dialog")).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 20_000 });
-  await page.getByRole("dialog").getByRole("link", { name: "Notes" }).click();
-  await expect(page).toHaveURL(/\/notes$/);
+  await page.getByRole("dialog").getByRole("link", { name: "Integrations" }).click();
+  await expect(page).toHaveURL(/\/integrations$/);
   // No horizontal overflow at phone width.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
@@ -29,7 +29,7 @@ test("mobile bottom navigation and drawer", async ({ page }) => {
 
 test("no page scrolls horizontally at phone width", async ({ page }) => {
   await signIn(page);
-  for (const path of ["/dashboard", "/academics", "/courses", "/marks", "/assignments", "/attendance", "/timetable", "/calendar", "/calendar?view=month", "/tasks", "/notes", "/integrations", "/settings", "/settings/security"]) {
+  for (const path of ["/dashboard", "/academics", "/courses", "/marks", "/assignments", "/attendance", "/timetable", "/calendar", "/calendar?view=month", "/integrations", "/settings", "/settings/security"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
