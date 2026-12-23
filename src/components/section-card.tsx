@@ -40,7 +40,7 @@ export function SectionCard({
         {meta ? <div className="ml-auto">{meta}</div> : null}
         {action ? <div className={meta ? "" : "ml-auto"}>{action}</div> : null}
       </header>
-      <div className="flex-1">{children}</div>
+      <div className="min-w-0 flex-1">{children}</div>
     </section>
   );
 }

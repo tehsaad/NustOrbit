@@ -415,3 +415,16 @@ function officeAt(l: Layout, r: () => number, dens: number): P[] {
 
   return pts;
 }
+
+/**
+ * Just the Main Office, centred on the origin, for the landing hero:
+ * `n` points (x, y, z, w) where w = window glass (0/1) + 2 × round surface.
+ */
+export function officeCloud(l: Layout, n: number) {
+  const r = rng(1973);
+  const pts = mainOffice(l, n, r);
+  const { cy, u } = officeBox(l);
+  const a = new Float32Array(pts.length * 4);
+  pts.forEach((p, i) => a.set([p.x, p.y - cy, p.z, p.hi], i * 4));
+  return { points: a, count: pts.length, u };
+}

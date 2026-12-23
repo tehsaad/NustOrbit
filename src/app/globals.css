@@ -304,70 +304,21 @@
 }
 
 /* ── Landing (/) ────────────────────────────────────────
-   Always night, whatever the app theme: the sand needs a dark sky. The story
-   section is a long scroll track; the canvas and the captions are two sticky
-   layers on top of each other. GSAP sets caption visibility inline. */
-.landing {
-  --l-night: #1a201c;
-  --l-deep: #0f1311;
-  --l-star: #f6efe3;
-  --l-haze: #c3b9a6;
-  --l-sand: #e8c48a;
-  --l-marigold: #ff6b4f;
-  color: var(--l-star);
-  background: var(--l-deep);
-  color-scheme: dark;
-}
-.landing-header { background: linear-gradient(180deg, rgb(15 19 17 / 0.7), transparent); }
-.sand-story { height: 800svh; }
-.sand-viewport {
-  background:
-    radial-gradient(110% 60% at 70% 108%, #5a2a1e 0%, transparent 60%),
-    linear-gradient(180deg, var(--l-deep) 0%, var(--l-night) 62%, #1f2a24 100%);
-}
-.sand-canvas { opacity: 0; transition: opacity 1s ease; }
-.sand-canvas[data-ready] { opacity: 1; }
-.sand-panels { position: sticky; top: 0; height: 100svh; margin-top: -100svh; z-index: 10; pointer-events: none; }
-.sand-panel { position: absolute; left: 1.25rem; right: 1.25rem; bottom: 9svh; visibility: hidden; opacity: 0; }
-.sand-panel[data-on] { pointer-events: auto; }
-.sand-word-mask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.1em; margin-bottom: -0.1em; }
-.sand-word { display: inline-block; transform-origin: 0 100%; }
-.sand-scrim { background: linear-gradient(0deg, rgb(15 19 17 / 0.92) 0%, rgb(15 19 17 / 0.6) 30%, transparent 55%); }
-.sand-rail { display: none; }
-@media (min-width: 900px) {
-  .sand-panel { left: 2.5rem; right: auto; bottom: auto; top: 50%; translate: 0 -50%; max-width: 30rem; }
-  .sand-panel-building, .sand-panel-lit { left: 50%; top: auto; bottom: 9svh; translate: -50% 0; max-width: 40rem; text-align: center; }
-  .sand-panel-building p, .sand-panel-lit p { margin-inline: auto; }
-  .sand-panel-lit [data-rest] { justify-content: center; }
-  .sand-scrim { background: linear-gradient(90deg, rgb(15 19 17 / 0.55) 0%, transparent 45%); }
-  .sand-rail { display: flex; flex-direction: column; gap: 0.9rem; position: absolute; right: 2.5rem; top: 50%; translate: 0 -50%; }
-  .sand-rail li { position: relative; display: block; width: 7px; height: 7px; font-size: 0.8125rem; line-height: 1; color: var(--l-haze); }
-  .sand-rail-dot { display: block; width: 7px; height: 7px; border-radius: 999px; background: rgb(246 239 227 / 0.3); transition: background-color 0.3s ease, scale 0.3s ease; }
-  .sand-rail-label { position: absolute; right: 1.1rem; top: 50%; margin-top: -0.5em; white-space: nowrap; opacity: 0; translate: 6px 0; transition: opacity 0.3s ease, translate 0.3s ease; }
-  .sand-rail li[data-on] .sand-rail-dot { background: var(--l-marigold); scale: 1.5; }
-  .sand-rail li[data-on] .sand-rail-label { opacity: 1; translate: 0 0; color: var(--l-star); }
-}
-.sand-cue { opacity: 0.8; }
-.landing-cta { background: var(--l-marigold); color: #ffffff; box-shadow: 3px 3px 0 #1d2420; transition: background-color 0.15s ease; }
-.landing-cta:hover { background: #ff8569; }
-.landing-link { color: var(--l-star); box-shadow: inset 0 0 0 1px rgb(246 239 227 / 0.28); transition: box-shadow 0.15s ease; }
-.landing-link:hover { box-shadow: inset 0 0 0 1px rgb(246 239 227 / 0.7); }
-.landing a:focus-visible { outline: 2px solid var(--l-marigold); outline-offset: 3px; }
+   Always cream paper, whatever the app theme. One 3D piece: the Main Office in dots. */
+.landing { --l-marigold: #d94a32; }
 .landing-paper { background: #fbf6ee; color: #1d2420; color-scheme: light; }
-.landing-paper a:focus-visible { outline-color: #d94a32; }
-.source-col { --line: 1; position: relative; }
-.source-col::before { content: ""; position: absolute; inset: -2px 0 auto; height: 2px; background: #d94a32; transform-origin: 0 50%; transform: scaleX(var(--line)); }
-.landing-footer { border-top: 1px solid rgb(246 239 227 / 0.12); }
-
-/* Still version (reduced motion, or no WebGL): the word NUST as one screen,
-   then the captions as an ordinary list. */
-.sand-story[data-static] { height: auto; }
-.sand-story[data-static] .sand-viewport { position: relative; }
-.sand-story[data-static] .sand-intro { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; }
-.sand-story[data-static] .sand-panels { position: static; height: auto; margin: 0; display: grid; gap: 4rem; padding: 6rem 1.25rem; max-width: 72rem; margin-inline: auto; pointer-events: auto; }
-.sand-story[data-static] .sand-panel { position: static; visibility: visible; opacity: 1; translate: none; max-width: 36rem; text-align: left; }
-.sand-story[data-static] .sand-panel p { margin-inline: 0; }
-.sand-story[data-static] .sand-panel-lit [data-rest] { justify-content: flex-start; }
-.sand-story[data-static] .sand-rail { display: none; }
-.sand-story[data-static] .sand-canvas { transition: none; }
-@media (min-width: 640px) { .sand-story[data-static] .sand-panels { padding-inline: 2.5rem; } }
+.landing a:focus-visible { outline: 2px solid #d94a32; outline-offset: 3px; }
+.landing-cta { background: #d94a32; color: #ffffff; box-shadow: 3px 3px 0 #1d2420; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.landing-cta:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #1d2420; }
+.landing-cta:active { transform: translate(2px, 2px); box-shadow: 0 0 0 #1d2420; }
+.building-canvas { opacity: 0; transition: opacity 0.8s ease; }
+.building-canvas[data-ready] { opacity: 1; }
+@keyframes landing-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.landing-rise > * { animation: landing-rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.landing-rise > :nth-child(2) { animation-delay: 90ms; }
+.landing-rise > :nth-child(3) { animation-delay: 180ms; }
+.landing-rise > :nth-child(4) { animation-delay: 270ms; }
+@keyframes ticker { to { transform: translateX(-33.333%); } }
+.ticker { animation: ticker 28s linear infinite; }
+.feature-row { transition: background-color 0.2s ease; }
+@media (hover: hover) { .feature-row:hover { background: rgb(233 181 60 / 0.16); } }
