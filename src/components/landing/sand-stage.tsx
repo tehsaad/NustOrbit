@@ -140,7 +140,7 @@ void main() {
   // Lit from the upper left, like the last of the sun on a dune.
   float light = 0.75 + 0.5 * clamp(dot(normalize(vec2(-0.6, 0.8)), -c * 2.0) , -0.4, 1.0);
   float a = smoothstep(0.5, 0.18, r);
-  vec3 col = vColor * light + vGlint * vec3(1.0, 0.94, 0.8) * 0.9;
+  vec3 col = vColor * light + vGlint * vec3(0.92, 0.9, 1.0) * 0.9;
   gl_FragColor = vec4(col, a * (0.92 - vAir * 0.15) * (1.0 - 0.7 * vBack));
 }
 `;
@@ -188,7 +188,7 @@ varying float vA;
 void main() {
   float r = length(gl_PointCoord - 0.5);
   if (r > 0.5) discard;
-  gl_FragColor = vec4(0.95, 0.82, 0.6, vA * smoothstep(0.5, 0.0, r));
+  gl_FragColor = vec4(0.78, 0.72, 1.0, vA * smoothstep(0.5, 0.0, r));
 }
 `;
 
@@ -236,7 +236,7 @@ export function SandStage() {
           uDist: { value: 1000 },
           uWind: { value: 200 },
           uMouse: { value: new THREE.Vector3(0, 0, 0) },
-          uHighlight: { value: new THREE.Color("#ffb627") },
+          uHighlight: { value: new THREE.Color("#c8f25a") },
           uRotFrom: { value: 0 },
           uRotTo: { value: 0 },
           uBuildFrom: { value: 0 },

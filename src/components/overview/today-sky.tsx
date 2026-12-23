@@ -109,7 +109,7 @@ export function skyHeadline(next: NextDue, now: Date, tz: string): string {
 function Star({ x, y, r }: { x: number; y: number; r: number }) {
   const k = r * 0.32;
   const d = `M${x} ${y - r} L${x + k} ${y - k} L${x + r} ${y} L${x + k} ${y + k} L${x} ${y + r} L${x - k} ${y + k} L${x - r} ${y} L${x - k} ${y - k} Z`;
-  return <path d={d} fill="var(--marigold)" stroke="var(--marigold-ink)" strokeOpacity={0.55} strokeWidth={1.5} strokeLinejoin="round" />;
+  return <path d={d} fill="var(--highlight)" stroke="var(--marigold-ink)" strokeOpacity={0.55} strokeWidth={1.5} strokeLinejoin="round" />;
 }
 
 function Swatch({ item }: { item: SkyItem }) {
@@ -122,6 +122,37 @@ function Swatch({ item }: { item: SkyItem }) {
   const color =
     item.kind === "class" ? planetColor(item.color, item.colorKey, item.colorIndex) : item.kind === "exam" ? "var(--warning)" : item.kind === "event" ? "var(--chart-2)" : "var(--muted-foreground)";
   return <span aria-hidden="true" className={cn("shrink-0 rounded-full", item.kind === "class" ? "size-3" : "size-2")} style={{ background: color }} />;
+}
+
+/** The class happening now (with how much is left), else the next one today. */
+function NowCard({ items, now, tz }: { items: SkyItem[]; now: Date; tz: string }) {
+  const t = now.getTime();
+  const classes = items.filter((i) => i.kind === "class" && !i.cancelled);
+  const current = classes.find((i) => new Date(i.at).getTime() <= t && i.end && new Date(i.end).getTime() > t);
+  const next = current ? null : classes.filter((i) => new Date(i.at).getTime() > t).sort((a, b) => a.at.localeCompare(b.at))[0];
+  const it = current ?? next;
+  if (!it) return null;
+  const startT = new Date(it.at).getTime();
+  const endT = it.end ? new Date(it.end).getTime() : startT;
+  const left = Math.max(1, Math.round((endT - t) / 60000));
+  const pct = current && endT > startT ? Math.min(100, ((t - startT) / (endT - startT)) * 100) : 0;
+  return (
+    <Link
+      href={it.href}
+      className="group mt-5 block max-w-md rounded-2xl bg-[linear-gradient(135deg,#6d4aff,#9f5bff)] p-4 text-white shadow-[0_18px_40px_-20px_#6d4aff] transition-transform duration-300 hover:-translate-y-0.5 hover:rotate-[-0.4deg]"
+    >
+      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#c8f25a]" suppressHydrationWarning>
+        {current ? `Now · ends in ${left} min` : `Next · ${fmtTime(new Date(it.at), tz)}`}
+      </p>
+      <p className="font-display mt-1 text-xl font-bold leading-tight sm:text-2xl">{it.title}</p>
+      {it.room ? <p className="mt-0.5 text-sm text-white/80">{it.room}</p> : null}
+      {current ? (
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20" aria-hidden="true">
+          <div className="h-full rounded-full bg-[#c8f25a] transition-[width] duration-700" style={{ width: `${pct}%` }} />
+        </div>
+      ) : null}
+    </Link>
+  );
 }
 
 /**
@@ -207,6 +238,7 @@ export function TodaySky({
           {fmtTime(now, tz)}
         </p>
       </div>
+      <NowCard items={items} now={now} tz={tz} />
 
       <svg
         viewBox="0 0 1000 290"
@@ -226,7 +258,7 @@ export function TodaySky({
 
         {/* The whole day, faint and dotted; the part already lived, solid. */}
         <path d={arcPath(0, 1)} fill="none" stroke="currentColor" strokeOpacity={0.28} strokeWidth={2} strokeDasharray="1 9" strokeLinecap="round" />
-        {tc > 0 ? <path d={arcPath(0, tc)} pathLength={1} className="sky-arc-progress" fill="none" stroke="var(--marigold)" strokeWidth={4} strokeLinecap="round" /> : null}
+        {tc > 0 ? <path d={arcPath(0, tc)} pathLength={1} className="sky-arc-progress" fill="none" stroke="var(--highlight)" strokeWidth={4} strokeLinecap="round" /> : null}
 
         <line x1="0" x2="1000" y1={BASE} y2={BASE} stroke="currentColor" strokeOpacity={0.22} strokeWidth={1.5} />
         {ticks.map((h) => (
@@ -267,7 +299,7 @@ export function TodaySky({
                 )}
               </g>
               {label ? (
-                <text x={x} y={label.y} textAnchor="middle" stroke="var(--sky-bottom)" strokeWidth={6} strokeOpacity={0.75} strokeLinejoin="round" paintOrder="stroke" className="hidden fill-current text-[17px] font-medium sm:block">
+                <text x={x} y={label.y} textAnchor="middle" stroke="var(--card)" strokeWidth={6} strokeOpacity={0.75} strokeLinejoin="round" paintOrder="stroke" className="hidden fill-current text-[17px] font-medium sm:block">
                   {label.text}
                 </text>
               ) : null}
@@ -278,12 +310,12 @@ export function TodaySky({
         {/* Now: the sun by day, the moon at night. Before the day starts or after it ends, it sits half below the horizon. */}
         <g className="sky-now" clipPath={`url(#${uid}-sky)`}>
           <g className="sky-sun">
-            <circle cx={nowX} cy={nowY} r={30} fill="var(--marigold)" opacity={0.22} />
-            <circle cx={nowX} cy={nowY} r={17} fill="var(--marigold)" />
+            <circle cx={nowX} cy={nowY} r={30} fill="var(--highlight)" opacity={0.22} />
+            <circle cx={nowX} cy={nowY} r={17} fill="var(--highlight)" />
           </g>
           <g className="sky-moon" transform={`translate(${nowX} ${nowY})`}>
-            <circle r={28} fill="#ffe2a3" opacity={0.12} />
-            <circle r={17} fill="#ffe2a3" mask={`url(#${uid}-moon)`} />
+            <circle r={28} fill="#d9cfff" opacity={0.12} />
+            <circle r={17} fill="#d9cfff" mask={`url(#${uid}-moon)`} />
           </g>
         </g>
       </svg>

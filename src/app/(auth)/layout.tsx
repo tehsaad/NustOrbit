@@ -27,18 +27,18 @@ function Horizon() {
         </mask>
       </defs>
       <path d={arc(0, 1)} fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" strokeDasharray="1 10" strokeLinecap="round" />
-      <path d={arc(0, NOW)} pathLength={1} className="sky-arc-progress" fill="none" stroke="var(--marigold)" strokeWidth="4" strokeLinecap="round" />
+      <path d={arc(0, NOW)} pathLength={1} className="sky-arc-progress" fill="none" stroke="var(--highlight)" strokeWidth="4" strokeLinecap="round" />
       {PLANETS.map((p, i) => (
         <circle key={p.t} cx={arcX(p.t)} cy={arcY(p.t)} r={p.r} fill={p.c} className="sky-planet" style={{ animationDelay: `${500 + i * 120}ms` }} />
       ))}
       <g className="sky-now">
         <g className="sky-sun">
-          <circle cx={sx} cy={sy} r="34" fill="var(--marigold)" opacity="0.22" />
-          <circle cx={sx} cy={sy} r="19" fill="var(--marigold)" />
+          <circle cx={sx} cy={sy} r="34" fill="var(--highlight)" opacity="0.22" />
+          <circle cx={sx} cy={sy} r="19" fill="var(--highlight)" />
         </g>
         <g className="sky-moon" transform={`translate(${sx} ${sy})`}>
-          <circle r="32" fill="#ffe2a3" opacity="0.12" />
-          <circle r="19" fill="#ffe2a3" mask="url(#auth-moon)" />
+          <circle r="32" fill="#d9cfff" opacity="0.12" />
+          <circle r="19" fill="#d9cfff" mask="url(#auth-moon)" />
         </g>
       </g>
       <line x1="0" x2="1000" y1="250" y2="250" stroke="currentColor" strokeOpacity="0.2" strokeWidth="1.5" />

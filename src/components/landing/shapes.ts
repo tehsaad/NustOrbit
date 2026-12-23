@@ -230,7 +230,8 @@ export function buildShapes(l: Layout, n: number) {
   // Per grain: colour (by dune depth), delay, swirl phase, lift, size.
   const color = new Float32Array(n * 3);
   const rand = new Float32Array(n * 4);
-  const palette = [[0.965, 0.863, 0.667], [0.91, 0.769, 0.541], [0.812, 0.635, 0.4], [0.659, 0.478, 0.271], [1, 0.714, 0.153], [0.553, 0.706, 1]];
+  // Electric palette: lilac to deep violet grains, a few lime and pink sparks.
+  const palette = [[0.91, 0.88, 1], [0.725, 0.651, 1], [0.545, 0.439, 1], [0.38, 0.25, 0.86], [0.784, 0.949, 0.353], [0.957, 0.447, 0.714]];
   d.forEach((g, i) => {
     const roll = r();
     const c = roll < 0.025 ? 4 : roll < 0.04 ? 5 : g.depth < 0.06 ? 0 : g.depth < 0.3 ? 1 : g.depth < 0.65 ? 2 : 3;

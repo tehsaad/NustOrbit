@@ -31,11 +31,11 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             onClick={onNavigate}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative flex items-center gap-3 rounded-full px-3 py-2 text-sm font-medium transition-colors",
-              active ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+              "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
+              active ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-[0_8px_20px_-10px_var(--primary)]" : "text-sidebar-foreground/75 hover:translate-x-0.5 hover:bg-muted hover:text-sidebar-foreground",
             )}
           >
-            <item.icon className={cn("size-4", active && "text-primary")} aria-hidden="true" />
+            <item.icon className={cn("size-4", active && "text-marigold")} aria-hidden="true" />
             {item.label}
             {active ? <span aria-hidden="true" className="ml-auto size-2 rounded-full bg-marigold" /> : null}
           </Link>
@@ -106,7 +106,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
           <NotificationBell />
         </header>
 
-        <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
+        <main id="main" className="orbit-stagger mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-6">
           <AppUpdateBanner />
           {children}
         </main>
@@ -126,7 +126,7 @@ export function AppShell({ user, children }: { user: { name: string; email: stri
               >
                 <span
                   aria-hidden="true"
-                  className={cn("absolute top-1 size-1.5 rounded-full bg-marigold transition-transform duration-300", active ? "scale-100" : "scale-0")}
+                  className={cn("absolute top-1 h-1 w-5 rounded-full bg-primary dark:bg-marigold transition-transform duration-300", active ? "scale-100" : "scale-0")}
                 />
                 <item.icon className={cn("mt-1 size-5", active && "text-primary")} aria-hidden="true" />
                 {item.label}
