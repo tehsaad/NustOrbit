@@ -73,7 +73,7 @@ export function GetAppPrompt() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="get-app-title"
-        className="relative w-full max-w-md rounded-t-3xl border border-b-0 border-white/10 bg-[#17161f] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-white shadow-2xl animate-in slide-in-from-bottom duration-300"
+        className="relative w-full max-w-md rounded-t-3xl border border-b-0 border-white/10 bg-[#1c2320] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-white shadow-2xl animate-in slide-in-from-bottom duration-300"
       >
         <button type="button" aria-label="Not now" className="absolute top-4 right-4 rounded-full p-1 text-white/60 hover:text-white" onClick={() => close(SNOOZE_NOT_NOW)}>
           <X className="size-5" />
@@ -90,17 +90,17 @@ export function GetAppPrompt() {
         </div>
         <ul className="mt-4 space-y-2 text-sm text-white/80">
           <li className="flex gap-2">
-            <BellRing className="mt-0.5 size-4 shrink-0 text-[#c8f25a]" aria-hidden />
+            <BellRing className="mt-0.5 size-4 shrink-0 text-[#e9b53c]" aria-hidden />
             Phone notifications for deadlines, exams and classes, even when Orbit is closed.
           </li>
           <li className="flex gap-2">
-            <AlarmClock className="mt-0.5 size-4 shrink-0 text-[#b9a6ff]" aria-hidden />
+            <AlarmClock className="mt-0.5 size-4 shrink-0 text-[#ff8569]" aria-hidden />
             Class alarms in your Clock app, one tap from the timetable.
           </li>
         </ul>
         <p className="mt-3 text-xs text-white/50">After the download, open Orbit.apk and allow your browser to install apps if Android asks.</p>
         <div className="mt-4 flex gap-2">
-          <Button asChild size="lg" className="flex-1 bg-[#c8f25a] text-[#0d0c12] hover:bg-[#d6f77e]">
+          <Button asChild size="lg" className="flex-1 bg-[#ff6b4f] text-white hover:bg-[#ff8569]">
             <a ref={downloadRef} href={release.apk} onClick={() => close(SNOOZE_DOWNLOADED)}>
               <Download /> Download APK
             </a>

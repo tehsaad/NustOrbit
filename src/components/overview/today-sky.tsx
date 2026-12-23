@@ -31,24 +31,7 @@ export function planetColor(color?: string | null, key = "", index?: number): st
   return PLANETS[h % PLANETS.length];
 }
 
-// The sky, in SVG units: time runs left to right, the arc peaks at midday of the window.
-const X0 = 40;
-const X1 = 960;
-const BASE = 250;
-const PEAK = 46;
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
-const px = (t: number) => X0 + (X1 - X0) * t;
-const py = (t: number) => BASE - (BASE - PEAK) * Math.sin(Math.PI * clamp01(t));
-
-function arcPath(t0: number, t1: number) {
-  const n = Math.max(2, Math.ceil(Math.abs(t1 - t0) * 64));
-  let d = "";
-  for (let i = 0; i <= n; i++) {
-    const t = t0 + ((t1 - t0) * i) / n;
-    d += `${i ? "L" : "M"}${px(t).toFixed(1)} ${py(t).toFixed(1)}`;
-  }
-  return d;
-}
 
 function hourOf(d: Date, tz: string) {
   const p = Object.fromEntries(
@@ -106,32 +89,28 @@ export function skyHeadline(next: NextDue, now: Date, tz: string): string {
   return `${title} is due on ${date}.`;
 }
 
-function Star({ x, y, r }: { x: number; y: number; r: number }) {
-  const k = r * 0.32;
-  const d = `M${x} ${y - r} L${x + k} ${y - k} L${x + r} ${y} L${x + k} ${y + k} L${x} ${y + r} L${x - k} ${y + k} L${x - r} ${y} L${x - k} ${y - k} Z`;
-  return <path d={d} fill="var(--highlight)" stroke="var(--marigold-ink)" strokeOpacity={0.55} strokeWidth={1.5} strokeLinejoin="round" />;
-}
-
 function Swatch({ item }: { item: SkyItem }) {
-  if (item.kind === "deadline")
-    return (
-      <svg viewBox="-8 -8 16 16" className="size-3.5 shrink-0" aria-hidden="true">
-        <Star x={0} y={0} r={7} />
-      </svg>
-    );
+  if (item.kind === "deadline") return <span aria-hidden="true" className="size-2.5 shrink-0 rotate-45 bg-primary" />;
   const color =
     item.kind === "class" ? planetColor(item.color, item.colorKey, item.colorIndex) : item.kind === "exam" ? "var(--warning)" : item.kind === "event" ? "var(--chart-2)" : "var(--muted-foreground)";
-  return <span aria-hidden="true" className={cn("shrink-0 rounded-full", item.kind === "class" ? "size-3" : "size-2")} style={{ background: color }} />;
+  return <span aria-hidden="true" className={cn("shrink-0 rounded-[3px]", item.kind === "class" ? "size-3" : "size-2")} style={{ background: color }} />;
 }
 
-/** The class happening now (with how much is left), else the next one today. */
+/** The class happening now (with how much is left), else the next one today: a forest "ticket". */
 function NowCard({ items, now, tz }: { items: SkyItem[]; now: Date; tz: string }) {
   const t = now.getTime();
   const classes = items.filter((i) => i.kind === "class" && !i.cancelled);
   const current = classes.find((i) => new Date(i.at).getTime() <= t && i.end && new Date(i.end).getTime() > t);
   const next = current ? null : classes.filter((i) => new Date(i.at).getTime() > t).sort((a, b) => a.at.localeCompare(b.at))[0];
   const it = current ?? next;
-  if (!it) return null;
+  if (!it) {
+    return (
+      <div className="ticket flex min-h-40 flex-col justify-end rounded-2xl border-2 border-dashed border-foreground/20 p-5">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Rest of today</p>
+        <p className="font-display mt-1 text-2xl italic">No more classes.</p>
+      </div>
+    );
+  }
   const startT = new Date(it.at).getTime();
   const endT = it.end ? new Date(it.end).getTime() : startT;
   const left = Math.max(1, Math.round((endT - t) / 60000));
@@ -139,16 +118,23 @@ function NowCard({ items, now, tz }: { items: SkyItem[]; now: Date; tz: string }
   return (
     <Link
       href={it.href}
-      className="group mt-5 block max-w-md rounded-2xl bg-[linear-gradient(135deg,#6d4aff,#9f5bff)] p-4 text-white shadow-[0_18px_40px_-20px_#6d4aff] transition-transform duration-300 hover:-translate-y-0.5 hover:rotate-[-0.4deg]"
+      className="ticket group relative block overflow-hidden rounded-2xl bg-forest p-5 text-forest-ink transition-transform duration-300 hover:-rotate-1 hover:scale-[1.015]"
     >
-      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#c8f25a]" suppressHydrationWarning>
-        {current ? `Now · ends in ${left} min` : `Next · ${fmtTime(new Date(it.at), tz)}`}
+      <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-marigold" suppressHydrationWarning>
+        {current ? <span className="now-pulse size-2 rounded-full bg-marigold" aria-hidden="true" /> : null}
+        {current ? `Now · ${left} min left` : `Next · ${fmtTime(new Date(it.at), tz)}`}
       </p>
-      <p className="font-display mt-1 text-xl font-bold leading-tight sm:text-2xl">{it.title}</p>
-      {it.room ? <p className="mt-0.5 text-sm text-white/80">{it.room}</p> : null}
+      <p className="font-display mt-2 text-2xl font-semibold leading-tight sm:text-3xl">{it.title}</p>
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-dashed border-forest-ink/30 pt-3 text-sm text-forest-ink/80">
+        <span>{it.room ?? "Room not listed"}</span>
+        <span className="tabular-nums" suppressHydrationWarning>
+          {fmtTime(new Date(it.at), tz)}
+          {it.end ? `–${fmtTime(new Date(it.end), tz)}` : ""}
+        </span>
+      </div>
       {current ? (
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20" aria-hidden="true">
-          <div className="h-full rounded-full bg-[#c8f25a] transition-[width] duration-700" style={{ width: `${pct}%` }} />
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-forest-ink/20" aria-hidden="true">
+          <div className="h-full rounded-full bg-marigold transition-[width] duration-700" style={{ width: `${pct}%` }} />
         </div>
       ) : null}
     </Link>
@@ -156,9 +142,9 @@ function NowCard({ items, now, tz }: { items: SkyItem[]; now: Date; tz: string }
 }
 
 /**
- * Overview's header: today drawn as a sky. Time runs along the arc; classes are
- * planets in their course colour, deadlines are stars, and the sun (or the
- * moon, at night) marks now. Below it, the same items as a plain list.
+ * Overview's header, set like the top of a planner page: the date, a big
+ * greeting, the one deadline that matters, a "ticket" for the class on now,
+ * and today laid out on a ruled ribbon with a tomato line at the current time.
  */
 export function TodaySky({
   items,
@@ -178,165 +164,107 @@ export function TodaySky({
   const now = useMinute(serverNow);
   const uid = useId().replace(/:/g, "");
 
-  // The window always covers 08:00–20:00 and stretches to fit anything earlier or later.
+  // The ribbon always covers 08:00–18:00 and stretches to fit anything earlier or later.
   const placed = items.map((it) => {
     const a = hourOf(new Date(it.at), tz);
     const b = it.end ? hourOf(new Date(it.end), tz) : a;
     return { it, a, b: b < a ? 24 : b };
   });
-  const start = Math.max(0, Math.min(8, ...placed.map((p) => Math.floor(p.a) - 1)));
-  const end = Math.min(24, Math.max(20, ...placed.map((p) => Math.ceil(p.b) + 1)));
-  const tOf = (h: number) => (h - start) / (end - start);
-
+  const start = Math.max(0, Math.min(8, ...placed.map((p) => Math.floor(p.a))));
+  const end = Math.min(24, Math.max(18, ...placed.map((p) => Math.ceil(p.b))));
+  const pos = (h: number) => clamp01((h - start) / (end - start)) * 100;
   const nowH = hourOf(now, tz);
-  const tNow = tOf(nowH);
-  const belowHorizon = tNow < 0 || tNow > 1;
-  const tc = clamp01(tNow);
-  const nowX = px(tc);
-  const nowY = belowHorizon ? BASE : py(tc);
-
-  const step = end - start > 12 ? 3 : 2;
-  const ticks: number[] = [];
-  for (let h = Math.ceil(start / step) * step; h <= end; h += step) if (h > start && h < end) ticks.push(h);
-
-  type Box = { x0: number; x1: number; y: number };
-  const boxes: Box[] = [];
-  const labels = placed.map(({ it, a }) => {
-    const t = tOf(a);
-    const x = px(t);
-    const y = py(t);
-    const text = (it.kind === "class" ? it.title : plainTitle(it.title)).slice(0, 22);
-    const w = text.length * 9.2;
-    const tries = it.kind === "deadline" ? [y - 28] : [y - 26, y + 40];
-    for (const ly of tries) {
-      const box = { x0: x - w / 2 - 8, x1: x + w / 2 + 8, y: ly };
-      const hitsTick = ly > BASE - 4;
-      if (!hitsTick && box.x0 > 0 && box.x1 < 1000 && !boxes.some((b) => b.x0 < box.x1 && box.x0 < b.x1 && Math.abs(b.y - ly) < 24)) {
-        boxes.push(box);
-        return { text, y: ly };
-      }
-    }
-    return null;
-  });
+  const nowPct = pos(nowH);
+  const nowVisible = nowH >= start && nowH <= end;
+  const hours: number[] = [];
+  for (let h = start; h <= end; h++) hours.push(h);
 
   const dateLabel = new Intl.DateTimeFormat("en-GB", { timeZone: tz, weekday: "long", day: "numeric", month: "long" }).format(now);
   const headline = skyHeadline(nextDue && new Date(nextDue.at) > now ? nextDue : null, now, tz);
+  const blocks = placed.filter((p) => p.it.kind === "class" || p.it.kind === "exam" || p.it.kind === "event");
+  const pins = placed.filter((p) => !blocks.includes(p));
 
   return (
-    <section aria-labelledby={`${uid}-h`} className="sky-panel overflow-hidden rounded-3xl border px-5 pb-5 pt-6 sm:px-8 sm:pt-8">
-      <div className="flex items-start justify-between gap-4">
+    <section aria-labelledby={`${uid}-h`} className="today-hero">
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-end">
         <div className="min-w-0">
-          <p className="text-sm text-muted-foreground">{dateLabel}</p>
-          <h1 id={`${uid}-h`} className="font-display-tight mt-1 text-4xl font-bold leading-none sm:text-6xl">
-            {greeting(Math.floor(nowH))}, {firstName}.
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground" suppressHydrationWarning>
+            {dateLabel} · {fmtTime(now, tz)}
+          </p>
+          <h1 id={`${uid}-h`} className="font-display-tight mt-3 text-5xl font-semibold leading-[0.92] sm:text-7xl">
+            {greeting(Math.floor(nowH))}, <em className="font-normal text-primary">{firstName}.</em>
           </h1>
-          <p className="mt-3 max-w-2xl text-lg leading-snug text-foreground/85 sm:text-2xl" aria-live="polite">
+          <p className="mt-5 max-w-xl border-l-4 border-marigold pl-4 text-lg leading-snug sm:text-xl" aria-live="polite">
             {headline}
           </p>
         </div>
-        <p className="font-display shrink-0 text-xl font-semibold tabular-nums sm:text-3xl" suppressHydrationWarning>
-          {fmtTime(now, tz)}
-        </p>
+        <NowCard items={items} now={now} tz={tz} />
       </div>
-      <NowCard items={items} now={now} tz={tz} />
 
-      <svg
-        viewBox="0 0 1000 290"
-        className="mt-2 h-auto w-full overflow-visible text-foreground"
+      <div
+        className="no-scrollbar mt-10 overflow-x-auto"
         role="img"
         aria-label={`Today from ${String(start).padStart(2, "0")}:00 to ${String(end % 24).padStart(2, "0")}:00, ${items.length} ${items.length === 1 ? "item" : "items"}. Now ${fmtTime(now, tz)}.`}
       >
-        <defs>
-          <clipPath id={`${uid}-sky`}>
-            <rect x="0" y="-40" width="1000" height={BASE + 40} />
-          </clipPath>
-          <mask id={`${uid}-moon`}>
-            <rect x="-40" y="-40" width="80" height="80" fill="white" />
-            <circle cx="8" cy="-7" r="15" fill="black" />
-          </mask>
-        </defs>
-
-        {/* The whole day, faint and dotted; the part already lived, solid. */}
-        <path d={arcPath(0, 1)} fill="none" stroke="currentColor" strokeOpacity={0.28} strokeWidth={2} strokeDasharray="1 9" strokeLinecap="round" />
-        {tc > 0 ? <path d={arcPath(0, tc)} pathLength={1} className="sky-arc-progress" fill="none" stroke="var(--highlight)" strokeWidth={4} strokeLinecap="round" /> : null}
-
-        <line x1="0" x2="1000" y1={BASE} y2={BASE} stroke="currentColor" strokeOpacity={0.22} strokeWidth={1.5} />
-        {ticks.map((h) => (
-          <g key={h}>
-            <line x1={px(tOf(h))} x2={px(tOf(h))} y1={BASE} y2={BASE + 8} stroke="currentColor" strokeOpacity={0.35} strokeWidth={1.5} />
-            <text x={px(tOf(h))} y={BASE + 36} textAnchor="middle" className="fill-muted-foreground text-[30px] tabular-nums sm:text-[17px]">
-              {`${String(h % 24).padStart(2, "0")}:00`}
-            </text>
-          </g>
-        ))}
-
-        {placed.map(({ it, a, b }, i) => {
-          const t0 = tOf(a);
-          const t1 = tOf(b);
-          const x = px(t0);
-          const y = py(t0);
-          const past = (it.end ? new Date(it.end) : new Date(it.at)) < now;
-          const fade = it.cancelled ? 0.3 : past ? 0.5 : 1;
-          const label = labels[i];
-          return (
-            <g key={it.id} opacity={fade}>
-              <title>{`${fmtTime(new Date(it.at), tz)} ${it.title}`}</title>
-              {it.kind === "class" && t1 > t0 ? (
-                <path d={arcPath(t0, t1)} fill="none" stroke={planetColor(it.color, it.colorKey, it.colorIndex)} strokeWidth={7} strokeLinecap="round" strokeOpacity={0.55} />
-              ) : null}
-              <g className="sky-planet" style={{ animationDelay: `${300 + i * 80}ms` }}>
-                {it.kind === "class" ? (
-                  <circle cx={x} cy={y} r={13} fill={planetColor(it.color, it.colorKey, it.colorIndex)} stroke="var(--card)" strokeWidth={3} />
-                ) : it.kind === "deadline" ? (
-                  <Star x={x} y={y} r={15} />
-                ) : it.kind === "exam" ? (
-                  <>
-                    <circle cx={x} cy={y} r={10} fill="var(--warning)" />
-                    <ellipse cx={x} cy={y} rx={19} ry={5.5} transform={`rotate(-20 ${x} ${y})`} fill="none" stroke="var(--warning)" strokeWidth={2} />
-                  </>
-                ) : (
-                  <circle cx={x} cy={y} r={it.kind === "event" ? 7 : 5} fill={it.kind === "event" ? "var(--chart-2)" : "var(--muted-foreground)"} />
-                )}
-              </g>
-              {label ? (
-                <text x={x} y={label.y} textAnchor="middle" stroke="var(--card)" strokeWidth={6} strokeOpacity={0.75} strokeLinejoin="round" paintOrder="stroke" className="hidden fill-current text-[17px] font-medium sm:block">
-                  {label.text}
-                </text>
-              ) : null}
-            </g>
-          );
-        })}
-
-        {/* Now: the sun by day, the moon at night. Before the day starts or after it ends, it sits half below the horizon. */}
-        <g className="sky-now" clipPath={`url(#${uid}-sky)`}>
-          <g className="sky-sun">
-            <circle cx={nowX} cy={nowY} r={30} fill="var(--highlight)" opacity={0.22} />
-            <circle cx={nowX} cy={nowY} r={17} fill="var(--highlight)" />
-          </g>
-          <g className="sky-moon" transform={`translate(${nowX} ${nowY})`}>
-            <circle r={28} fill="#d9cfff" opacity={0.12} />
-            <circle r={17} fill="#d9cfff" mask={`url(#${uid}-moon)`} />
-          </g>
-        </g>
-      </svg>
+        <div className="relative min-w-[640px] pb-1 pt-7">
+          {/* Hour rule */}
+          <div className="relative h-20 border-y-2 border-foreground">
+            <div className="ribbon-past absolute inset-y-0 left-0" style={{ width: `${nowVisible ? nowPct : nowH > end ? 100 : 0}%` }} />
+            {hours.map((h) => (
+              <div key={h} className="absolute inset-y-0 border-l border-dashed border-foreground/20" style={{ left: `${pos(h)}%` }}>
+                <span className="absolute -top-6 -translate-x-1/2 font-mono text-[10px] text-muted-foreground tabular-nums">{String(h % 24).padStart(2, "0")}</span>
+              </div>
+            ))}
+            {blocks.map(({ it, a, b }, i) => {
+              const left = pos(a);
+              const width = Math.max(2.2, pos(b === a ? a + 0.5 : b) - left);
+              const color = it.kind === "class" ? planetColor(it.color, it.colorKey, it.colorIndex) : it.kind === "exam" ? "var(--warning)" : "var(--chart-2)";
+              return (
+                <Link
+                  key={it.id}
+                  href={it.href}
+                  title={`${fmtTime(new Date(it.at), tz)} ${it.title}`}
+                  className={cn("ribbon-block absolute inset-y-2 flex flex-col justify-center overflow-hidden rounded-lg px-2 text-[11px] leading-tight text-white", it.cancelled && "opacity-40 line-through")}
+                  style={{ left: `${left}%`, width: `${width}%`, background: color, animationDelay: `${150 + i * 70}ms` }}
+                >
+                  <span className="truncate font-semibold">{it.title}</span>
+                  {it.room ? <span className="truncate opacity-85">{it.room}</span> : null}
+                </Link>
+              );
+            })}
+            {pins.map(({ it, a }) => (
+              <Link key={it.id} href={it.href} title={`${fmtTime(new Date(it.at), tz)} ${plainTitle(it.title)}`} className="absolute -bottom-2 -translate-x-1/2" style={{ left: `${pos(a)}%` }}>
+                <span className="block size-3.5 rotate-45 border-2 border-background bg-primary" />
+              </Link>
+            ))}
+            {nowVisible ? (
+              <div className="pointer-events-none absolute -inset-y-3 w-0.5 bg-primary" style={{ left: `${nowPct}%` }} aria-hidden="true">
+                <span className="absolute -top-1 left-1/2 size-2.5 -translate-x-1/2 rounded-full bg-primary" />
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
 
       {items.length ? (
-        <ol className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+        <ol className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
           {items.map((it) => {
             const past = (it.end ? new Date(it.end) : new Date(it.at)) < now;
             return (
               <li key={it.id}>
-                <Link href={it.href} className={cn("flex items-center gap-2 rounded-full py-0.5 hover:underline", past && "text-muted-foreground")}>
+                <Link href={it.href} className={cn("flex items-center gap-2 py-0.5 decoration-primary underline-offset-4 hover:underline", past && "text-muted-foreground")}>
                   <Swatch item={it} />
-                  <span className="tabular-nums text-muted-foreground">{fmtTime(new Date(it.at), tz)}</span>
-                  <span className={cn(it.cancelled && "line-through")}>{it.title}</span>
+                  <span className="font-mono text-xs tabular-nums text-muted-foreground">{fmtTime(new Date(it.at), tz)}</span>
+                  <span className={cn(it.cancelled && "line-through")}>{it.kind === "class" ? it.title : plainTitle(it.title)}</span>
                 </Link>
               </li>
             );
           })}
         </ol>
-      ) : null}
-      {footer ? <div className="mt-5 border-t border-foreground/10 pt-4">{footer}</div> : null}
+      ) : (
+        <p className="font-display mt-4 text-[15px] italic text-muted-foreground">Nothing on your timetable today.</p>
+      )}
+      {footer ? <div className="mt-8">{footer}</div> : null}
     </section>
   );
 }

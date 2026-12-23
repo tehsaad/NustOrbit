@@ -21,7 +21,7 @@ export function CourseMarks({ course, assessments, defaultTarget }: { course: Co
   const chart = graded.map((a) => ({ label: a.title.slice(0, 14), you: (a.obtainedMarks! / a.maxMarks) * 100, avg: a.classAverage != null ? (a.classAverage / a.maxMarks) * 100 : null }));
 
   return (
-    <section className="rounded-2xl border bg-card p-4">
+    <section className="orbit-section border-t-2 border-foreground pt-4">
       <header className="flex flex-wrap items-center gap-2">
         <h2 className="font-display text-base font-semibold">{courseLabel(course)}</h2>
         <SourceBadge source={course.source} />

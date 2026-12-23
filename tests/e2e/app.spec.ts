@@ -278,7 +278,7 @@ test("offline view shows the saved copy, and the CGPA lock hides GPA until a fin
   await page.goto("/settings");
   await main.getByLabel("Hide my CGPA and GPA on this device").click();
   await expect(page.getByText("CGPA is shown again on this device.")).toBeVisible();
-  await page.locator("aside").getByText(ADMIN.name).click();
+  await page.getByRole("button", { name: `Account: ${ADMIN.name}` }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in/);
   expect(await page.evaluate(() => localStorage.getItem("orbit-offline-v1"))).toBeNull();

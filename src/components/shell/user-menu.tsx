@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { clearOfflineCopy } from "@/lib/offline-copy";
 import { authClient } from "@/lib/auth-client";
 
-export function UserMenu({ user }: { user: { name: string; email: string } }) {
+export function UserMenu({ user, compact = false }: { user: { name: string; email: string }; compact?: boolean }) {
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const initials = user.name
@@ -20,14 +20,23 @@ export function UserMenu({ user }: { user: { name: string; email: string } }) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-sidebar-accent/60">
-        <span className="grid size-8 place-items-center rounded-full bg-primary/15 text-xs font-semibold text-primary">{initials}</span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{user.name}</span>
-          <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
-        </span>
+      <DropdownMenuTrigger
+        aria-label={compact ? `Account: ${user.name}` : undefined}
+        className={compact ? "grid size-9 place-items-center rounded-full bg-forest text-xs font-semibold text-forest-ink ring-2 ring-transparent transition hover:ring-marigold" : "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-muted"}
+      >
+        {compact ? (
+          initials
+        ) : (
+          <>
+            <span className="grid size-8 place-items-center rounded-full bg-forest text-xs font-semibold text-forest-ink">{initials}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{user.name}</span>
+              <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
+            </span>
+          </>
+        )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-56">
+      <DropdownMenuContent align={compact ? "end" : "start"} className="w-56">
         <DropdownMenuLabel>Account</DropdownMenuLabel>
         <DropdownMenuItem asChild>
           <Link href="/settings/security">

@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Fraunces, Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
 // Body: Plus Jakarta Sans, clean and friendly with clear numerals for marks and times.
 const bodyFont = Plus_Jakarta_Sans({ variable: "--font-sans", subsets: ["latin"] });
-// Display: Bricolage Grotesque for headings and big numbers; its width and optical-size axes give the lively voice.
-const displayFont = Bricolage_Grotesque({ variable: "--font-display", subsets: ["latin"], axes: ["opsz", "wdth"] });
+// Display: Fraunces, a soft editorial serif for headings and big numbers (optical size and softness axes).
+const displayFont = Fraunces({ variable: "--font-display", subsets: ["latin"], axes: ["opsz", "SOFT"], style: ["normal", "italic"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
@@ -19,8 +19,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0d0c12" },
-    { media: "(prefers-color-scheme: light)", color: "#f6f5fb" },
+    { media: "(prefers-color-scheme: dark)", color: "#141916" },
+    { media: "(prefers-color-scheme: light)", color: "#fbf6ee" },
   ],
   width: "device-width",
   initialScale: 1,

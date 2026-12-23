@@ -64,14 +64,14 @@ export default async function AssignmentsPage({ searchParams }: { searchParams: 
       {list.length === 0 ? (
         <EmptyState icon={ClipboardList} title={all.length === 0 ? "No assignments yet" : "Nothing in this view"} description={all.length === 0 ? "Assignments appear here once your teachers post them on the LMS." : undefined} />
       ) : (
-        <ul className="space-y-3">
+        <ul>
           {list.map((a) => {
             const bucket = dueBucket(a.dueAt, now, tz);
             const confirmed = a.universityStatus === "SUBMITTED" || a.universityStatus === "GRADED";
             const overdue = isOverdue(a, now);
             const passed = !confirmed && !overdue && bucket === "overdue";
             return (
-              <li key={a.id} className={cn("rounded-2xl border bg-card p-4", a.suggested && "border-dashed border-amber-500/50")}>
+              <li key={a.id} className={cn("rounded-xl border-b border-dashed border-foreground/25 px-2 py-4 transition-colors hover:bg-marigold/15", a.suggested && "border-amber-500/50")}>
                 <div className="flex flex-wrap items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
