@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Everything in sync. Nothing forgotten.",
     start_url: "/dashboard",
     display: "standalone",
-    background_color: "#0e1538",
-    theme_color: "#0e1538",
+    background_color: "#fbf6ee",
+    theme_color: "#1f6f50",
     icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
   };
 }

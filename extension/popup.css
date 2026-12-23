@@ -1,24 +1,29 @@
-body { width: 300px; margin: 0; padding: 12px 14px; font: 13px/1.45 system-ui, sans-serif; color: #111827; }
-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; }
+/* Studio palette, matching the Orbit site: cream, ink, forest, tomato. */
+body { width: 300px; margin: 0; padding: 12px 14px; font: 13px/1.45 system-ui, sans-serif; color: #1d2420; background: #fbf6ee; }
+header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 15px; font-family: Georgia, "Times New Roman", serif; font-style: italic; }
 p { margin: 6px 0; }
-button { width: 100%; margin-top: 6px; padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; font: inherit; cursor: pointer; }
-button.primary { background: #111827; border-color: #111827; color: #fff; }
+button { width: 100%; margin-top: 6px; padding: 7px 10px; border: 1px solid #d9ccb8; border-radius: 999px; background: #fffdf8; color: #1d2420; font: inherit; font-weight: 600; cursor: pointer; }
+button:hover { border-color: #1f6f50; }
+button.primary { background: #1f6f50; border-color: #1f6f50; color: #fbf6ee; }
+button.primary:hover { background: #185a41; }
 button:disabled { opacity: .6; cursor: default; }
-input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
+input { width: 100%; box-sizing: border-box; margin-top: 6px; padding: 6px 8px; border: 1px solid #d9ccb8; border-radius: 8px; background: #fffdf8; color: #1d2420; font: inherit; }
+input:focus { outline: 2px solid #d94a32; outline-offset: 1px; }
 details { margin-top: 10px; }
-summary { cursor: pointer; color: #4b5563; }
-.muted { color: #4b5563; }
+summary { cursor: pointer; color: #5f665f; }
+.muted { color: #5f665f; }
 .small { font-size: 12px; }
 .row { margin-top: 8px; font-size: 12px; }
-a { color: #1d4ed8; }
-.warn { margin: 6px 0; padding-left: 16px; color: #92400e; font-size: 12px; }
-#message { min-height: 1em; color: #b42318; }
+a { color: #d94a32; }
+.warn { margin: 6px 0; padding-left: 16px; color: #a8760f; font-size: 12px; }
+#message { min-height: 1em; color: #c0392b; }
 @media (prefers-color-scheme: dark) {
-  body { background: #111827; color: #f3f4f6; }
-  .muted, summary { color: #9ca3af; }
-  button { background: #1f2937; border-color: #374151; color: #f3f4f6; }
-  button.primary { background: #f3f4f6; border-color: #f3f4f6; color: #111827; }
-  input { background: #1f2937; border-color: #374151; color: #f3f4f6; }
-  a { color: #93c5fd; }
-  .warn { color: #fcd34d; }
+  body { background: #141916; color: #fbf6ee; }
+  .muted, summary { color: #a9b1aa; }
+  button { background: #1c2320; border-color: #2c3631; color: #fbf6ee; }
+  button.primary { background: #fbf6ee; border-color: #fbf6ee; color: #1d2420; }
+  input { background: #1c2320; border-color: #2c3631; color: #fbf6ee; }
+  a { color: #ff6b4f; }
+  .warn { color: #e9b53c; }
+  #message { color: #ff6b4f; }
 }

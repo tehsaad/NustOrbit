@@ -18,7 +18,7 @@
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_orbit",
-      "iconColor": "#FFB020"
+      "iconColor": "#D94A32"
     },
     "PushNotifications": {
       "presentationOptions": [
