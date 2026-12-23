@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Launch screen: the cream page Orbit opens on, with the forest app icon in the middle. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@color/ic_launcher_background" />
-    <item android:drawable="@drawable/ic_launcher_foreground_orbit" android:gravity="center" android:width="192dp" android:height="192dp" />
+    <item android:drawable="@color/orbit_cream" />
+    <item android:gravity="center" android:width="160dp" android:height="160dp">
+        <shape android:shape="oval"><solid android:color="@color/ic_launcher_background" /></shape>
+    </item>
+    <item android:drawable="@drawable/ic_launcher_foreground_orbit" android:gravity="center" android:width="160dp" android:height="160dp" />
 </layer-list>
