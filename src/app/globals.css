@@ -13,6 +13,9 @@
   --font-display: var(--font-display);
   --color-marigold: var(--marigold);
   --color-marigold-ink: var(--marigold-ink);
+  --color-highlight: var(--highlight);
+  --color-forest: var(--forest);
+  --color-forest-ink: var(--forest-ink);
   --color-planet-1: var(--planet-1);
   --color-planet-2: var(--planet-2);
   --color-planet-3: var(--planet-3);
@@ -59,92 +62,97 @@
 }
 
 :root {
-  /* Day sky. Paper is a cool sky white, ink is deep navy, marigold is the one action colour. */
-  --background: #eef3fc;
-  --foreground: #18204a;
-  --card: #ffffff;
-  --card-foreground: #18204a;
-  --popover: #ffffff;
-  --popover-foreground: #18204a;
-  --primary: #2448c9;
+  /* Studio, light. Cream paper, deep green-black ink, tomato for actions,
+     forest for good standing, mustard for highlights. */
+  --background: #fbf6ee;
+  --foreground: #1d2420;
+  --card: #fffdf8;
+  --card-foreground: #1d2420;
+  --popover: #fffdf8;
+  --popover-foreground: #1d2420;
+  --primary: #d94a32;
   --primary-foreground: #ffffff;
-  --secondary: #e2e9f8;
-  --secondary-foreground: #18204a;
-  --muted: #e5ebf8;
-  --muted-foreground: #56608c;
-  --accent: #fff1d1;
-  --accent-foreground: #5a3a00;
-  --destructive: #e0412f;
-  --success: #0f9a70;
-  --warning: #c7790a;
-  --border: #d5def2;
-  --input: #cbd6ef;
-  --ring: #2f7bff;
-  --marigold: #ffb020;
-  --marigold-ink: #18204a;
-  /* Course "planets": every course keeps one of these everywhere. */
-  --planet-1: #2f7bff;
-  --planet-2: #12a57a;
-  --planet-3: #ff6a55;
-  --planet-4: #9b5cff;
-  --planet-5: #e8a400;
+  --secondary: #f1e7d6;
+  --secondary-foreground: #1d2420;
+  --muted: #f3ecdf;
+  --muted-foreground: #6b6459;
+  --accent: #dcefe5;
+  --accent-foreground: #17573f;
+  --destructive: #c8341f;
+  --success: #1f6f50;
+  --warning: #9a6200;
+  --border: #e8dfcf;
+  --input: #ddd2bf;
+  --ring: #d94a32;
+  /* "marigold" is the highlight token (kept name): mustard. */
+  --marigold: #e9b53c;
+  --marigold-ink: #1d2420;
+  --highlight: #d94a32;
+  --forest: #1f6f50;
+  --forest-ink: #fbf6ee;
+  --planet-1: #d94a32;
+  --planet-2: #1f6f50;
+  --planet-3: #d99a1e;
+  --planet-4: #7d6bd6;
+  --planet-5: #2f7d95;
   --chart-1: var(--planet-1);
   --chart-2: var(--planet-2);
   --chart-3: var(--planet-3);
   --chart-4: var(--planet-4);
   --chart-5: var(--planet-5);
-  --radius: 0.85rem;
-  --sidebar: #e6edfb;
-  --sidebar-foreground: #18204a;
-  --sidebar-primary: #2448c9;
+  --radius: 1rem;
+  --sidebar: #f5eee2;
+  --sidebar-foreground: #1d2420;
+  --sidebar-primary: #d94a32;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #ffffff;
-  --sidebar-accent-foreground: #18204a;
-  --sidebar-border: #d5def2;
-  --sidebar-ring: #2f7bff;
-  --sky-top: #cddcff;
-  --sky-bottom: #f6f9ff;
+  --sidebar-accent: #1f6f50;
+  --sidebar-accent-foreground: #fbf6ee;
+  --sidebar-border: #e8dfcf;
+  --sidebar-ring: #d94a32;
+  --paper-shadow: #1d2420;
 }
 
 .dark {
-  /* Night sky. Midnight blue, not grey-black; starlight text; the same marigold. */
-  --background: #0e1538;
-  --foreground: #eef1ff;
-  --card: #161f4d;
-  --card-foreground: #eef1ff;
-  --popover: #1a245a;
-  --popover-foreground: #eef1ff;
-  --primary: #8db4ff;
-  --primary-foreground: #0e1538;
-  --secondary: #222c66;
-  --secondary-foreground: #eef1ff;
-  --muted: #1d275c;
-  --muted-foreground: #a4add9;
-  --accent: #3a3216;
-  --accent-foreground: #ffe2a3;
-  --destructive: #ff7a68;
-  --success: #3fd6a4;
-  --warning: #ffc552;
-  --border: #2a3573;
-  --input: #34408a;
-  --ring: #7fb0ff;
-  --marigold: #ffb627;
-  --marigold-ink: #18204a;
-  --planet-1: #6aa3ff;
-  --planet-2: #3fd6a4;
-  --planet-3: #ff8a77;
-  --planet-4: #b996ff;
-  --planet-5: #ffcf5a;
-  --sidebar: #111a45;
-  --sidebar-foreground: #dfe4ff;
-  --sidebar-primary: #8db4ff;
-  --sidebar-primary-foreground: #0e1538;
-  --sidebar-accent: #1d275c;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #232d68;
-  --sidebar-ring: #7fb0ff;
-  --sky-top: #070b24;
-  --sky-bottom: #1a2460;
+  /* Studio, dark. Deep forest-black, warm cream text, the same tomato and mustard. */
+  --background: #141916;
+  --foreground: #f6efe3;
+  --card: #1c2320;
+  --card-foreground: #f6efe3;
+  --popover: #222a26;
+  --popover-foreground: #f6efe3;
+  --primary: #ff6b4f;
+  --primary-foreground: #141916;
+  --secondary: #28302c;
+  --secondary-foreground: #f6efe3;
+  --muted: #232b27;
+  --muted-foreground: #b3ab9c;
+  --accent: #1f3b30;
+  --accent-foreground: #a6e3c5;
+  --destructive: #ff8a75;
+  --success: #6fcf9f;
+  --warning: #f0c060;
+  --border: #2f3833;
+  --input: #3a443e;
+  --ring: #ff6b4f;
+  --marigold: #e9b53c;
+  --marigold-ink: #141916;
+  --highlight: #ff6b4f;
+  --forest: #2a8a64;
+  --forest-ink: #fbf6ee;
+  --planet-1: #ff6b4f;
+  --planet-2: #5cc495;
+  --planet-3: #f0c060;
+  --planet-4: #a99be6;
+  --planet-5: #5fb3cc;
+  --sidebar: #111512;
+  --sidebar-foreground: #ede6d9;
+  --sidebar-primary: #ff6b4f;
+  --sidebar-primary-foreground: #141916;
+  --sidebar-accent: #2a8a64;
+  --sidebar-accent-foreground: #fbf6ee;
+  --sidebar-border: #2a322e;
+  --sidebar-ring: #ff6b4f;
+  --paper-shadow: #000000;
 }
 
 @layer base {
@@ -163,12 +171,12 @@
 }
 /* Validated 2-series chart palette (dataviz validator: light + dark pass). */
 :root {
-  --viz-you: #5b5fe0;
-  --viz-avg: #c46a1f;
+  --viz-you: #d94a32;
+  --viz-avg: #1f6f50;
 }
 .dark {
-  --viz-you: #7175ea;
-  --viz-avg: #c9772f;
+  --viz-you: #ff6b4f;
+  --viz-avg: #5cc495;
 }
 
 /* Minimal Markdown styles for note previews (no raw HTML is rendered). */
@@ -189,63 +197,99 @@
 .prose-orbit input[type="checkbox"] { @apply mr-1.5; }
 
 /* ── Motion ─────────────────────────────────────────────
-   Two moments only: the Today sky drawing itself when Overview opens, and the
-   day/night switch turning. Everything is skipped under reduced motion. */
-@keyframes sky-draw {
-  from { stroke-dashoffset: 1; }
-  to { stroke-dashoffset: 0; }
-}
-@keyframes sky-planet {
-  from { opacity: 0; transform: scale(0.4); }
-  to { opacity: 1; transform: scale(1); }
-}
-@keyframes sky-now {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
+   The day/night switch turning, plus the page and ribbon motion further down. Everything is skipped under reduced motion. */
 @keyframes toggle-turn {
   from { transform: rotate(-120deg) scale(0.6); opacity: 0; }
   to { transform: none; opacity: 1; }
-}
-.sky-arc-progress {
-  stroke-dasharray: 1;
-  animation: sky-draw 1100ms cubic-bezier(0.65, 0, 0.35, 1) both;
-}
-.sky-planet {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: sky-planet 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-.sky-now {
-  animation: sky-now 500ms ease-out 900ms both;
 }
 .theme-toggle-turn {
   animation: toggle-turn 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* The Today sky panel: a day sky, or a night sky with a few stars. */
+/* The Today hero panel: plain paper with a faint ruled-notebook texture. */
 .sky-panel {
-  background: linear-gradient(180deg, var(--sky-top), var(--sky-bottom));
-}
-.dark .sky-panel {
   background:
-    radial-gradient(1.5px 1.5px at 12% 22%, #fff9 50%, transparent 51%),
-    radial-gradient(1px 1px at 28% 64%, #fff8 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 47% 14%, #fffa 50%, transparent 51%),
-    radial-gradient(1px 1px at 63% 38%, #fff7 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 81% 18%, #fff9 50%, transparent 51%),
-    radial-gradient(1px 1px at 92% 56%, #fff6 50%, transparent 51%),
-    linear-gradient(180deg, var(--sky-top), var(--sky-bottom));
+    repeating-linear-gradient(0deg, color-mix(in oklab, var(--foreground) 5%, transparent) 0 1px, transparent 1px 32px),
+    var(--card);
 }
-.sky-moon { display: none; }
-.dark .sky-moon { display: inline; }
-.dark .sky-sun { display: none; }
 
 .font-display-tight {
   font-family: var(--font-display);
-  font-variation-settings: "wdth" 85, "opsz" 72;
-  letter-spacing: -0.02em;
+  font-variation-settings: "opsz" 96, "SOFT" 50;
+  letter-spacing: -0.025em;
 }
+.font-display { font-variation-settings: "opsz" 48, "SOFT" 30; }
+
+/* Cards: paper that lifts off the desk with a hard ink shadow; pages rise in, section by section. */
+.orbit-card, #main .rounded-2xl.border {
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 200ms ease, border-color 200ms ease;
+}
+@media (hover: hover) {
+  .orbit-card:hover, #main a.rounded-2xl.border:hover, #main a.rounded-xl.border:hover {
+    transform: translate(-2px, -2px);
+    border-color: color-mix(in oklab, var(--foreground) 55%, var(--border));
+    box-shadow: 4px 4px 0 color-mix(in oklab, var(--paper-shadow) 85%, transparent);
+  }
+}
+/* Scroll without a visible bar (the masthead nav on narrow desktops). */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Planner sections number themselves: 01, 02, 03 … */
+#main { counter-reset: orbit-section; }
+.orbit-section { counter-increment: orbit-section; }
+.orbit-section-no::before { content: counter(orbit-section, decimal-leading-zero); }
+
+/* Tables and lists read like a ruled ledger: small caps headers, dashed rules,
+   tabular figures, and a mustard wash under the row you point at. */
+#main table { border-collapse: collapse; }
+#main thead th {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  border-bottom: 1.5px solid var(--foreground);
+  padding-block: 0.5rem;
+}
+#main tbody tr { border-bottom: 1px dashed color-mix(in oklab, var(--foreground) 22%, transparent); }
+#main tbody tr:last-child { border-bottom: 0; }
+#main td { font-variant-numeric: tabular-nums; }
+#main tbody tr, #main ul.divide-y > li { transition: background-color 150ms ease; }
+@media (hover: hover) {
+  #main tbody tr:hover, #main ul.divide-y > li:hover { background: color-mix(in oklab, var(--marigold) 16%, transparent); }
+}
+#main ul.divide-y > li { border-color: color-mix(in oklab, var(--foreground) 18%, transparent); border-style: dashed; }
+#main .divide-y > :not(:last-child) { border-style: dashed; }
+
+@keyframes orbit-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.orbit-stagger > *:not(script),
+.orbit-stagger > .space-y-6 > *,
+.orbit-stagger > .space-y-10 > *,
+.orbit-stagger .grid > .orbit-section {
+  animation: orbit-rise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.orbit-stagger > .space-y-10 > *:nth-child(2), .orbit-stagger .grid > .orbit-section:nth-child(2) { animation-delay: 60ms; }
+.orbit-stagger > .space-y-10 > *:nth-child(3), .orbit-stagger .grid > .orbit-section:nth-child(3) { animation-delay: 120ms; }
+.orbit-stagger > .space-y-10 > *:nth-child(4), .orbit-stagger .grid > .orbit-section:nth-child(4) { animation-delay: 180ms; }
+.orbit-stagger > .space-y-10 > *:nth-child(n+5), .orbit-stagger .grid > .orbit-section:nth-child(n+5) { animation-delay: 240ms; }
+::selection { background: color-mix(in oklab, var(--marigold) 55%, transparent); }
+
+@keyframes auth-block { from { opacity: 0; transform: scaleY(0.2); } to { opacity: 1; transform: none; } }
+.auth-block { transform-origin: top; animation: auth-block 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* Overview ribbon: the part of today already gone is hatched; blocks grow in from the left; the live dot breathes. */
+.ribbon-past {
+  background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--foreground) 9%, transparent) 0 2px, transparent 2px 8px);
+}
+@keyframes ribbon-grow { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+.ribbon-block { animation: ribbon-grow 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both; transition: transform 180ms ease, box-shadow 180ms ease; }
+.ribbon-block:hover { transform: translateY(-3px); box-shadow: 3px 3px 0 var(--paper-shadow); z-index: 1; }
+@keyframes now-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--marigold) 70%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+.now-pulse { animation: now-pulse 1.8s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -260,69 +304,21 @@
 }
 
 /* ── Landing (/) ────────────────────────────────────────
-   Always night, whatever the app theme: the sand needs a dark sky. The story
-   section is a long scroll track; the canvas and the captions are two sticky
-   layers on top of each other. GSAP sets caption visibility inline. */
-.landing {
-  --l-night: #0e1538;
-  --l-deep: #060a1f;
-  --l-star: #eef1ff;
-  --l-haze: #b3bce6;
-  --l-sand: #e8c48a;
-  --l-marigold: #ffb627;
-  color: var(--l-star);
-  background: var(--l-deep);
-  color-scheme: dark;
-}
-.landing-header { background: linear-gradient(180deg, rgb(6 10 31 / 0.7), transparent); }
-.sand-story { height: 800svh; }
-.sand-viewport {
-  background:
-    radial-gradient(110% 60% at 70% 108%, #3b2b3e 0%, transparent 60%),
-    linear-gradient(180deg, var(--l-deep) 0%, var(--l-night) 62%, #1c2150 100%);
-}
-.sand-canvas { opacity: 0; transition: opacity 1s ease; }
-.sand-canvas[data-ready] { opacity: 1; }
-.sand-panels { position: sticky; top: 0; height: 100svh; margin-top: -100svh; z-index: 10; pointer-events: none; }
-.sand-panel { position: absolute; left: 1.25rem; right: 1.25rem; bottom: 9svh; visibility: hidden; opacity: 0; }
-.sand-panel[data-on] { pointer-events: auto; }
-.sand-word-mask { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.1em; margin-bottom: -0.1em; }
-.sand-word { display: inline-block; transform-origin: 0 100%; }
-.sand-scrim { background: linear-gradient(0deg, rgb(6 10 31 / 0.92) 0%, rgb(6 10 31 / 0.6) 30%, transparent 55%); }
-.sand-rail { display: none; }
-@media (min-width: 900px) {
-  .sand-panel { left: 2.5rem; right: auto; bottom: auto; top: 50%; translate: 0 -50%; max-width: 30rem; }
-  .sand-panel-building, .sand-panel-lit { left: 50%; top: auto; bottom: 9svh; translate: -50% 0; max-width: 40rem; text-align: center; }
-  .sand-panel-building p, .sand-panel-lit p { margin-inline: auto; }
-  .sand-panel-lit [data-rest] { justify-content: center; }
-  .sand-scrim { background: linear-gradient(90deg, rgb(6 10 31 / 0.55) 0%, transparent 45%); }
-  .sand-rail { display: flex; flex-direction: column; gap: 0.9rem; position: absolute; right: 2.5rem; top: 50%; translate: 0 -50%; }
-  .sand-rail li { position: relative; display: block; width: 7px; height: 7px; font-size: 0.8125rem; line-height: 1; color: var(--l-haze); }
-  .sand-rail-dot { display: block; width: 7px; height: 7px; border-radius: 999px; background: rgb(238 241 255 / 0.3); transition: background-color 0.3s ease, scale 0.3s ease; }
-  .sand-rail-label { position: absolute; right: 1.1rem; top: 50%; margin-top: -0.5em; white-space: nowrap; opacity: 0; translate: 6px 0; transition: opacity 0.3s ease, translate 0.3s ease; }
-  .sand-rail li[data-on] .sand-rail-dot { background: var(--l-marigold); scale: 1.5; }
-  .sand-rail li[data-on] .sand-rail-label { opacity: 1; translate: 0 0; color: var(--l-star); }
-}
-.sand-cue { opacity: 0.8; }
-.landing-cta { background: var(--l-marigold); color: #18204a; transition: background-color 0.15s ease; }
-.landing-cta:hover { background: #ffc85a; }
-.landing-link { color: var(--l-star); box-shadow: inset 0 0 0 1px rgb(238 241 255 / 0.28); transition: box-shadow 0.15s ease; }
-.landing-link:hover { box-shadow: inset 0 0 0 1px rgb(238 241 255 / 0.7); }
-.landing a:focus-visible { outline: 2px solid var(--l-marigold); outline-offset: 3px; }
-.landing-sources { background: linear-gradient(180deg, #1c2150 0%, var(--l-deep) 22rem); }
-.source-col { --line: 1; position: relative; }
-.source-col::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--l-sand); transform-origin: 0 50%; transform: scaleX(var(--line)); }
-.landing-footer { border-top: 1px solid rgb(238 241 255 / 0.12); }
-
-/* Still version (reduced motion, or no WebGL): the word NUST as one screen,
-   then the captions as an ordinary list. */
-.sand-story[data-static] { height: auto; }
-.sand-story[data-static] .sand-viewport { position: relative; }
-.sand-story[data-static] .sand-intro { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; }
-.sand-story[data-static] .sand-panels { position: static; height: auto; margin: 0; display: grid; gap: 4rem; padding: 6rem 1.25rem; max-width: 72rem; margin-inline: auto; pointer-events: auto; }
-.sand-story[data-static] .sand-panel { position: static; visibility: visible; opacity: 1; translate: none; max-width: 36rem; text-align: left; }
-.sand-story[data-static] .sand-panel p { margin-inline: 0; }
-.sand-story[data-static] .sand-panel-lit [data-rest] { justify-content: flex-start; }
-.sand-story[data-static] .sand-rail { display: none; }
-.sand-story[data-static] .sand-canvas { transition: none; }
-@media (min-width: 640px) { .sand-story[data-static] .sand-panels { padding-inline: 2.5rem; } }
+   Always cream paper, whatever the app theme. One 3D piece: the Main Office in dots. */
+.landing { --l-marigold: #d94a32; }
+.landing-paper { background: #fbf6ee; color: #1d2420; color-scheme: light; }
+.landing a:focus-visible { outline: 2px solid #d94a32; outline-offset: 3px; }
+.landing-cta { background: #d94a32; color: #ffffff; box-shadow: 3px 3px 0 #1d2420; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.landing-cta:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #1d2420; }
+.landing-cta:active { transform: translate(2px, 2px); box-shadow: 0 0 0 #1d2420; }
+.building-canvas { opacity: 0; transition: opacity 0.8s ease; }
+.building-canvas[data-ready] { opacity: 1; }
+@keyframes landing-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.landing-rise > * { animation: landing-rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.landing-rise > :nth-child(2) { animation-delay: 90ms; }
+.landing-rise > :nth-child(3) { animation-delay: 180ms; }
+.landing-rise > :nth-child(4) { animation-delay: 270ms; }
+@keyframes ticker { to { transform: translateX(-33.333%); } }
+.ticker { animation: ticker 28s linear infinite; }
+.feature-row { transition: background-color 0.2s ease; }
+@media (hover: hover) { .feature-row:hover { background: rgb(233 181 60 / 0.16); } }

@@ -45,7 +45,7 @@ export default async function AttendancePage() {
       {courses.length === 0 ? (
         <EmptyState icon={UserCheck} title="No courses yet" description="Attendance appears here once Orbit has synced it from Qalam." />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
           {courses.map((c) => {
             const s = summarizeAttendance(c.attendance, policy);
             const threshold = c.attendanceThresholdPct ?? policy.thresholdPct;
@@ -54,7 +54,7 @@ export default async function AttendancePage() {
             const sources = [...new Set(c.attendance.map((r) => r.source))];
             const fines = c.attendance.reduce((sum, r) => sum + (r.fine ?? 0), 0);
             return (
-              <section key={c.id} className="rounded-2xl border bg-card p-4">
+              <section key={c.id} className="orbit-section border-t-2 border-foreground pt-4 pb-2">
                 <header className="flex items-center gap-2">
                   <Link href={`/courses/${c.id}`} className="min-w-0 flex-1 truncate font-semibold hover:underline">
                     {courseLabel(c)}

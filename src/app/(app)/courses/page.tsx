@@ -32,12 +32,12 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
       {courses.length === 0 ? (
         <EmptyState icon={Library} title="No courses yet" description="Your courses appear here after Orbit's first sync with Qalam and the LMS." />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-x-10 gap-y-10 md:grid-cols-2 xl:grid-cols-3">
           {courses.map((c) => {
             const att = c.attendanceSummary;
             const below = c.threshold != null && att.pct != null && att.pct < c.threshold;
             return (
-              <article key={c.id} className={cn("flex flex-col rounded-2xl border bg-card p-4", c.archived && "opacity-60")}>
+              <article key={c.id} className={cn("orbit-section flex flex-col border-t-2 border-foreground pt-4 pb-2", c.archived && "opacity-60")}>
                 <div className="flex items-start gap-2">
                   <Link href={`/courses/${c.id}`} className="min-w-0 flex-1 hover:underline">
                     {c.code ? <p className="font-mono text-xs text-muted-foreground">{c.code}</p> : null}

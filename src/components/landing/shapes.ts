@@ -230,7 +230,8 @@ export function buildShapes(l: Layout, n: number) {
   // Per grain: colour (by dune depth), delay, swirl phase, lift, size.
   const color = new Float32Array(n * 3);
   const rand = new Float32Array(n * 4);
-  const palette = [[0.965, 0.863, 0.667], [0.91, 0.769, 0.541], [0.812, 0.635, 0.4], [0.659, 0.478, 0.271], [1, 0.714, 0.153], [0.553, 0.706, 1]];
+  // Studio palette: warm sand grains by dune depth, a few mustard and tomato sparks.
+  const palette = [[0.965, 0.863, 0.667], [0.91, 0.769, 0.541], [0.812, 0.635, 0.4], [0.659, 0.478, 0.271], [0.914, 0.71, 0.235], [1, 0.42, 0.31]];
   d.forEach((g, i) => {
     const roll = r();
     const c = roll < 0.025 ? 4 : roll < 0.04 ? 5 : g.depth < 0.06 ? 0 : g.depth < 0.3 ? 1 : g.depth < 0.65 ? 2 : 3;
@@ -413,4 +414,17 @@ function officeAt(l: Layout, r: () => number, dens: number): P[] {
   }
 
   return pts;
+}
+
+/**
+ * Just the Main Office, centred on the origin, for the landing hero:
+ * `n` points (x, y, z, w) where w = window glass (0/1) + 2 × round surface.
+ */
+export function officeCloud(l: Layout, n: number) {
+  const r = rng(1973);
+  const pts = mainOffice(l, n, r);
+  const { cy, u } = officeBox(l);
+  const a = new Float32Array(pts.length * 4);
+  pts.forEach((p, i) => a.set([p.x, p.y - cy, p.z, p.hi], i * 4));
+  return { points: a, count: pts.length, u };
 }

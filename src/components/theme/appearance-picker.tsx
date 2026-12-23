@@ -46,19 +46,19 @@ export function AppearancePicker() {
 function Preview({ mode }: { mode: "light" | "dark" | "system" }) {
   const day = (
     <>
-      <rect width="40" height="28" rx="6" fill="#cddcff" />
-      <circle cx="13" cy="12" r="5" fill="#ffb020" />
-      <path d="M0 22 H40" stroke="#18204a" strokeOpacity="0.3" />
+      <rect width="40" height="28" rx="6" fill="#f1e7d6" />
+      <circle cx="13" cy="12" r="5" fill="#d94a32" />
+      <path d="M0 22 H40" stroke="#1d2420" strokeOpacity="0.3" />
     </>
   );
   const night = (
     <>
-      <rect width="40" height="28" rx="6" fill="#0e1538" />
-      <circle cx="27" cy="11" r="5" fill="#ffe2a3" />
-      <circle cx="29.5" cy="9" r="4.2" fill="#0e1538" />
+      <rect width="40" height="28" rx="6" fill="#141916" />
+      <circle cx="27" cy="11" r="5" fill="#e9b53c" />
+      <circle cx="29.5" cy="9" r="4.2" fill="#141916" />
       <circle cx="9" cy="7" r="0.9" fill="#fff" />
       <circle cx="16" cy="15" r="0.7" fill="#fff" />
-      <path d="M0 22 H40" stroke="#eef1ff" strokeOpacity="0.3" />
+      <path d="M0 22 H40" stroke="#f6efe3" strokeOpacity="0.3" />
     </>
   );
   return (

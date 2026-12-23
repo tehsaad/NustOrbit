@@ -35,7 +35,7 @@ export function ThemeToggle({ className }: { className?: string }) {
                 <rect width="24" height="24" fill="white" />
                 <circle cx="16.5" cy="7.5" r="6.5" fill="black" />
               </mask>
-              <circle cx="12" cy="12" r="8" fill="#ffe2a3" mask={`url(#${maskId})`} />
+              <circle cx="12" cy="12" r="8" fill="#f6e3b4" mask={`url(#${maskId})`} />
             </>
           ) : (
             <>

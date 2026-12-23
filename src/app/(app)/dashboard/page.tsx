@@ -66,7 +66,7 @@ export default async function OverviewPage() {
   const hasAcademicData = o.courseCount > 0 || o.classesToday.length > 0 || o.assignments.length > 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-10">
       <TodaySky
         items={sky}
         nextDue={o.assignments[0]?.dueAt ? { title: o.assignments[0].title, at: o.assignments[0].dueAt.toISOString() } : null}
@@ -74,14 +74,14 @@ export default async function OverviewPage() {
         serverNow={now.getTime()}
         firstName={user.name.split(" ")[0]}
         footer={
-          <div className="flex flex-wrap gap-x-7 gap-y-2">
+          <div className="grid grid-cols-3 divide-x divide-foreground/15 border-y border-foreground/15">
             <Count href="/timetable" n={classCount} label={classCount === 1 ? "class today" : "classes today"} />
             <Count href="/assignments?filter=week" n={o.assignments.length} label="due in the next 7 days" />
             <Count href="/assignments?filter=overdue" n={o.overdueCount} label="overdue" danger />
           </div>
         }
       />
-      <p className="-mt-3 px-2 text-[11px] text-muted-foreground">Class times come from your timetable, not confirmed attendance.</p>
+      <p className="-mt-4 text-[11px] text-muted-foreground">Class times come from your timetable, not confirmed attendance.</p>
 
       <SyncNowBar sources={sources} />
 
@@ -113,9 +113,9 @@ export default async function OverviewPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-x-12 gap-y-12 pt-4 lg:grid-cols-12">
         {/* Deadlines */}
-        <SectionCard title="Upcoming deadlines" icon={ClipboardList} href="/assignments" className="lg:col-span-2">
+        <SectionCard title="Upcoming deadlines" icon={ClipboardList} href="/assignments" className="lg:col-span-7">
           {o.assignments.length === 0 ? (
             <Muted>No pending deadlines in the next 7 days{o.overdueCount ? `, but ${o.overdueCount} overdue` : ""}.</Muted>
           ) : (
@@ -128,7 +128,7 @@ export default async function OverviewPage() {
                       {courseLabel(a.course)}, due {fmtDateTime(a.dueAt!, o.tz)}
                     </p>
                   </div>
-                  <span className="shrink-0 text-xs font-medium text-warning">
+                  <span className="shrink-0 rounded-full border border-current px-2 py-0.5 font-mono text-[11px] font-medium text-warning">
                     <Countdown to={a.dueAt!.toISOString()} />
                   </span>
                   {a.suggested ? <SuggestedBadge /> : null}
@@ -140,7 +140,7 @@ export default async function OverviewPage() {
         </SectionCard>
 
         {/* Exams */}
-        <SectionCard title="Exams & quizzes" icon={GraduationCap} href="/calendar">
+        <SectionCard title="Exams & quizzes" icon={GraduationCap} href="/calendar" className="lg:col-span-5">
           {o.exams.length === 0 ? (
             <Muted>No exams or quizzes on your calendar in the next 60 days.</Muted>
           ) : (
@@ -169,7 +169,7 @@ export default async function OverviewPage() {
         </SectionCard>
 
         {/* Targets */}
-        <SectionCard title="Your targets" icon={Target} href="/marks">
+        <SectionCard title="Your targets" icon={Target} href="/marks" className="lg:col-span-4">
           {targets.length === 0 ? (
             <Muted>Set a target per course on the Marks page, or a default one in Settings, to track it here.</Muted>
           ) : (
@@ -193,7 +193,7 @@ export default async function OverviewPage() {
         </SectionCard>
 
         {/* Recent marks */}
-        <SectionCard title="Recent marks" icon={BookOpen} href="/marks">
+        <SectionCard title="Recent marks" icon={BookOpen} href="/marks" className="lg:col-span-4">
           {o.recentMarks.length === 0 ? (
             <Muted>No graded assessments yet.</Muted>
           ) : (
@@ -218,7 +218,7 @@ export default async function OverviewPage() {
         </SectionCard>
 
         {/* Attendance today */}
-        <SectionCard title="Today's attendance" icon={UserCheck} href="/attendance">
+        <SectionCard title="Today's attendance" icon={UserCheck} href="/attendance" className="lg:col-span-4">
           {o.attendanceToday.length === 0 ? (
             <Muted>No attendance recorded for today yet.</Muted>
           ) : (
@@ -235,7 +235,7 @@ export default async function OverviewPage() {
         </SectionCard>
 
         {/* Reminders */}
-        <SectionCard title="Reminders" icon={Bell} href="/calendar">
+        <SectionCard title="Reminders" icon={Bell} href="/calendar" className="lg:col-span-12">
           {o.reminders.length === 0 && o.deliveries.length === 0 ? (
             <Muted>Schedule reminders on the Calendar to see them here.</Muted>
           ) : (
@@ -270,7 +270,7 @@ export default async function OverviewPage() {
 function DaysBadge({ days }: { days: number }) {
   const label = days <= 0 ? "today" : days === 1 ? "tomorrow" : `${days} days`;
   return (
-    <span className={cn("shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums", days <= 2 ? "bg-destructive/15 text-destructive" : days <= 7 ? "bg-warning/15 text-warning" : "bg-muted text-muted-foreground")}>
+    <span className={cn("shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums", days <= 2 ? "bg-primary text-primary-foreground" : days <= 7 ? "bg-marigold text-marigold-ink" : "border border-foreground/25 text-muted-foreground")}>
       {label}
     </span>
   );
@@ -278,9 +278,9 @@ function DaysBadge({ days }: { days: number }) {
 
 function Count({ href, n, label, danger }: { href: string; n: number; label: string; danger?: boolean }) {
   return (
-    <Link href={href} className="group flex items-baseline gap-1.5">
-      <span className={cn("font-display text-2xl font-bold tabular-nums", danger && n > 0 && "text-destructive")}>{n}</span>
-      <span className="text-sm text-muted-foreground group-hover:text-foreground group-hover:underline">{label}</span>
+    <Link href={href} className="group flex flex-col gap-1 px-3 py-4 transition-colors first:pl-0 hover:bg-marigold/15 sm:px-6 sm:first:pl-0">
+      <span className={cn("font-display-tight text-5xl font-semibold leading-none tabular-nums transition-transform group-hover:-translate-y-0.5 sm:text-6xl", danger && n > 0 && "text-destructive")}>{n}</span>
+      <span className="text-xs text-muted-foreground group-hover:text-foreground sm:text-sm">{label}</span>
     </Link>
   );
 }
@@ -288,8 +288,8 @@ function Count({ href, n, label, danger }: { href: string; n: number; label: str
 function SourcesStrip({ connections }: { connections: { provider: string; status: string; lastSuccessAt: Date | null }[] }) {
   if (connections.length === 0) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-2 text-xs">
-      <span className="font-medium text-muted-foreground">Sources</span>
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-foreground/15 pt-4 text-xs">
+      <span className="font-mono uppercase tracking-[0.14em] text-muted-foreground">Sources</span>
       {connections.map((c) => (
         <span key={c.provider} className="flex items-center gap-2">
           <span className="font-medium">{getProvider(c.provider)?.name ?? c.provider}</span>
